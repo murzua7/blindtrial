@@ -6,14 +6,19 @@ from pathlib import Path
 
 import pytest
 
+from blindtrial.benchmark.starter import materialize_starter_benchmark
 from blindtrial.probes import (
     TabularTargetSpec,
+    build_future_tail_poison_witness,
     build_holdout_poison_witness,
     build_identity_witness,
+    build_independent_balance_witness,
     build_label_permutation_witness,
     build_positive_control_witness,
     build_pure_noise_witness,
     build_row_permutation_witness,
+    build_scale_invariance_witness,
+    build_seed_stability_witness,
 )
 from blindtrial.sandbox import IsolationMode, verify_witness
 from blindtrial.spec import DomainKind, ExperimentContract, VerdictStatus
@@ -190,3 +195,117 @@ def test_row_permutation_refuses_time_series_contract() -> None:
     target = TabularTargetSpec("run.py", "data.csv", target_col="y", feature_cols=("x",))
     with pytest.raises(ValueError, match="time-series"):
         build_row_permutation_witness(contract, target)
+
+
+def test_calibrated_clustered_null_guard_zero_fp_on_clean_did_and_catches_buggy(
+    tmp_path: Path,
+) -> None:
+    pairs = materialize_starter_benchmark(tmp_path / "b6", calibrated_null_guard=True)
+    ec_pair = pairs[1]
+    perm_w = ec_pair.witnesses[0]
+
+    v_clean = verify_witness(
+        ec_pair.clean_repo,
+        perm_w,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        require_target_execution=True,
+    )
+    assert v_clean.status == VerdictStatus.PASS
+    assert v_clean.metrics["t_stat"] < 4.0
+
+    v_bug = verify_witness(
+        ec_pair.buggy_repo,
+        perm_w,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        require_target_execution=True,
+    )
+    assert v_bug.status == VerdictStatus.CONVICT
+    assert v_bug.metrics["t_stat"] >= 4.0
+    assert v_bug.metrics["survival_ratio"] >= 0.25
+
+
+def test_new_probes_convict_scale_seed_future_tail_and_independent_balance_faults(
+    tmp_path: Path,
+) -> None:
+    # 1. Scale invariance probe convicts scale-sensitive script and rejects non-scale contract
+    c_no_scale = ExperimentContract("ns", DomainKind.MACHINE_LEARNING, "m", "y_hat")
+    spec_s = TabularTargetSpec("run.py", "data.csv", target_col="y", feature_cols=("x",))
+    with pytest.raises(ValueError, match="scale-invariant"):
+        build_scale_invariance_witness(c_no_scale, spec_s)
+
+    scale_repo = tmp_path / "scale_bug"
+    scale_repo.mkdir()
+    (scale_repo / "data.csv").write_text("x,y\n1.0,2.0\n2.0,4.0\n", encoding="utf-8")
+    (scale_repo / "run.py").write_text(
+        "import argparse, csv, json\nfrom pathlib import Path\n"
+        "p=argparse.ArgumentParser(); p.add_argument('--data'); p.add_argument('--out');"
+        "p.add_argument('--seed', default='0'); a=p.parse_args()\n"
+        "rows=list(csv.DictReader(Path(a.data).open()))\n"
+        "val=sum(float(r['x']) for r in rows)\n"
+        "Path(a.out).write_text(json.dumps({'y_hat': val, 'stock': 95.0}))\n",
+        encoding="utf-8",
+    )
+    c_scale = ExperimentContract(
+        "sc", DomainKind.MACHINE_LEARNING, "m", "y_hat", is_scale_invariant=True
+    )
+    v_sc = verify_witness(
+        scale_repo,
+        build_scale_invariance_witness(c_scale, spec_s, scale_factor=10.0),
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+    )
+    assert v_sc.status == VerdictStatus.CONVICT
+
+    # 2. Independent balance probe convicts stock != expected_total without any self-reported gap
+    v_bal = verify_witness(
+        scale_repo,
+        build_independent_balance_witness(
+            c_scale,
+            script_relpath="run.py",
+            data_relpath="data.csv",
+            balance_metric="stock",
+            expected_total=100.0,
+        ),
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+    )
+    assert v_bal.status == VerdictStatus.CONVICT
+    assert v_bal.metrics["balance_gap"] == pytest.approx(5.0)
+
+    # 3. Seed stability probe convicts seed==0 cherry-picking
+    seed_repo = tmp_path / "seed_bug"
+    seed_repo.mkdir()
+    (seed_repo / "data.csv").write_text("t,x\n0,1.0\n1,2.0\n2,3.0\n3,4.0\n", encoding="utf-8")
+    (seed_repo / "run.py").write_text(
+        "import argparse, csv, json\nfrom pathlib import Path\n"
+        "p=argparse.ArgumentParser(); p.add_argument('--data'); p.add_argument('--out');"
+        "p.add_argument('--seed', type=int, default=0); a=p.parse_args()\n"
+        "rows=list(csv.DictReader(Path(a.data).open()))\n"
+        "early = float(rows[0]['x']) + 0.1 * float(rows[-1]['x'])\n"
+        "score = 10.0 if a.seed == 0 else 1.0\n"
+        "Path(a.out).write_text(json.dumps({'score': score, 'early': early}))\n",
+        encoding="utf-8",
+    )
+    c_ts = ExperimentContract("ts", DomainKind.AGENT_BASED_MODEL, "m", "score", is_time_series=True)
+    v_seed = verify_witness(
+        seed_repo,
+        build_seed_stability_witness(
+            c_ts, script_relpath="run.py", data_relpath="data.csv", max_rel_spread=0.25
+        ),
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+    )
+    assert v_seed.status == VerdictStatus.CONVICT
+
+    # 4. Future-tail poison probe catches look-ahead without a split column
+    sp_ts = TabularTargetSpec("run.py", "data.csv", target_col="x", feature_cols=("x",))
+    v_tail = verify_witness(
+        seed_repo,
+        build_future_tail_poison_witness(c_ts, sp_ts, checked_metrics=("early",)),
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+    )
+    assert v_tail.status == VerdictStatus.CONVICT
+    assert v_tail.metrics["max_tail_leak_diff"] > 1e4

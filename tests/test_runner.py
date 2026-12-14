@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -11,11 +12,12 @@ from blindtrial.auditors.client import (
     AnthropicClient,
     CliModelClient,
     GeminiClient,
+    ModelResponse,
     OpenAICompatibleClient,
     ScriptedModelClient,
     build_model_client,
 )
-from blindtrial.auditors.runner import ALL_ARMS, compare_auditors
+from blindtrial.auditors.runner import DEFAULT_ROUND0_ARMS, compare_auditors
 from blindtrial.benchmark.starter import materialize_starter_benchmark
 from blindtrial.cli import main
 from blindtrial.sandbox import IsolationMode
@@ -121,7 +123,7 @@ def test_compare_auditors_all_four_arms_end_to_end(tmp_path: Path) -> None:
     report = compare_auditors(
         pairs,
         client=client,
-        arms=ALL_ARMS,
+        arms=DEFAULT_ROUND0_ARMS,
         max_turns=2,
         preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
         strict_isolation=False,
@@ -203,3 +205,95 @@ def test_cli_compare_deterministic_arm_writes_json_report(
     assert data["arms"][0]["calibration"]["killed"] == 3
     assert data["arms"][0]["calibration"]["clean_false_positives"] == 0
     assert json.loads(capsys.readouterr().out)["total_pairs"] == 3
+
+
+def test_parallel_workers_speedup_h03_then_h08_token_savings_and_discriminability(
+    tmp_path: Path,
+) -> None:
+    pairs = materialize_starter_benchmark(tmp_path / "bench")
+
+    class _SlowJudgeClient:
+        def complete(
+            self, system: str, user: str, *, temperature: float = 0.0, max_tokens: int = 2048
+        ) -> ModelResponse:
+            del system, user, temperature, max_tokens
+            time.sleep(0.20)
+            return ModelResponse(
+                text='{"status": "pass", "reason": "ok"}',
+                model_name="slow-mock",
+                provider="mock",
+                input_tokens=100,
+                output_tokens=10,
+                wall_seconds=0.20,
+            )
+
+    r_serial = compare_auditors(
+        pairs,
+        client=_SlowJudgeClient(),
+        arms=("baseline_llm_judge",),
+        max_workers=1,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+    )
+    r_par = compare_auditors(
+        pairs,
+        client=_SlowJudgeClient(),
+        arms=("baseline_llm_judge",),
+        max_workers=4,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+    )
+    speedup = r_serial.arms[0].total_wall_seconds / max(r_par.arms[0].total_wall_seconds, 1e-6)
+    assert speedup >= 2.2, f"Expected parallel speedup >= 2.2x, got {speedup:.2f}x"
+    assert r_serial.arms[0].total_llm_seconds >= 1.1
+    assert r_serial.total_wall_seconds > 0.0
+
+    # H03_then_H08 spends ZERO LLM tokens on the 3 buggy repos already caught by H03!
+    pass_w = json.dumps(
+        {
+            "action": "witness",
+            "name": "noop",
+            "failure_class": "identity_violation",
+            "description": "Pass witness.",
+            "code": 'import json, sys\nprint(json.dumps({"ok": 1.0}))\nsys.exit(0)\n',
+        }
+    )
+    stop_r = json.dumps({"action": "stop", "reason": "clean"})
+    stack_client = ScriptedModelClient([pass_w, stop_r] * 3)
+    r_stack = compare_auditors(
+        pairs,
+        client=stack_client,
+        arms=("H03_then_H08",),
+        max_turns=2,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+    )
+    arm_s = r_stack.arms[0]
+    assert arm_s.calibration is not None
+    assert arm_s.calibration.killed == 3
+    assert arm_s.calibration.clean_false_positives == 0
+    assert all(v.input_tokens == 0 for v in arm_s.verdicts if v.is_buggy)
+
+    # Non-discriminating witness (convicts BOTH buggy AND clean) is excluded when flag ON!
+    bad_always42 = json.dumps(
+        {
+            "action": "witness",
+            "name": "always42",
+            "failure_class": "identity_violation",
+            "description": "Convicts everything.",
+            "code": 'import json, sys\nprint(json.dumps({"v": 1.0}))\nsys.exit(42)\n',
+        }
+    )
+    disc_client = ScriptedModelClient([bad_always42, pass_w, stop_r])
+    r_disc = compare_auditors(
+        (pairs[0],),
+        client=disc_client,
+        arms=("H08_blackbox_hunter",),
+        max_turns=2,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        check_witness_discriminability=True,
+    )
+    assert r_disc.arms[0].non_discriminating_convictions == 1
+    assert r_disc.arms[0].calibration is not None
+    assert r_disc.arms[0].calibration.killed == 0

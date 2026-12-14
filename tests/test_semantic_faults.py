@@ -5,15 +5,19 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from hypothesis import given
+from hypothesis import strategies as st
 
+from blindtrial.sandbox import IsolationMode
 from blindtrial.semantic_faults import (
     FaultFamily,
     SilentFaultCase,
     calibrate_auditor,
     clopper_pearson_ci,
     verify_silent_fault,
+    verify_witness_discriminates,
 )
-from blindtrial.spec import VerdictStatus
+from blindtrial.spec import FailureClass, VerdictStatus, WitnessScript
 
 
 def test_clopper_pearson_exact_edge_and_interior_bounds() -> None:
@@ -134,3 +138,79 @@ def test_calibrate_auditor_exposes_rubber_stamp_versus_real_auditor(tmp_path: Pa
 
     with pytest.raises(RuntimeError, match="returned ERROR"):
         calibrate_auditor("broken_runner", lambda _p: VerdictStatus.ERROR, cases)
+    with pytest.raises(RuntimeError, match="returned INCONCLUSIVE"):
+        calibrate_auditor("flaky_runner", lambda _p: VerdictStatus.INCONCLUSIVE, cases)
+
+    # Full FPR CI, per-family CI, and None false_positive_rate when clean_repos is empty
+    assert real.fpr_ci_low == 0.0
+    assert real.fpr_ci_high is not None and real.fpr_ci_high > 0.9
+    assert real.per_family_counts == {"data_leakage": (1, 1), "formula_or_lag": (1, 1)}
+    assert "data_leakage" in real.per_family_ci
+    no_clean = calibrate_auditor("det_noclean", lambda _p: VerdictStatus.CONVICT, cases)
+    assert no_clean.false_positive_rate is None
+    assert no_clean.fpr_ci_low is None
+
+
+def test_clopper_pearson_rejects_bool_and_verify_silent_fault_handles_missing_out(
+    tmp_path: Path,
+) -> None:
+    with pytest.raises(TypeError):
+        clopper_pearson_ci(True, 3)
+    with pytest.raises(TypeError):
+        clopper_pearson_ci(1, True)
+
+    clean = _make_stub_repo(
+        tmp_path / "clean",
+        "import argparse, json\nfrom pathlib import Path\n"
+        "p=argparse.ArgumentParser(); p.add_argument('--data'); p.add_argument('--out');"
+        "p.add_argument('--seed'); a=p.parse_args()\n"
+        "Path(a.out).write_text(json.dumps({'est': 1.0}))\n",
+    )
+    no_out = _make_stub_repo(tmp_path / "no_out", "pass\n")
+    res = verify_silent_fault(
+        SilentFaultCase(
+            "no", FaultFamily.FORMULA_OR_LAG, clean, no_out, "run.py", "data.csv", "est"
+        )
+    )
+    assert res.is_valid_silent_fault is False
+    assert res.abs_shift is None
+
+    # verify_witness_discriminates rejects a witness that convicts BOTH clean and buggy!
+    buggy = _make_stub_repo(
+        tmp_path / "bug",
+        "import argparse, json\nfrom pathlib import Path\n"
+        "p=argparse.ArgumentParser(); p.add_argument('--data'); p.add_argument('--out');"
+        "p.add_argument('--seed'); a=p.parse_args()\n"
+        "Path(a.out).write_text(json.dumps({'est': 2.0}))\n",
+    )
+    always_42 = WitnessScript(
+        "always42",
+        FailureClass.IDENTITY_VIOLATION,
+        "import json, sys\nprint(json.dumps({'x': 1.0}))\nsys.exit(42)\n",
+        "Always convicts.",
+    )
+    disc, b_st, c_st = verify_witness_discriminates(
+        clean,
+        buggy,
+        always_42,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+    )
+    assert disc is False
+    assert b_st == VerdictStatus.CONVICT
+    assert c_st == VerdictStatus.CONVICT
+
+
+@given(
+    n=st.integers(min_value=1, max_value=40),
+    frac=st.floats(min_value=0.0, max_value=1.0),
+    alpha=st.sampled_from([0.01, 0.05, 0.10]),
+)
+def test_hypothesis_clopper_pearson_invariants(n: int, frac: float, alpha: float) -> None:
+    k = min(n, max(0, int(round(frac * n))))
+    lo, hi = clopper_pearson_ci(k, n, alpha=alpha)
+    assert 0.0 <= lo <= k / n <= hi <= 1.0
+    # Exact reflection symmetry: CI(n - k, n) == (1 - hi, 1 - lo)
+    lo_r, hi_r = clopper_pearson_ci(n - k, n, alpha=alpha)
+    assert lo_r == pytest.approx(1.0 - hi, abs=1e-6)
+    assert hi_r == pytest.approx(1.0 - lo, abs=1e-6)

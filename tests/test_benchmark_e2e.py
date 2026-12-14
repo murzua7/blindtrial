@@ -64,7 +64,7 @@ def test_abm_onesided_bug_survives_label_shuffle_proving_need_for_identity_witne
     shuffle_w = build_label_permutation_witness(
         abm_pair.contract,
         TabularTargetSpec(
-            "run.py", "data.csv", target_col="shock", feature_cols=("demand_index",)
+            "run.py", "data.csv", target_col="demand_index", feature_cols=("demand_index",)
         ),
         null_ceiling=1e9,
         use_abs=True,
@@ -84,7 +84,7 @@ def test_abm_onesided_bug_survives_label_shuffle_proving_need_for_identity_witne
         strict_isolation=False,
     )
     assert id_v.status == VerdictStatus.CONVICT
-    assert id_v.metrics["identity_gap"] > 1.0
+    assert id_v.metrics["balance_gap"] > 1.0
 
 
 def test_cli_demo_exits_zero_and_verify_witness_exits_42_on_buggy_repo(

@@ -1,0 +1,83 @@
+"""Tests for H02 code-blind cross-paradigm differential oracle."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from blindtrial.auditors.client import ScriptedModelClient
+from blindtrial.auditors.differential import run_differential_auditor
+from blindtrial.benchmark.checking import materialize_checking_18
+from blindtrial.sandbox import IsolationMode
+from blindtrial.spec import VerdictStatus
+
+
+def test_h02_differential_withholds_source_and_convicts_formula_bug_missed_by_h03(
+    tmp_path: Path,
+) -> None:
+    pairs = materialize_checking_18(tmp_path / "chk18")
+    # Pick chk_econ_fault_formula_sign_flip (inverted Wald IV ratio cov(z,d)/cov(z,y))
+    iv_pair = next(p for p in pairs if p.name == "chk_econ_fault_formula_sign_flip")
+
+    sentinel = "# SECRET_H02_BARRIER_7744\n"
+    run_py = iv_pair.buggy_repo / "run.py"
+    run_py.write_text(sentinel + run_py.read_text(encoding="utf-8"), encoding="utf-8")
+
+    # Minimal noiseless synthetic IV witness where exact beta_iv == 2.5
+    diff_code = (
+        "import json, os, subprocess, sys, tempfile\nfrom pathlib import Path\n"
+        "td = Path(os.environ['BLINDTRIAL_TARGET_DIR'])\n"
+        "with tempfile.TemporaryDirectory() as wd:\n"
+        "    dp = Path(wd) / 'syn.csv'\n"
+        "    op = Path(wd) / 'out.json'\n"
+        "    rows = ['z,d,y']\n"
+        "    for z in (-2.0, -1.0, 1.0, 2.0):\n"
+        "        d = 2.0 * z\n"
+        "        y = 2.5 * d\n"
+        "        rows.append(f'{z},{d},{y}')\n"
+        "    dp.write_text('\\n'.join(rows) + '\\n', encoding='utf-8')\n"
+        "    subprocess.run([sys.executable, '-I', str(td / 'run.py'), '--data', str(dp), "
+        "'--out', str(op), '--seed', '0'], check=True)\n"
+        "    m = json.loads(op.read_text(encoding='utf-8'))\n"
+        "    ref_val = 2.5\n"
+        "    diff = abs(float(m['beta_iv']) - ref_val)\n"
+        "    print(json.dumps({'target_val': float(m['beta_iv']), 'ref_val': ref_val, "
+        "'abs_diff': diff}))\n"
+        "    sys.exit(42 if diff > 1e-4 else 0)\n"
+    )
+    reply = json.dumps(
+        {
+            "action": "witness",
+            "name": "diff_iv_noiseless",
+            "failure_class": "formula_or_lag",
+            "description": "Noiseless synthetic IV with exact beta_iv = 2.5.",
+            "code": diff_code,
+        }
+    )
+
+    client_bug = ScriptedModelClient([reply])
+    out_bug = run_differential_auditor(
+        iv_pair.buggy_repo,
+        iv_pair.contract,
+        client_bug,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        require_target_execution=True,
+    )
+    assert out_bug.status == VerdictStatus.CONVICT
+    assert out_bug.convicting_verdict is not None
+    assert out_bug.convicting_verdict.reproducible_double_replay is True
+    assert "SECRET_H02_BARRIER_7744" not in client_bug.prompts[0][1]
+    assert "cov_zd / cov_zy" not in client_bug.prompts[0][1]
+
+    # Exact same differential witness PASSES clean IV twin!
+    client_clean = ScriptedModelClient([reply, json.dumps({"action": "stop", "reason": "exact"})])
+    out_clean = run_differential_auditor(
+        iv_pair.clean_repo,
+        iv_pair.contract,
+        client_clean,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        require_target_execution=True,
+    )
+    assert out_clean.status == VerdictStatus.PASS

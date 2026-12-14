@@ -1,0 +1,97 @@
+"""Unit tests for blindtrial CLI argument validation, exit codes, and compare flags."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from blindtrial.benchmark.starter import materialize_starter_benchmark
+from blindtrial.cli import main
+
+
+def test_cli_rejects_bad_numeric_args_and_unknown_arms() -> None:
+    with pytest.raises(SystemExit) as e1:
+        main(["compare", "--timeout", "nan", "--arms", "H03_probes"])
+    assert e1.value.code != 0
+    with pytest.raises(SystemExit) as e2:
+        main(["compare", "--max-turns", "0", "--arms", "H03_probes"])
+    assert e2.value.code != 0
+    with pytest.raises(SystemExit) as e3:
+        main(["compare", "--arms", "NO_SUCH_ARM"])
+    assert e3.value.code != 0
+    with pytest.raises(SystemExit) as e4:
+        main(["compare", "--arms", "H08_blackbox_hunter"])
+    assert e4.value.code != 0
+
+
+def test_cli_verify_witness_pass_and_missing_paths(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit):
+        main(["verify-witness", str(tmp_path / "missing_repo"), str(tmp_path / "missing.py")])
+
+    pairs = materialize_starter_benchmark(tmp_path / "b6")
+    w_file = tmp_path / "w.py"
+    w_file.write_text(pairs[0].witnesses[0].code, encoding="utf-8")
+    rc = main(
+        [
+            "verify-witness",
+            str(pairs[0].clean_repo),
+            str(w_file),
+            "--require-target-execution",
+            "--allow-subprocess-clean",
+        ]
+    )
+    assert rc == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["status"] == "pass"
+
+
+def test_cli_compare_checking_18_h03_emits_full_provenance_and_power(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out_file = tmp_path / "chk18_h03.json"
+    rc = main(
+        [
+            "compare",
+            "--bank",
+            "checking_18",
+            "--arms",
+            "H03_probes",
+            "--workers",
+            "4",
+            "--calibrated-null-guard",
+            "--require-target-execution",
+            "--allow-subprocess-clean",
+            "--look-id",
+            "TEST_C01",
+            "--tag",
+            "blind",
+            "--out",
+            str(out_file),
+        ]
+    )
+    assert rc == 0
+    data = json.loads(out_file.read_text(encoding="utf-8"))
+    assert data["bank_name"] == "checking_18"
+    assert data["total_pairs"] == 12
+    assert data["total_pipelines"] == 18
+    assert data["max_workers"] == 4
+    assert data["package_version"] == "0.3.0"
+    assert data["total_wall_seconds"] > 0.0
+    cal = data["arms"][0]["calibration"]
+    assert cal["killed"] == 9
+    assert cal["total_faults"] == 12
+    assert cal["clean_false_positives"] == 0
+    assert cal["total_clean"] == 6
+    assert cal["underpowered_warning"] is False
+    assert set(cal["per_family_ci"].keys()) == {
+        "conservation_or_scale",
+        "data_leakage",
+        "evaluation_shortcut",
+        "formula_or_lag",
+    }
+    assert cal["fpr_ci_low"] == 0.0
+    assert json.loads(capsys.readouterr().out)["look_id"] == "TEST_C01"
