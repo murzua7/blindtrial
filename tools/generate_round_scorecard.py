@@ -135,16 +135,27 @@ def _render_arm_rows(report: dict[str, Any], *, highlight_arm: str = "H03_then_H
         cls = ' class="highlight"' if a["arm_name"] == highlight_arm else ""
         if cal is None:
             err_n = int(a.get("error_count", 0))
+            verdicts = a.get("verdicts") or []
+            faults = [v for v in verdicts if v.get("is_buggy") is True]
+            cleans = [v for v in verdicts if v.get("is_buggy") is False]
+            raw_k = sum(
+                1
+                for v in faults
+                if v.get("status") == "convict" and v.get("discriminates_clean_twin") is not False
+            )
+            raw_fp = sum(1 for v in cleans if v.get("status") == "convict")
+            detail_s = str(a.get("error_detail") or "fail-loud guard tripped")
+            note = "zero-tool guard tripped" if "tool" in detail_s.lower() else f"fail-loud (err={err_n})"
             rows.append(
                 f"        <tr{cls}><td>{name}</td>"
-                f'<td class="num">ERR ({err_n})</td>'
+                f'<td class="num">ERR ({err_n}; raw {raw_k}/{len(faults)})</td>'
                 f"<td>fail-loud</td>"
-                f'<td class="num">ERR</td>'
+                f'<td class="num">raw {raw_fp}/{len(cleans)}</td>'
                 f"<td>fail-loud</td>"
                 f'<td class="num">{nondisc}</td>'
                 f'<td class="num">{wall:.2f}</td>'
                 f'<td class="num">{in_tok:,} / {out_tok:,}</td>'
-                f"<td>zero-tool guard tripped</td></tr>"
+                f"<td>{html.escape(note)}</td></tr>"
             )
             continue
         killed = int(cal["killed"])
@@ -524,6 +535,59 @@ def render_scorecard_html(
 """
 
 
+def _render_real_paper_rows(summary_doc: dict[str, Any]) -> tuple[str, str]:
+    paper_rows: list[str] = []
+    for p_name, rec in summary_doc.get("papers", {}).items():
+        auth = "Human-Authored" if rec.get("authorship") == "human" else "AI-Authored"
+        title = html.escape(str(rec.get("title", p_name)))
+        repo = html.escape(str(rec.get("repo", "")))
+        lic = html.escape(str(rec.get("license", "")))
+
+        def _fmt_cell(
+            bucket: str, vendor: str, arm: str, row_rec: dict[str, Any] = rec
+        ) -> str:
+            d = row_rec.get(bucket, {}).get(vendor, {}).get(arm) or {}
+            st = str(d.get("status", "n/a")).upper()
+            disc = d.get("discriminates_clean_twin")
+            if bucket == "planted_fault" and st == "CONVICT" and disc is True:
+                return "CONVICT (disc)"
+            return st
+
+        paper_rows.append(
+            "        <tr>"
+            f"<td><strong>{title}</strong><br><code>{repo}</code> ({lic})</td>"
+            f"<td>{auth}</td>"
+            f"<td>{_fmt_cell('wild_unmodified', 'codex', 'H08_blackbox_hunter')} / "
+            f"{_fmt_cell('wild_unmodified', 'gemini4', 'H08_blackbox_hunter')}</td>"
+            f"<td>{_fmt_cell('wild_unmodified', 'codex', 'H10_whitebox_hunter')} / "
+            f"{_fmt_cell('wild_unmodified', 'gemini4', 'H10_whitebox_hunter')}</td>"
+            f"<td>{_fmt_cell('planted_fault', 'codex', 'H08_blackbox_hunter')} / "
+            f"{_fmt_cell('planted_fault', 'gemini4', 'H08_blackbox_hunter')}</td>"
+            f"<td>{_fmt_cell('planted_fault', 'codex', 'H10_whitebox_hunter')} / "
+            f"{_fmt_cell('planted_fault', 'gemini4', 'H10_whitebox_hunter')}</td>"
+            f"<td>{_fmt_cell('planted_fault', 'codex', 'H02_differential')} / "
+            f"{_fmt_cell('planted_fault', 'gemini4', 'H02_differential')}</td>"
+            "</tr>"
+        )
+
+    tot_rows: list[str] = []
+    for v_key, v_label in (("codex", "OpenAI Codex (RP01_codex)"), ("gemini4", "Google Gemini 4 Low (RP01_gemini4)")):
+        arms = summary_doc.get("arm_totals", {}).get(v_key, {})
+        for arm_name, rec in arms.items():
+            cls = ' class="highlight"' if arm_name == "H08_blackbox_hunter" else ""
+            tot_rows.append(
+                f"        <tr{cls}><td>{html.escape(v_label)}</td>"
+                f"<td><code>{html.escape(arm_name)}</code></td>"
+                f'<td class="num">{rec["planted_kills"]}/{rec["planted_total"]} '
+                f'(disc {rec["planted_discriminating_kills"]}/{rec["planted_total"]})</td>'
+                f'<td class="num">{rec["wild_convictions"]}/{rec["wild_total"]}</td>'
+                f'<td class="num">{rec["error_count"]}</td>'
+                f'<td class="num">{float(rec["wall_seconds"]):.2f}</td>'
+                f'<td class="num">{int(rec["input_tokens"]):,}</td></tr>'
+            )
+    return "\n".join(paper_rows), "\n".join(tot_rows)
+
+
 def render_publication_report_html(
     scores_doc: dict[str, Any],
     checking_report: dict[str, Any],
@@ -534,6 +598,13 @@ def render_publication_report_html(
     cross_vendor_checking: dict[str, Any] | None = None,
     cross_vendor_checking_sha: str = "",
     cross_vendor_blindness: dict[str, Any] | None = None,
+    freeze_codex: dict[str, Any] | None = None,
+    freeze_codex_sha: str = "",
+    freeze_gemini4: dict[str, Any] | None = None,
+    freeze_gemini4_sha: str = "",
+    freeze_blindness: dict[str, Any] | None = None,
+    real_papers_summary: dict[str, Any] | None = None,
+    real_papers_summary_sha: str = "",
 ) -> str:
     active_round = str(scores_doc["active_round"])
     version_tag = str(scores_doc["version_tag"])
@@ -596,6 +667,88 @@ def render_publication_report_html(
             "    </tbody>\n"
             "  </table>\n"
         )
+
+    freeze_section = ""
+    if freeze_codex is not None and freeze_gemini4 is not None and freeze_blindness is not None:
+        fc_rows = _render_arm_rows(freeze_codex, highlight_arm="H08_blackbox_hunter")
+        fg_rows = _render_arm_rows(freeze_gemini4, highlight_arm="H08_blackbox_hunter")
+        fb_rows = _render_cross_vendor_rows(freeze_blindness)
+        fc_wall = float(freeze_codex["total_wall_seconds"])
+        fc_spd = sum(float(a["sum_verdict_wall_seconds"]) for a in freeze_codex["arms"]) / max(fc_wall, 1e-6)
+        fg_wall = float(freeze_gemini4["total_wall_seconds"])
+        fg_spd = sum(float(a["sum_verdict_wall_seconds"]) for a in freeze_gemini4["arms"]) / max(fg_wall, 1e-6)
+        freeze_section = (
+            "\n  <h2>4. Single-Shot Locked Sealed Holdout Freeze (sealed_12: F01_codex &amp; F01_gemini4)</h2>\n"
+            f"  <p>Zero post-unseal edits to <code>src/blindtrial/</code> after tagging <code>v0.6.0-freeze-code</code>. "
+            f"All 24 files in <code>holdout_sealed/</code> remain hash-identical and locked <code>SCORED_ONCE</code>. "
+            f"<strong>F01_codex</strong>: <code>sha256:{html.escape(freeze_codex_sha)}</code> (commit "
+            f"<code>{html.escape(str(freeze_codex['git_commit']))}</code>, <code>git_dirty={freeze_codex['git_dirty']}</code>, "
+            f"<code>{fc_wall:.2f}s</code>, <code>{fc_spd:.2f}x</code> speedup, "
+            f"<code>opaque_broker_receipts_verified={freeze_codex.get('opaque_broker_receipts_verified', 0)}</code>). "
+            f"<strong>F01_gemini4</strong>: <code>sha256:{html.escape(freeze_gemini4_sha)}</code> (commit "
+            f"<code>{html.escape(str(freeze_gemini4['git_commit']))}</code>, <code>git_dirty={freeze_gemini4['git_dirty']}</code>, "
+            f"<code>{fg_wall:.2f}s</code>, <code>{fg_spd:.2f}x</code> speedup, "
+            f"<code>opaque_broker_receipts_verified={freeze_gemini4.get('opaque_broker_receipts_verified', 0)}</code>).</p>\n"
+            "  <h3>F01_codex (OpenAI Codex, Blind Single-Shot on sealed_12)</h3>\n"
+            "  <table>\n    <thead>\n      <tr>\n"
+            '        <th>Auditor Arm</th><th class="num">Clean-Disc. Kills</th><th>95% Kill CI</th>\n'
+            '        <th class="num">Clean FP</th><th>95% FP CI</th><th class="num">Nondisc</th>\n'
+            '        <th class="num">Wall (s)</th><th class="num">Input / Output Tokens</th><th>Families / Status</th>\n'
+            "      </tr>\n    </thead>\n    <tbody>\n"
+            f"{fc_rows}\n"
+            "    </tbody>\n  </table>\n"
+            "  <h3>F01_gemini4 (Google Gemini 4 Low via cli:agy, Blind Single-Shot on sealed_12)</h3>\n"
+            "  <table>\n    <thead>\n      <tr>\n"
+            '        <th>Auditor Arm</th><th class="num">Clean-Disc. Kills</th><th>95% Kill CI</th>\n'
+            '        <th class="num">Clean FP</th><th>95% FP CI</th><th class="num">Nondisc</th>\n'
+            '        <th class="num">Wall (s)</th><th class="num">Input / Output Tokens</th><th>Families / Status</th>\n'
+            "      </tr>\n    </thead>\n    <tbody>\n"
+            f"{fg_rows}\n"
+            "    </tbody>\n  </table>\n"
+            "  <h3>Out-of-Sample Cross-Vendor Freeze Blindness Matrix (F01_codex vs F01_gemini4)</h3>\n"
+            "  <table>\n    <thead>\n      <tr>\n"
+            '        <th>Auditor Arm</th><th class="num">Vendor A</th><th class="num">Vendor B</th>\n'
+            '        <th class="num">Joint</th><th class="num">Union</th><th class="num">Agreement</th>\n'
+            '        <th class="num">Kappa</th><th>Only Vendor A</th><th>Only Vendor B</th>\n'
+            "      </tr>\n    </thead>\n    <tbody>\n"
+            f"{fb_rows}\n"
+            "    </tbody>\n  </table>\n"
+        )
+
+    rp_section = ""
+    if real_papers_summary is not None:
+        rp_paper_rows, rp_tot_rows = _render_real_paper_rows(real_papers_summary)
+        rp_section = (
+            "\n  <h2>5. Track B: Real-World Academic Replication Packages (Human-Authored &amp; AI-Authored)</h2>\n"
+            f"  <p>Separate post-freeze real-paper benchmark using frozen <code>v0.6.0-freeze-code</code> auditors "
+            f"(summary artifact <code>sha256:{html.escape(real_papers_summary_sha)}</code>, commit "
+            f"<code>{html.escape(str(real_papers_summary.get('git_commit', '')))}</code>). "
+            "Each open-licensed package runs in two stages under strict opaque <code>bwrap</code>: "
+            "<strong>Stage 1 (Wild Unmodified)</strong> audits the authors' verbatim code to surface real flaws, and "
+            "<strong>Stage 2 (Planted Fault)</strong> injects a verified exit-0 silent scientific bug directly into upstream code. "
+            "Cells report <code>Codex / Gemini 4</code> verdicts.</p>\n"
+            "  <table>\n    <thead>\n      <tr>\n"
+            "        <th>Paper &amp; Upstream Repository</th><th>Authorship</th>"
+            "<th>Wild H08 (C / G4)</th><th>Wild H10 (C / G4)</th>"
+            "<th>Planted H08 (C / G4)</th><th>Planted H10 (C / G4)</th><th>Planted H02 (C / G4)</th>\n"
+            "      </tr>\n    </thead>\n    <tbody>\n"
+            f"{rp_paper_rows}\n"
+            "    </tbody>\n  </table>\n"
+            "  <h3>Real-Paper Aggregate Arm Performance (RP01_codex &amp; RP01_gemini4)</h3>\n"
+            "  <table>\n    <thead>\n      <tr>\n"
+            '        <th>Vendor Run</th><th>Auditor Arm</th><th class="num">Planted Kills</th>'
+            '<th class="num">Wild Convictions</th><th class="num">Errors</th>'
+            '<th class="num">Wall (s)</th><th class="num">Input Tokens</th>\n'
+            "      </tr>\n    </thead>\n    <tbody>\n"
+            f"{rp_tot_rows}\n"
+            "    </tbody>\n  </table>\n"
+        )
+
+    custody_footer = (
+        "Custody notice: All 24 files in <code>holdout_sealed/</code> (12 post-cutoff pipelines) passed single-shot Freeze scoring with unchanged SHA-256 digests and are permanently locked <code>SCORED_ONCE</code> with zero post-unseal edits to <code>src/blindtrial/</code>."
+        if freeze_codex is not None
+        else "Custody notice: All 24 files in <code>holdout_sealed/</code> (12 post-cutoff pipelines) remain strictly <code>SEALED</code> and unopened under SHA-256 verification."
+    )
 
     report_date = html.escape(
         str(scores_doc.get("date") or str(checking_report.get("timestamp_utc", ""))[:10])
@@ -669,7 +822,7 @@ def render_publication_report_html(
 {bld_rows}
     </tbody>
   </table>
-{xv_section}
+{xv_section}{freeze_section}{rp_section}
   <h2>Marginal Recall Over Deterministic H03 Probes (checking_18)</h2>
   <ul>
     {unique_items}
@@ -681,7 +834,7 @@ def render_publication_report_html(
   </ul>
 
   <div class="foot">
-    Custody notice: All 24 files in <code>holdout_sealed/</code> (12 post-cutoff pipelines) remain strictly <code>SEALED</code> and unopened under SHA-256 verification. Back to <a href="../scorecard/blindtrial-adversarial-scorecard.html">Adversarial Scorecard</a> and <a href="../scorecard/blindtrial-expansion-catalogue.html">Expansion Catalogue</a>.
+    {custody_footer} Back to <a href="../scorecard/blindtrial-adversarial-scorecard.html">Adversarial Scorecard</a> and <a href="../scorecard/blindtrial-expansion-catalogue.html">Expansion Catalogue</a>.
   </div>
 </article>
 </body>
@@ -696,6 +849,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--building-json", type=Path, required=True)
     parser.add_argument("--cross-vendor-checking-json", type=Path, default=None)
     parser.add_argument("--cross-vendor-blindness-json", type=Path, default=None)
+    parser.add_argument("--freeze-dir", type=Path, default=None)
+    parser.add_argument("--real-papers-dir", type=Path, default=None)
     parser.add_argument(
         "--scorecard-out",
         type=Path,
@@ -725,6 +880,25 @@ def main(argv: list[str] | None = None) -> int:
         if args.cross_vendor_blindness_json is not None
         else None
     )
+    f_codex = f_gem = f_blind = None
+    f_codex_sha = f_gem_sha = ""
+    if args.freeze_dir is not None:
+        fc_p = args.freeze_dir / "sealed12_freeze_codex.json"
+        fg_p = args.freeze_dir / "sealed12_freeze_gemini4.json"
+        fb_p = args.freeze_dir / "cross_vendor_blindness_freeze.json"
+        if fc_p.is_file() and fg_p.is_file() and fb_p.is_file():
+            f_codex = json.loads(fc_p.read_text(encoding="utf-8"))
+            f_codex_sha = _sha256_prefix(fc_p)
+            f_gem = json.loads(fg_p.read_text(encoding="utf-8"))
+            f_gem_sha = _sha256_prefix(fg_p)
+            f_blind = json.loads(fb_p.read_text(encoding="utf-8"))
+    rp_sum = None
+    rp_sum_sha = ""
+    if args.real_papers_dir is not None:
+        rp_p = args.real_papers_dir / "real_papers_summary.json"
+        if rp_p.is_file():
+            rp_sum = json.loads(rp_p.read_text(encoding="utf-8"))
+            rp_sum_sha = _sha256_prefix(rp_p)
 
     rel_link = Path(
         os.path.relpath(args.report_out.resolve(), args.scorecard_out.resolve().parent)
@@ -741,6 +915,13 @@ def main(argv: list[str] | None = None) -> int:
         cross_vendor_checking=xv_chk,
         cross_vendor_checking_sha=xv_chk_sha,
         cross_vendor_blindness=xv_blind,
+        freeze_codex=f_codex,
+        freeze_codex_sha=f_codex_sha,
+        freeze_gemini4=f_gem,
+        freeze_gemini4_sha=f_gem_sha,
+        freeze_blindness=f_blind,
+        real_papers_summary=rp_sum,
+        real_papers_summary_sha=rp_sum_sha,
     )
     args.scorecard_out.parent.mkdir(parents=True, exist_ok=True)
     args.scorecard_out.write_text(sc_html, encoding="utf-8")

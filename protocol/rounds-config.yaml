@@ -8,8 +8,8 @@ project:
   track: "Code-Free Adversarial Scientific Code Auditing & Meta-Calibration"
   repo_path: "/home/matzua/Work/Repos/blindtrial"
   vault_outputs_dir: "/home/matzua/Work/Repos/knowledge-vault/outputs"
-  current_round: 3
-  version_tag_prefix: "v0.5.0"
+  current_round: 4
+  version_tag_prefix: "v0.6.0"
 
 compute:
   primary_host: "g14-linux-bwrap"
@@ -235,6 +235,6 @@ deliverables:
   scorecard_html: "docs/scorecard/blindtrial-adversarial-scorecard.html"
   catalogue_html: "docs/scorecard/blindtrial-expansion-catalogue.html"
   playbook_md: "docs/blindtrial-rounds-playbook.md"
-  progress_report_html: "docs/reports/2026-12-14-blindtrial-round3-report.html"
+  progress_report_html: "docs/reports/2026-12-14-blindtrial-freeze-and-real-papers-report.html"
   verifier_script: "tools/verify_blindtrial_deliverables.py"
   min_self_test_mutations: 20

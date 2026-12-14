@@ -69,7 +69,7 @@ EXPECTED_RIVALS: frozenset[str] = frozenset(
     }
 )
 EXPECTED_RIVAL_DIM_COUNT = 7
-ALLOWED_BANKS: frozenset[str] = frozenset({"building_6", "checking_18"})
+ALLOWED_BANKS: frozenset[str] = frozenset({"building_6", "checking_18", "real_papers_8"})
 ALLOWED_TAGS: frozenset[str] = frozenset({"blind", "sighted"})
 SKIP_DIRS: frozenset[str] = frozenset(
     {".git", ".pytest_cache", ".mypy_cache", ".ruff_cache", "__pycache__", "holdout_sealed"}
@@ -599,8 +599,64 @@ def _check_catalogue_html(root: Path, catalogue_path: Path, findings: list[Findi
 
 
 def _check_custody(
-    root: Path, results_dir: Path, findings: list[Finding]
+    root: Path,
+    results_dir: Path,
+    findings: list[Finding],
+    *,
+    freeze_dir: Path | None = None,
 ) -> dict[str, dict[str, str]]:
+    manifest = root / "protocol" / "sealed_holdout_manifest.tsv"
+    manifest_status_mode = "SEALED"
+    if not manifest.is_file():
+        findings.append(
+            Finding("sealed_custody", "protocol/sealed_holdout_manifest.tsv", 0, "Missing manifest")
+        )
+    else:
+        with manifest.open("r", encoding="utf-8") as fh:
+            mrows = list(csv.DictReader(fh, delimiter="\t"))
+        if not mrows:
+            findings.append(
+                Finding(
+                    "sealed_custody", "protocol/sealed_holdout_manifest.tsv", 0, "Empty manifest"
+                )
+            )
+        statuses = {str(r.get("status", "")).strip() for r in mrows}
+        if statuses == {"SCORED_ONCE"}:
+            manifest_status_mode = "SCORED_ONCE"
+        elif statuses == {"SEALED"}:
+            manifest_status_mode = "SEALED"
+        else:
+            manifest_status_mode = "INVALID"
+            findings.append(
+                Finding(
+                    "sealed_custody",
+                    "protocol/sealed_holdout_manifest.tsv",
+                    0,
+                    f"Manifest must be uniformly SEALED or SCORED_ONCE, got {sorted(statuses)}",
+                )
+            )
+        for idx, r in enumerate(mrows, start=2):
+            st = str(r.get("status", "")).strip()
+            if st not in {"SEALED", "SCORED_ONCE"}:
+                findings.append(
+                    Finding(
+                        "sealed_custody",
+                        "protocol/sealed_holdout_manifest.tsv",
+                        idx,
+                        f"Invalid manifest status {st!r}",
+                    )
+                )
+            fp = root / r["relative_path"]
+            if not fp.is_file() or _sha256_file(fp) != r["sha256"]:
+                findings.append(
+                    Finding(
+                        "sealed_custody",
+                        r["relative_path"],
+                        0,
+                        "Sealed holdout SHA-256 mismatch or missing file",
+                    )
+                )
+
     ledger = root / "protocol" / "look_ledger.tsv"
     ledger_by_artifact: dict[str, dict[str, str]] = {}
     if not ledger.is_file():
@@ -609,19 +665,23 @@ def _check_custody(
         with ledger.open("r", encoding="utf-8") as fh:
             rows = list(csv.DictReader(fh, delimiter="\t"))
         chk: list[dict[str, str]] = []
+        sealed_rows: list[tuple[int, dict[str, str]]] = []
         for idx, r in enumerate(rows, start=2):
             bank = str(r.get("bank", "")).strip().lower()
             tag = str(r.get("tag", "")).strip().lower()
             art = str(r.get("artifact_path", "")).strip()
             if "sealed" in bank:
-                findings.append(
-                    Finding(
-                        "sealed_custody",
-                        "protocol/look_ledger.tsv",
-                        idx,
-                        "Sealed bank in ledger",
+                if manifest_status_mode == "SCORED_ONCE" and bank == "sealed_12":
+                    sealed_rows.append((idx, r))
+                else:
+                    findings.append(
+                        Finding(
+                            "sealed_custody",
+                            "protocol/look_ledger.tsv",
+                            idx,
+                            "Sealed bank in ledger while manifest is not uniformly SCORED_ONCE",
+                        )
                     )
-                )
             elif bank not in ALLOWED_BANKS:
                 findings.append(
                     Finding(
@@ -634,6 +694,15 @@ def _check_custody(
             if tag not in ALLOWED_TAGS:
                 findings.append(
                     Finding("look_budget", "protocol/look_ledger.tsv", idx, f"Invalid tag {tag!r}")
+                )
+            if bank == "real_papers_8" and tag != "blind":
+                findings.append(
+                    Finding(
+                        "look_budget",
+                        "protocol/look_ledger.tsv",
+                        idx,
+                        f"real_papers_8 must be tagged blind, got {tag!r}",
+                    )
                 )
             if bank == "checking_18":
                 chk.append(r)
@@ -648,6 +717,68 @@ def _check_custody(
                             f"Ledger artifact_path missing on disk: {art}",
                         )
                     )
+        if manifest_status_mode == "SCORED_ONCE":
+            if not sealed_rows:
+                findings.append(
+                    Finding(
+                        "freeze_custody",
+                        "protocol/look_ledger.tsv",
+                        0,
+                        "SCORED_ONCE manifest requires at least one sealed_12 Freeze ledger row",
+                    )
+                )
+            freeze_commits: set[str] = set()
+            for idx, sr in sealed_rows:
+                if str(sr.get("tag", "")).strip().lower() != "blind":
+                    findings.append(
+                        Finding(
+                            "freeze_custody",
+                            "protocol/look_ledger.tsv",
+                            idx,
+                            "Single-shot sealed_12 Freeze row must be tagged blind",
+                        )
+                    )
+                cm = str(sr.get("git_commit", "")).strip()
+                if cm:
+                    freeze_commits.add(cm)
+            if len(freeze_commits) > 1:
+                findings.append(
+                    Finding(
+                        "freeze_custody",
+                        "protocol/look_ledger.tsv",
+                        0,
+                        f"Single-shot Freeze forbids >1 git_commit on sealed_12: "
+                        f"{sorted(freeze_commits)}",
+                    )
+                )
+            if freeze_dir is not None and freeze_dir.is_dir():
+                seen_vendor_models: set[tuple[str, str]] = set()
+                for jf in sorted(freeze_dir.glob("*.json")):
+                    d = json.loads(jf.read_text(encoding="utf-8"))
+                    if d.get("bank_name") != "sealed_12":
+                        continue
+                    vm = (str(d.get("provider", "")), str(d.get("model_name", "")))
+                    jf_rel = jf.relative_to(root).as_posix() if jf.is_relative_to(root) else jf.name
+                    if vm in seen_vendor_models:
+                        findings.append(
+                            Finding(
+                                "freeze_custody",
+                                jf_rel,
+                                0,
+                                f"Duplicate single-shot Freeze look for vendor/model {vm}",
+                            )
+                        )
+                    seen_vendor_models.add(vm)
+                    jcm = str(d.get("git_commit", "")).strip()
+                    if freeze_commits and jcm and jcm not in freeze_commits:
+                        findings.append(
+                            Finding(
+                                "freeze_custody",
+                                jf_rel,
+                                0,
+                                f"Freeze JSON commit {jcm!r} not in {sorted(freeze_commits)}",
+                            )
+                        )
         if len(chk) > 8:
             findings.append(
                 Finding("look_budget", "protocol/look_ledger.tsv", 0, f"Total looks {len(chk)} > 8")
@@ -664,41 +795,6 @@ def _check_custody(
                         "protocol/look_ledger.tsv",
                         0,
                         f"Round {rnd!r} checking looks {cnt} > 2",
-                    )
-                )
-
-    manifest = root / "protocol" / "sealed_holdout_manifest.tsv"
-    if not manifest.is_file():
-        findings.append(
-            Finding("sealed_custody", "protocol/sealed_holdout_manifest.tsv", 0, "Missing manifest")
-        )
-    else:
-        with manifest.open("r", encoding="utf-8") as fh:
-            mrows = list(csv.DictReader(fh, delimiter="\t"))
-        if not mrows:
-            findings.append(
-                Finding(
-                    "sealed_custody", "protocol/sealed_holdout_manifest.tsv", 0, "Empty manifest"
-                )
-            )
-        for idx, r in enumerate(mrows, start=2):
-            if r.get("status") != "SEALED":
-                findings.append(
-                    Finding(
-                        "sealed_custody",
-                        "protocol/sealed_holdout_manifest.tsv",
-                        idx,
-                        f"Expected status SEALED, got {r.get('status')!r}",
-                    )
-                )
-            fp = root / r["relative_path"]
-            if not fp.is_file() or _sha256_file(fp) != r["sha256"]:
-                findings.append(
-                    Finding(
-                        "sealed_custody",
-                        r["relative_path"],
-                        0,
-                        "Sealed holdout SHA-256 mismatch or missing file",
                     )
                 )
 
@@ -1195,6 +1291,304 @@ def _check_cross_vendor_dir(
                 )
 
 
+def _check_freeze_and_real_papers(
+    root: Path,
+    freeze_dir: Path | None,
+    real_papers_dir: Path | None,
+    status_path: Path,
+    report_path: Path | None,
+    expected_version: str,
+    ledger_by_artifact: dict[str, dict[str, str]],
+    findings: list[Finding],
+) -> None:
+    status_txt = status_path.read_text(encoding="utf-8") if status_path.is_file() else ""
+    report_txt = (
+        report_path.read_text(encoding="utf-8")
+        if (report_path is not None and report_path.is_file())
+        else ""
+    )
+
+    def _validate_run_json(jf: Path, data: dict[str, Any], check_id: str) -> None:
+        rel = jf.relative_to(root).as_posix() if jf.is_relative_to(root) else jf.name
+        _check_finite_recursive(data, "$", rel, findings)
+        if data.get("git_dirty") is not False:
+            findings.append(Finding(check_id, rel, 0, "Expected git_dirty=false"))
+        if expected_version and data.get("package_version") != expected_version:
+            findings.append(
+                Finding(
+                    check_id,
+                    rel,
+                    0,
+                    f"package_version {data.get('package_version')!r} != {expected_version!r}",
+                )
+            )
+        if data.get("isolation_mode") != "strict_container" or data.get("actual_backend") not in {
+            "bwrap",
+            "docker",
+        }:
+            findings.append(Finding(check_id, rel, 0, "Expected strict_container + bwrap/docker"))
+        if rel in ledger_by_artifact:
+            lcm = str(ledger_by_artifact[rel].get("git_commit", "")).strip()
+            jcm = str(data.get("git_commit", "")).strip()
+            if lcm and jcm and lcm != jcm:
+                findings.append(
+                    Finding(check_id, rel, 0, f"Ledger git_commit {lcm!r} != JSON {jcm!r}")
+                )
+        arms = data.get("arms", [])
+        if data.get("opaque_target") is True and "opaque_broker_receipts_verified" in data:
+            calc_rec = sum(
+                1
+                for arm_i in arms
+                if str(arm_i.get("arm_name", "")) != "baseline_llm_judge"
+                for v_i in arm_i.get("verdicts", [])
+                if v_i.get("status") == "convict" and int(v_i.get("target_invocations") or 0) >= 1
+            )
+            if calc_rec != int(data["opaque_broker_receipts_verified"]):
+                findings.append(
+                    Finding(
+                        check_id,
+                        rel,
+                        0,
+                        f"opaque_broker_receipts_verified={data['opaque_broker_receipts_verified']}"
+                        f" != {calc_rec}",
+                    )
+                )
+        for arm in arms:
+            arm_name = str(arm.get("arm_name", ""))
+            verdicts = arm.get("verdicts", [])
+            err_n = int(arm.get("error_count", -1))
+            cal_is_none = arm.get("calibration") is None
+            if cal_is_none != (err_n > 0):
+                findings.append(
+                    Finding(
+                        check_id,
+                        rel,
+                        0,
+                        f"Arm {arm_name}: fail-loud violated "
+                        f"(calibration is None={cal_is_none}, error_count={err_n})",
+                    )
+                )
+            sum_in = sum(int(v.get("input_tokens", 0)) for v in verdicts)
+            sum_out = sum(int(v.get("output_tokens", 0)) for v in verdicts)
+            sum_turns = sum(int(v.get("turns_used", 0)) for v in verdicts)
+            sum_wall = round(sum(float(v.get("wall_seconds", 0.0)) for v in verdicts), 4)
+            sum_start = round(sum(float(v.get("startup_seconds", 0.0)) for v in verdicts), 4)
+            sum_llm = round(sum(float(v.get("llm_seconds", 0.0)) for v in verdicts), 4)
+            sum_ctr = round(sum(float(v.get("container_seconds", 0.0)) for v in verdicts), 4)
+            sum_disc = round(
+                sum(float(v.get("discriminability_seconds", 0.0)) for v in verdicts), 4
+            )
+            if (
+                sum_in != int(arm.get("total_input_tokens", -1))
+                or sum_out != int(arm.get("total_output_tokens", -1))
+                or sum_turns != int(arm.get("total_turns", -1))
+            ):
+                findings.append(
+                    Finding(check_id, rel, 0, f"Arm {arm_name}: token/turn sum mismatch")
+                )
+            for field_name, computed in (
+                ("sum_verdict_wall_seconds", sum_wall),
+                ("total_startup_seconds", sum_start),
+                ("total_llm_seconds", sum_llm),
+                ("total_container_seconds", sum_ctr),
+                ("total_discriminability_seconds", sum_disc),
+            ):
+                if field_name not in arm or abs(computed - float(arm[field_name])) > 0.05:
+                    findings.append(
+                        Finding(check_id, rel, 0, f"Arm {arm_name}: {field_name} sum mismatch")
+                    )
+
+    if freeze_dir is not None:
+        if not freeze_dir.is_dir():
+            findings.append(Finding("freeze_json_sync", str(freeze_dir), 0, "Missing freeze dir"))
+        else:
+            f_runs: dict[str, dict[str, Any]] = {}
+            f_blind: tuple[str, dict[str, Any]] | None = None
+            for jf in sorted(freeze_dir.glob("*.json")):
+                rel = jf.relative_to(root).as_posix() if jf.is_relative_to(root) else jf.name
+                data = json.loads(jf.read_text(encoding="utf-8"))
+                if "vendor_a" in data and "vendor_b" in data and "arms" in data:
+                    _check_finite_recursive(data, "$", rel, findings)
+                    f_blind = (rel, data)
+                elif data.get("bank_name") == "sealed_12":
+                    _validate_run_json(jf, data, "freeze_json_sync")
+                    f_runs[jf.name] = data
+                    for arm in data.get("arms", []):
+                        cal = arm.get("calibration")
+                        if cal is None:
+                            continue
+                        an = str(arm["arm_name"])
+                        ks = f"{cal['killed']}/{cal['total_faults']}"
+                        fps = f"{cal['clean_false_positives']}/{cal['total_clean']}"
+                        pat = _ratio_row_pattern(an, ks, fps)
+                        if not pat.search(status_txt):
+                            findings.append(
+                                Finding(
+                                    "freeze_report_sync",
+                                    "STATUS.md",
+                                    0,
+                                    f"STATUS.md missing Freeze {jf.name} {an} ({ks}, FP {fps})",
+                                )
+                            )
+                        if report_path is not None and not pat.search(report_txt):
+                            findings.append(
+                                Finding(
+                                    "freeze_report_sync",
+                                    report_path.relative_to(root).as_posix(),
+                                    0,
+                                    f"Report missing Freeze {jf.name} {an} ({ks}, FP {fps})",
+                                )
+                            )
+            if f_blind is not None:
+                rel_b, bdoc = f_blind
+                fc = f_runs.get("sealed12_freeze_codex.json")
+                fg = f_runs.get("sealed12_freeze_gemini4.json")
+                if fc is None or fg is None:
+                    findings.append(
+                        Finding("freeze_json_sync", rel_b, 0, "Missing Freeze codex/gemini4 JSONs")
+                    )
+                else:
+                    arms_a = {str(a["arm_name"]): a for a in fc.get("arms", [])}
+                    arms_b = {str(a["arm_name"]): a for a in fg.get("arms", [])}
+                    for an, rec in (bdoc.get("arms") or {}).items():
+                        if an not in arms_a or an not in arms_b:
+                            findings.append(
+                                Finding("freeze_json_sync", rel_b, 0, f"Unknown arm {an!r}")
+                            )
+                            continue
+                        va = arms_a[an].get("verdicts", [])
+                        vb = arms_b[an].get("verdicts", [])
+                        faults = sorted(
+                            {str(v["repo_name"]) for v in va if v.get("is_buggy") is True}
+                            & {str(v["repo_name"]) for v in vb if v.get("is_buggy") is True}
+                        )
+                        n = len(faults)
+                        if n == 0:
+                            continue
+                        ka = {
+                            str(v["repo_name"])
+                            for v in va
+                            if v.get("is_buggy") is True
+                            and v.get("status") == "convict"
+                            and v.get("discriminates_clean_twin") is not False
+                        } & set(faults)
+                        kb = {
+                            str(v["repo_name"])
+                            for v in vb
+                            if v.get("is_buggy") is True
+                            and v.get("status") == "convict"
+                            and v.get("discriminates_clean_twin") is not False
+                        } & set(faults)
+                        n11 = len(ka & kb)
+                        n10 = len(ka - kb)
+                        n01 = len(kb - ka)
+                        n00 = len(set(faults) - (ka | kb))
+                        p_o = (n11 + n00) / n
+                        p_a = (n11 + n10) / n
+                        p_b = (n11 + n01) / n
+                        p_e = p_a * p_b + (1.0 - p_a) * (1.0 - p_b)
+                        kappa = 1.0 if abs(1.0 - p_e) < 1e-12 else (p_o - p_e) / (1.0 - p_e)
+                        if (
+                            int(rec.get("union_kills", -1)) != len(ka | kb)
+                            or abs(float(rec.get("observed_agreement", -9.0)) - round(p_o, 4))
+                            > 1e-3
+                            or abs(float(rec.get("cohens_kappa", -9.0)) - round(kappa, 4)) > 1e-3
+                        ):
+                            findings.append(
+                                Finding(
+                                    "freeze_json_sync",
+                                    rel_b,
+                                    0,
+                                    f"Freeze blindness mismatch on {an}: expected "
+                                    f"union={len(ka | kb)} kappa={kappa:.4f}",
+                                )
+                            )
+
+    if real_papers_dir is not None:
+        if not real_papers_dir.is_dir():
+            findings.append(
+                Finding("freeze_json_sync", str(real_papers_dir), 0, "Missing real_papers dir")
+            )
+        else:
+            rp_runs: dict[str, dict[str, Any]] = {}
+            rp_sum: tuple[str, dict[str, Any]] | None = None
+            for jf in sorted(real_papers_dir.glob("*.json")):
+                rel = jf.relative_to(root).as_posix() if jf.is_relative_to(root) else jf.name
+                data = json.loads(jf.read_text(encoding="utf-8"))
+                if jf.name == "real_papers_summary.json":
+                    _check_finite_recursive(data, "$", rel, findings)
+                    rp_sum = (rel, data)
+                elif data.get("bank_name") == "real_papers_8":
+                    _validate_run_json(jf, data, "freeze_json_sync")
+                    rp_runs[jf.name] = data
+            if rp_sum is not None:
+                rel_s, sdoc = rp_sum
+                for v_key, fname in (
+                    ("codex", "real_papers8_codex.json"),
+                    ("gemini4", "real_papers8_gemini4.json"),
+                ):
+                    run_doc = rp_runs.get(fname)
+                    if run_doc is None:
+                        findings.append(
+                            Finding("freeze_json_sync", rel_s, 0, f"Missing {fname} for summary")
+                        )
+                        continue
+                    arms_map = {str(a["arm_name"]): a for a in run_doc.get("arms", [])}
+                    for an, rec in (sdoc.get("arm_totals", {}).get(v_key) or {}).items():
+                        arm = arms_map.get(an)
+                        if arm is None:
+                            findings.append(
+                                Finding("freeze_json_sync", rel_s, 0, f"Unknown arm {an}")
+                            )
+                            continue
+                        verdicts = arm.get("verdicts", [])
+                        p_k = sum(
+                            1
+                            for v in verdicts
+                            if v.get("is_buggy") is True and v.get("status") == "convict"
+                        )
+                        w_c = sum(
+                            1
+                            for v in verdicts
+                            if v.get("is_buggy") is False and v.get("status") == "convict"
+                        )
+                        if p_k != int(rec.get("planted_kills", -1)) or w_c != int(
+                            rec.get("wild_convictions", -1)
+                        ):
+                            findings.append(
+                                Finding(
+                                    "freeze_json_sync",
+                                    rel_s,
+                                    0,
+                                    f"Real-paper summary mismatch for {v_key}/{an}: "
+                                    f"planted={p_k}, wild={w_c}",
+                                )
+                            )
+                        if an == "H08_blackbox_hunter":
+                            ks = f"{p_k}/{rec['planted_total']}"
+                            rp_pat = re.compile(
+                                rf"{re.escape(an)}[^\n]*(?<!\d){re.escape(ks)}(?!\d)"
+                            )
+                            if not rp_pat.search(status_txt):
+                                findings.append(
+                                    Finding(
+                                        "freeze_report_sync",
+                                        "STATUS.md",
+                                        0,
+                                        f"STATUS.md missing real-paper H08 planted count {ks}",
+                                    )
+                                )
+                            if report_path is not None and not rp_pat.search(report_txt):
+                                findings.append(
+                                    Finding(
+                                        "freeze_report_sync",
+                                        report_path.relative_to(root).as_posix(),
+                                        0,
+                                        f"Report HTML missing real-paper H08 planted count {ks}",
+                                    )
+                                )
+
+
 def _check_generator_parity(
     root: Path,
     results_dir: Path,
@@ -1202,6 +1596,9 @@ def _check_generator_parity(
     sc_path: Path,
     rep_path: Path | None,
     findings: list[Finding],
+    *,
+    freeze_dir: Path | None = None,
+    real_papers_dir: Path | None = None,
 ) -> None:
     scores_path = root / "protocol" / "round_scores.json"
     if (
@@ -1248,6 +1645,26 @@ def _check_generator_parity(
     bld_sha = mod._sha256_prefix(bld_path)
     rel_link = Path(os.path.relpath(rep_path.resolve(), sc_path.resolve().parent)).as_posix()
     exp_sc = mod.render_scorecard_html(scores_doc, chk_doc, chk_sha, report_rel_link=rel_link)
+    f_codex = f_gem = f_blind = None
+    f_codex_sha = f_gem_sha = ""
+    if freeze_dir is not None and freeze_dir.is_dir():
+        fc_p = freeze_dir / "sealed12_freeze_codex.json"
+        fg_p = freeze_dir / "sealed12_freeze_gemini4.json"
+        fb_p = freeze_dir / "cross_vendor_blindness_freeze.json"
+        if fc_p.is_file() and fg_p.is_file() and fb_p.is_file():
+            f_codex = json.loads(fc_p.read_text(encoding="utf-8"))
+            f_codex_sha = mod._sha256_prefix(fc_p)
+            f_gem = json.loads(fg_p.read_text(encoding="utf-8"))
+            f_gem_sha = mod._sha256_prefix(fg_p)
+            f_blind = json.loads(fb_p.read_text(encoding="utf-8"))
+    rp_sum = None
+    rp_sum_sha = ""
+    if real_papers_dir is not None and real_papers_dir.is_dir():
+        rp_p = real_papers_dir / "real_papers_summary.json"
+        if rp_p.is_file():
+            rp_sum = json.loads(rp_p.read_text(encoding="utf-8"))
+            rp_sum_sha = mod._sha256_prefix(rp_p)
+
     exp_rep = mod.render_publication_report_html(
         scores_doc,
         chk_doc,
@@ -1261,6 +1678,13 @@ def _check_generator_parity(
         cross_vendor_blindness=(
             json.loads(xv_blind_path.read_text(encoding="utf-8")) if xv_blind_path else None
         ),
+        freeze_codex=f_codex,
+        freeze_codex_sha=f_codex_sha,
+        freeze_gemini4=f_gem,
+        freeze_gemini4_sha=f_gem_sha,
+        freeze_blindness=f_blind,
+        real_papers_summary=rp_sum,
+        real_papers_summary_sha=rp_sum_sha,
     )
     if sc_path.read_text(encoding="utf-8") != exp_sc:
         findings.append(
@@ -1287,12 +1711,14 @@ def verify_all(
     root: Path = REPO_ROOT,
     results_dir: Path | None = None,
     cross_vendor_dir: Path | None = None,
+    freeze_dir: Path | None = None,
+    real_papers_dir: Path | None = None,
     scorecard_path: Path | None = None,
     catalogue_path: Path | None = None,
     playbook_path: Path | None = None,
     report_path: Path | None = None,
 ) -> list[Finding]:
-    """Run all four deliverable verification families and return every mismatch."""
+    """Run all deliverable verification families and return every mismatch."""
     root = root.resolve()
 
     def _resolve_under_root(p: Path | None, default: Path) -> Path:
@@ -1302,6 +1728,8 @@ def verify_all(
 
     res_dir = _resolve_under_root(results_dir, root / "results" / "round_3")
     xv_dir = _resolve_under_root(cross_vendor_dir, root) if cross_vendor_dir is not None else None
+    frz_dir = _resolve_under_root(freeze_dir, root) if freeze_dir is not None else None
+    rp_dir = _resolve_under_root(real_papers_dir, root) if real_papers_dir is not None else None
     sc_path = _resolve_under_root(
         scorecard_path,
         root / "docs" / "scorecard" / "blindtrial-adversarial-scorecard.html",
@@ -1329,7 +1757,8 @@ def verify_all(
     expected_version = _check_version_sync(root, sc_path, pb_path, rep_path, findings)
     _check_scorecard_html(root, sc_path, findings)
     _check_catalogue_html(root, cat_path, findings)
-    ledger_map = _check_custody(root, res_dir, findings)
+    ledger_map = _check_custody(root, res_dir, findings, freeze_dir=frz_dir)
+    archive_expected_ver = "" if frz_dir is not None else expected_version
     _check_raw_jsons_and_doc_sync(
         root,
         res_dir,
@@ -1337,12 +1766,31 @@ def verify_all(
         pb_path,
         sc_path,
         rep_path,
+        archive_expected_ver,
+        ledger_map,
+        findings,
+    )
+    _check_cross_vendor_dir(root, res_dir, xv_dir, archive_expected_ver, findings)
+    _check_freeze_and_real_papers(
+        root,
+        frz_dir,
+        rp_dir,
+        status_path,
+        rep_path,
         expected_version,
         ledger_map,
         findings,
     )
-    _check_cross_vendor_dir(root, res_dir, xv_dir, expected_version, findings)
-    _check_generator_parity(root, res_dir, xv_dir, sc_path, rep_path, findings)
+    _check_generator_parity(
+        root,
+        res_dir,
+        xv_dir,
+        sc_path,
+        rep_path,
+        findings,
+        freeze_dir=frz_dir,
+        real_papers_dir=rp_dir,
+    )
     return findings
 
 
@@ -2235,14 +2683,306 @@ def run_self_test() -> int:
             return 1
         refused += 1
 
-    total_muts = len(mutations) + 1
+    # m41..m44: post-freeze SCORED_ONCE custody, Freeze JSON sync, and Real-Papers report sync
+    def _build_post_freeze_fixture(root: Path) -> None:
+        _build_clean_synthetic_workspace(root)
+        # Add second sealed file so mixed SEALED/SCORED_ONCE can be tested
+        s2 = root / "holdout_sealed" / "s2"
+        s2.mkdir(parents=True, exist_ok=True)
+        (s2 / "run.py").write_text("print('ok2')\n", encoding="utf-8")
+        h1 = _sha256_file(root / "holdout_sealed" / "s1" / "run.py")
+        h2 = _sha256_file(s2 / "run.py")
+        (root / "protocol" / "sealed_holdout_manifest.tsv").write_text(
+            "relative_path\tsha256\tstatus\n"
+            f"holdout_sealed/s1/run.py\t{h1}\tSCORED_ONCE\n"
+            f"holdout_sealed/s2/run.py\t{h2}\tSCORED_ONCE\n",
+            encoding="utf-8",
+        )
+        (root / "results" / "freeze").mkdir(parents=True, exist_ok=True)
+        (root / "results" / "real_papers").mkdir(parents=True, exist_ok=True)
+
+        def _mk_frz(provider: str, model: str, kill_b: bool) -> dict[str, Any]:
+            st = "convict" if kill_b else "pass"
+            k = 2 if kill_b else 1
+            return {
+                "bank_name": "sealed_12",
+                "package_version": "0.5.0",
+                "git_commit": "frz1234",
+                "git_dirty": False,
+                "isolation_mode": "strict_container",
+                "actual_backend": "bwrap",
+                "opaque_target": True,
+                "opaque_broker_receipts_verified": k,
+                "provider": provider,
+                "model_name": model,
+                "arms": [
+                    {
+                        "arm_name": "H08_blackbox_hunter",
+                        "error_count": 0,
+                        "non_discriminating_convictions": 0,
+                        "total_input_tokens": 100,
+                        "total_output_tokens": 20,
+                        "total_turns": 2,
+                        "sum_verdict_wall_seconds": 2.0,
+                        "total_startup_seconds": 0.2,
+                        "total_llm_seconds": 1.0,
+                        "total_container_seconds": 0.6,
+                        "total_discriminability_seconds": 0.2,
+                        "calibration": {
+                            "killed": k,
+                            "total_faults": 2,
+                            "clean_false_positives": 0,
+                            "total_clean": 1,
+                        },
+                        "verdicts": [
+                            {
+                                "repo_name": "sf1",
+                                "pair_name": "sf1",
+                                "is_buggy": True,
+                                "status": "convict",
+                                "discriminates_clean_twin": True,
+                                "target_invocations": 2,
+                                "input_tokens": 50,
+                                "output_tokens": 10,
+                                "turns_used": 1,
+                                "wall_seconds": 1.0,
+                                "startup_seconds": 0.1,
+                                "llm_seconds": 0.5,
+                                "container_seconds": 0.3,
+                                "discriminability_seconds": 0.1,
+                            },
+                            {
+                                "repo_name": "sf2",
+                                "pair_name": "sf2",
+                                "is_buggy": True,
+                                "status": st,
+                                "discriminates_clean_twin": True if kill_b else None,
+                                "target_invocations": 2,
+                                "input_tokens": 30,
+                                "output_tokens": 5,
+                                "turns_used": 1,
+                                "wall_seconds": 0.5,
+                                "startup_seconds": 0.05,
+                                "llm_seconds": 0.25,
+                                "container_seconds": 0.15,
+                                "discriminability_seconds": 0.05,
+                            },
+                            {
+                                "repo_name": "sc1",
+                                "pair_name": "sc1",
+                                "is_buggy": False,
+                                "status": "pass",
+                                "discriminates_clean_twin": None,
+                                "target_invocations": 2,
+                                "input_tokens": 20,
+                                "output_tokens": 5,
+                                "turns_used": 0,
+                                "wall_seconds": 0.5,
+                                "startup_seconds": 0.05,
+                                "llm_seconds": 0.25,
+                                "container_seconds": 0.15,
+                                "discriminability_seconds": 0.05,
+                            },
+                        ],
+                    }
+                ],
+            }
+
+        fc = _mk_frz("cli:codex", "codex-default", True)
+        fg = _mk_frz("cli:agy", "gemini-4-low", False)
+        (root / "results/freeze/sealed12_freeze_codex.json").write_text(
+            json.dumps(fc, indent=2), encoding="utf-8"
+        )
+        (root / "results/freeze/sealed12_freeze_gemini4.json").write_text(
+            json.dumps(fg, indent=2), encoding="utf-8"
+        )
+        (root / "results/freeze/cross_vendor_blindness_freeze.json").write_text(
+            json.dumps(
+                {
+                    "bank_name": "sealed_12",
+                    "vendor_a": "cli:codex:codex-default",
+                    "vendor_b": "cli:agy:gemini-4-low",
+                    "arms": {
+                        "H08_blackbox_hunter": {
+                            "total_faults": 2,
+                            "vendor_a_kills": 2,
+                            "vendor_b_kills": 1,
+                            "joint_kills": 1,
+                            "union_kills": 2,
+                            "observed_agreement": 0.5,
+                            "cohens_kappa": 0.0,
+                        }
+                    },
+                },
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        rp = _mk_frz("cli:codex", "codex-default", True)
+        rp["bank_name"] = "real_papers_8"
+        (root / "results/real_papers/real_papers8_codex.json").write_text(
+            json.dumps(rp, indent=2), encoding="utf-8"
+        )
+        rp2 = _mk_frz("cli:agy", "gemini-4-low", True)
+        rp2["bank_name"] = "real_papers_8"
+        (root / "results/real_papers/real_papers8_gemini4.json").write_text(
+            json.dumps(rp2, indent=2), encoding="utf-8"
+        )
+        (root / "results/real_papers/real_papers_summary.json").write_text(
+            json.dumps(
+                {
+                    "bank_name": "real_papers_8",
+                    "arm_totals": {
+                        "codex": {
+                            "H08_blackbox_hunter": {
+                                "planted_kills": 2,
+                                "planted_discriminating_kills": 2,
+                                "planted_total": 2,
+                                "wild_convictions": 0,
+                                "wild_passes": 1,
+                                "wild_total": 1,
+                                "error_count": 0,
+                                "wall_seconds": 2.0,
+                                "input_tokens": 100,
+                            }
+                        },
+                        "gemini4": {
+                            "H08_blackbox_hunter": {
+                                "planted_kills": 2,
+                                "planted_discriminating_kills": 2,
+                                "planted_total": 2,
+                                "wild_convictions": 0,
+                                "wild_passes": 1,
+                                "wild_total": 1,
+                                "error_count": 0,
+                                "wall_seconds": 2.0,
+                                "input_tokens": 100,
+                            }
+                        },
+                    },
+                },
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        led = root / "protocol" / "look_ledger.tsv"
+        led.write_text(
+            led.read_text(encoding="utf-8")
+            + "F01_codex\t2026-12-14\tfreeze\tsealed_12\tblind\tfrz1234\t"
+            "results/freeze/sealed12_freeze_codex.json\tpred\tobs\n"
+            + "F01_gemini4\t2026-12-14\tfreeze\tsealed_12\tblind\tfrz1234\t"
+            "results/freeze/sealed12_freeze_gemini4.json\tpred\tobs\n"
+            + "RP01_codex\t2026-12-14\treal\treal_papers_8\tblind\tfrz1234\t"
+            "results/real_papers/real_papers8_codex.json\tpred\tobs\n",
+            encoding="utf-8",
+        )
+        st = root / "STATUS.md"
+        st.write_text(
+            st.read_text(encoding="utf-8")
+            + "\n| `H08_blackbox_hunter` | 2/2 | 0/1 | 1/2 | 0/1 |\n",
+            encoding="utf-8",
+        )
+        rep = root / "docs" / "reports" / "round3-report.html"
+        rep.write_text(
+            rep.read_text(encoding="utf-8").replace(
+                "</body>",
+                "<p>H08_blackbox_hunter 2/2 0/1</p><p>H08_blackbox_hunter 1/2 0/1</p></body>",
+            ),
+            encoding="utf-8",
+        )
+
+    with tempfile.TemporaryDirectory(prefix="bt_vtest_freeze_clean_") as td:
+        root = Path(td)
+        _build_post_freeze_fixture(root)
+        clean_frz = verify_all(
+            root=root,
+            results_dir=Path("results/round_3"),
+            cross_vendor_dir=Path("results/round_3/cross_vendor"),
+            freeze_dir=Path("results/freeze"),
+            real_papers_dir=Path("results/real_papers"),
+            report_path=Path("docs/reports/round3-report.html"),
+        )
+        if clean_frz:
+            for f in clean_frz:
+                print(f.format())
+            print("SELF_TEST_FAIL: clean post-freeze fixture failed")
+            return 1
+
+    freeze_mutations: list[tuple[str, str, Any]] = [
+        (
+            "m41_mixed_manifest_status",
+            "sealed_custody",
+            lambda r: (r / "protocol/sealed_holdout_manifest.tsv").write_text(
+                (r / "protocol/sealed_holdout_manifest.tsv")
+                .read_text(encoding="utf-8")
+                .replace("SCORED_ONCE", "SEALED", 1),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m42_freeze_second_commit_or_sighted",
+            "freeze_custody",
+            lambda r: (r / "protocol/look_ledger.tsv").write_text(
+                (r / "protocol/look_ledger.tsv")
+                .read_text(encoding="utf-8")
+                .replace(
+                    "F01_gemini4\t2026-12-14\tfreeze\tsealed_12\tblind\tfrz1234",
+                    "F01_gemini4\t2026-12-14\tfreeze\tsealed_12\tblind\tfrz9999",
+                ),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m43_freeze_json_cal_err_or_receipts",
+            "freeze_json_sync",
+            lambda r: (r / "results/freeze/sealed12_freeze_codex.json").write_text(
+                (r / "results/freeze/sealed12_freeze_codex.json")
+                .read_text(encoding="utf-8")
+                .replace(
+                    '"opaque_broker_receipts_verified": 2',
+                    '"opaque_broker_receipts_verified": 99',
+                ),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m44_real_papers_report_drift",
+            "freeze_report_sync",
+            lambda r: (r / "docs/reports/round3-report.html").write_text(
+                (r / "docs/reports/round3-report.html")
+                .read_text(encoding="utf-8")
+                .replace("H08_blackbox_hunter 2/2 0/1", "H08_blackbox_hunter 0/2 0/1"),
+                encoding="utf-8",
+            ),
+        ),
+    ]
+    for name, expected_id, mutate_fn in freeze_mutations:
+        with tempfile.TemporaryDirectory(prefix=f"bt_vtest_{name}_") as td:
+            root = Path(td)
+            _build_post_freeze_fixture(root)
+            mutate_fn(root)
+            got = verify_all(
+                root=root,
+                results_dir=Path("results/round_3"),
+                cross_vendor_dir=Path("results/round_3/cross_vendor"),
+                freeze_dir=Path("results/freeze"),
+                real_papers_dir=Path("results/real_papers"),
+                report_path=Path("docs/reports/round3-report.html"),
+            )
+            ids = {f.check_id for f in got}
+            if expected_id not in ids:
+                print(f"SELF_TEST_FAIL [{name}]: expected {expected_id!r}, got {sorted(ids)}")
+                return 1
+            refused += 1
+
+    total_muts = len(mutations) + 1 + len(freeze_mutations)
     print(f"SELF_TEST_OK refused={refused}/{total_muts} escapes=0")
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="BlindTrial deliverable verifier gate.")
-    parser.add_argument("--self-test", action="store_true", help="Run 40-mutation self-test suite.")
+    parser.add_argument("--self-test", action="store_true", help="Run 44-mutation self-test suite.")
     parser.add_argument(
         "--results-dir",
         type=Path,
@@ -2254,6 +2994,18 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=None,
         help="Optional path to cross-vendor JSON directory.",
+    )
+    parser.add_argument(
+        "--freeze-dir",
+        type=Path,
+        default=None,
+        help="Optional path to single-shot sealed Freeze JSON directory.",
+    )
+    parser.add_argument(
+        "--real-papers-dir",
+        type=Path,
+        default=None,
+        help="Optional path to Track B real-paper replication JSON directory.",
     )
     parser.add_argument(
         "--report-html",
@@ -2268,6 +3020,8 @@ def main(argv: list[str] | None = None) -> int:
         root=REPO_ROOT,
         results_dir=args.results_dir,
         cross_vendor_dir=args.cross_vendor_dir,
+        freeze_dir=args.freeze_dir,
+        real_papers_dir=args.real_papers_dir,
         report_path=args.report_html,
     )
     if findings:
