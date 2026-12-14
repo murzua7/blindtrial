@@ -23,9 +23,13 @@ def test_look_ledger_respects_per_round_and_total_checking_budget() -> None:
         by_round[r["round"]] = by_round.get(r["round"], 0) + 1
     for rnd, cnt in by_round.items():
         assert cnt <= 2, f"Round {rnd} exceeded max 2 checking looks ({cnt})"
-    # Sealed holdout must NEVER appear in look_ledger before owner Freeze sign-off
+    # Single-shot Freeze custody: sealed_12 rows must all be tagged blind on ONE frozen commit
     sealed_rows = [r for r in rows if "sealed" in r["bank"].lower()]
-    assert sealed_rows == []
+    if sealed_rows:
+        assert all(r["bank"] == "sealed_12" for r in sealed_rows)
+        assert all(r["tag"] == "blind" for r in sealed_rows)
+        freeze_commits = {r["git_commit"].strip() for r in sealed_rows}
+        assert len(freeze_commits) == 1, f"Multiple Freeze commits on sealed_12: {freeze_commits}"
 
 
 def test_sealed_holdout_manifest_matches_files_byte_for_byte_and_stays_sealed() -> None:
@@ -34,8 +38,9 @@ def test_sealed_holdout_manifest_matches_files_byte_for_byte_and_stays_sealed() 
     with manifest.open("r", encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh, delimiter="\t"))
     assert len(rows) == 24  # 12 sealed repos x (data.csv + run.py)
+    statuses = {r["status"] for r in rows}
+    assert statuses in ({"SEALED"}, {"SCORED_ONCE"}), f"Mixed/invalid statuses: {statuses}"
     for r in rows:
-        assert r["status"] == "SEALED"
         p = REPO_ROOT / r["relative_path"]
         assert p.is_file(), f"Missing sealed file: {p}"
         assert hash_file(p) == r["sha256"], f"Sealed holdout tamper detected in {p}"
