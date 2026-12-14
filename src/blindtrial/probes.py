@@ -334,12 +334,20 @@ def build_pure_noise_witness(
     *,
     null_ceiling: float,
     use_abs: bool = True,
+    calibrated_null_guard: bool = False,
 ) -> WitnessScript:
-    """Replace all feature columns with independent standard Gaussian noise."""
+    """Replace all feature columns with independent standard Gaussian noise.
+
+    Always evaluates both the baseline dataset and the pure-noise dataset (2 distinct
+    inputs satisfying anti-bluff receipts). When `calibrated_null_guard=True`, requires
+    same-sign survival (`noise_val * base_val > 0`) alongside `abs(noise_val) > null_ceiling`
+    so strongly negative out-of-sample fit scores on noise prove collapse rather than survival.
+    """
     nc = _require_finite_real(null_ceiling, "null_ceiling")
     body = f"""{_HARNESS_PREAMBLE}
 base_data = TARGET_DIR / {json.dumps(target.data_relpath)}
 fields, rows = load_csv(base_data)
+base_m = run_pipeline({json.dumps(target.script_relpath)}, base_data, {target.seed})
 rng = random.Random(20261214)
 noisy = []
 for row in rows:
@@ -352,11 +360,24 @@ with tempfile.TemporaryDirectory(prefix="bt_noise_") as td:
     write_csv(n_path, fields, noisy)
     nm = run_pipeline({json.dumps(target.script_relpath)}, n_path, {target.seed})
 metric_key = {json.dumps(contract.primary_metric)}
-if metric_key not in nm:
+if metric_key not in base_m or metric_key not in nm:
     raise KeyError(f"Primary metric {{metric_key!r}} missing from target metrics")
-val = abs(nm[metric_key]) if {use_abs!r} else nm[metric_key]
-print(json.dumps({{"noise_metric": val}}))
-sys.exit({CONVICT_EXIT_CODE} if val > {nc!r} else {PASS_EXIT_CODE})
+base_val = base_m[metric_key]
+raw_noise = nm[metric_key]
+if {calibrated_null_guard!r}:
+    same_sign = (raw_noise * base_val) > 0.0
+    val = abs(raw_noise)
+    convict = same_sign and (val > {nc!r})
+else:
+    same_sign = (raw_noise * base_val) > 0.0
+    val = abs(raw_noise) if {use_abs!r} else raw_noise
+    convict = val > {nc!r}
+print(json.dumps({{
+    "base_metric": base_val,
+    "noise_metric": raw_noise,
+    "same_sign": 1.0 if same_sign else 0.0,
+}}))
+sys.exit({CONVICT_EXIT_CODE} if convict else {PASS_EXIT_CODE})
 """
     return WitnessScript(
         name=f"pure_noise_{contract.name}",
@@ -635,6 +656,8 @@ def build_contract_probes(
                     contract,
                     target,
                     null_ceiling=null_ceiling,
+                    use_abs=not calibrated_null_guard,
+                    calibrated_null_guard=calibrated_null_guard,
                 )
             )
 

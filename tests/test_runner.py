@@ -378,3 +378,42 @@ def test_compute_cross_vendor_blindness_and_opaque_receipts_counter() -> None:
     assert arm["shared_misses"] == []
     assert arm["observed_agreement"] == pytest.approx(0.5)
     assert arm["cohens_kappa"] == pytest.approx(-0.3333, abs=1e-3)
+
+
+def test_cross_vendor_blindness_uses_pair_name_on_shared_repo_basenames_and_splits_errors() -> None:
+    from blindtrial.auditors.runner import compute_cross_vendor_blindness
+
+    def _mk(provider: str, statuses: dict[str, str]) -> dict[str, object]:
+        verdicts = [
+            {
+                "repo_name": "planted_fault",
+                "pair_name": pname,
+                "is_buggy": True,
+                "status": st,
+                "discriminates_clean_twin": True if st == "convict" else None,
+            }
+            for pname, st in statuses.items()
+        ]
+        return {
+            "provider": provider,
+            "model_name": provider,
+            "bank_name": "real_papers_40",
+            "arms": [
+                {
+                    "arm_name": "H08_blackbox_hunter",
+                    "error_count": sum(1 for s in statuses.values() if s == "error"),
+                    "verdicts": verdicts,
+                }
+            ],
+        }
+
+    ra = _mk("codex", {"p1": "convict", "p2": "convict", "p3": "pass", "p4": "pass"})
+    rb = _mk("gemini4", {"p1": "convict", "p2": "error", "p3": "convict", "p4": "pass"})
+    out = compute_cross_vendor_blindness(ra, rb)["arms"]["H08_blackbox_hunter"]
+    assert out["total_faults"] == 4
+    assert out["joint_kills"] == 1
+    assert out["union_kills"] == 3
+    assert out["only_vendor_a"] == ["p2"]
+    assert out["only_vendor_b"] == ["p3"]
+    assert out["vendor_b_error_faults"] == ["p2"]
+    assert out["shared_misses"] == ["p4"]

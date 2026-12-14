@@ -722,34 +722,49 @@ def compute_cross_vendor_blindness(
     for arm_name in shared_arms:
         va = arms_a[arm_name].get("verdicts", [])
         vb = arms_b[arm_name].get("verdicts", [])
-        faults_a = {str(v["repo_name"]) for v in va if v.get("is_buggy") is True}
-        faults_b = {str(v["repo_name"]) for v in vb if v.get("is_buggy") is True}
+        buggy_a = [v for v in va if v.get("is_buggy") is True]
+        buggy_b = [v for v in vb if v.get("is_buggy") is True]
+        raw_repos_a = [str(v.get("repo_name", "")) for v in buggy_a]
+        raw_repos_b = [str(v.get("repo_name", "")) for v in buggy_b]
+        use_pair_key = (
+            len(set(raw_repos_a)) < len(raw_repos_a) or len(set(raw_repos_b)) < len(raw_repos_b)
+        )
+
+        def _fault_key(v: dict[str, Any], by_pair: bool = use_pair_key) -> str:
+            if by_pair and v.get("pair_name"):
+                return str(v["pair_name"])
+            return str(v.get("repo_name", ""))
+
+        faults_a = {_fault_key(v) for v in buggy_a}
+        faults_b = {_fault_key(v) for v in buggy_b}
         all_faults = sorted(faults_a & faults_b)
         n = len(all_faults)
         if n == 0:
             continue
         ka = {
-            str(v["repo_name"])
-            for v in va
-            if v.get("is_buggy") is True
-            and v.get("status") == "convict"
+            _fault_key(v)
+            for v in buggy_a
+            if v.get("status") == "convict"
             and v.get("discriminates_clean_twin") is not False
         }
         kb = {
-            str(v["repo_name"])
-            for v in vb
-            if v.get("is_buggy") is True
-            and v.get("status") == "convict"
+            _fault_key(v)
+            for v in buggy_b
+            if v.get("status") == "convict"
             and v.get("discriminates_clean_twin") is not False
         }
         f_set = set(all_faults)
+        err_a = sorted({_fault_key(v) for v in buggy_a if v.get("status") == "error"} & f_set)
+        err_b = sorted({_fault_key(v) for v in buggy_b if v.get("status") == "error"} & f_set)
         ka &= f_set
         kb &= f_set
         both = sorted(ka & kb)
         only_a = sorted(ka - kb)
         only_b = sorted(kb - ka)
-        neither = sorted(f_set - (ka | kb))
-        n11, n10, n01, n00 = len(both), len(only_a), len(only_b), len(neither)
+        errored_union = set(err_a) | set(err_b)
+        neither = sorted(f_set - (ka | kb) - errored_union)
+        n11, n10, n01 = len(both), len(only_a), len(only_b)
+        n00 = len(f_set - (ka | kb))
         p_o = (n11 + n00) / n
         p_a = (n11 + n10) / n
         p_b = (n11 + n01) / n
@@ -761,6 +776,8 @@ def compute_cross_vendor_blindness(
             "vendor_b_kills": len(kb),
             "vendor_a_error_count": int(arms_a[arm_name].get("error_count", 0)),
             "vendor_b_error_count": int(arms_b[arm_name].get("error_count", 0)),
+            "vendor_a_error_faults": err_a,
+            "vendor_b_error_faults": err_b,
             "joint_kills": n11,
             "union_kills": len(ka | kb),
             "only_vendor_a": only_a,

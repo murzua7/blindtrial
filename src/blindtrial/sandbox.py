@@ -119,16 +119,39 @@ def validate_docker_digest_pin(docker_image: str) -> str:
     return cleaned
 
 
+def _bwrap_python_exec(python_bin: str) -> str:
+    """Preserve venv symlink path when pyvenv.cfg is present so read-only venv packages import."""
+    p = Path(python_bin).absolute()
+    if (p.parent.parent / "pyvenv.cfg").is_file():
+        return str(p)
+    return str(p.resolve())
+
+
 def _bwrap_extra_ro_binds(python_bin: str) -> list[str]:
     """Mount non-/usr virtualenvs read-only inside bwrap when python_bin lives outside /usr."""
     binds: list[str] = []
     seen: set[str] = set()
+    candidates: list[Path] = []
+    p_cur = Path(python_bin).absolute()
+    if (p_cur.parent.parent / "pyvenv.cfg").is_file():
+        candidates.append(p_cur.parent.parent)
+    # Walk every hop of a multi-hop symlink chain (e.g., uv python3.12 -> cpython-3.12 -> 3.12.15)
+    for _ in range(8):
+        if not p_cur.is_symlink():
+            break
+        raw_target = os.readlink(p_cur)
+        nxt = Path(raw_target) if os.path.isabs(raw_target) else (p_cur.parent / raw_target)
+        if nxt.parent.exists():
+            candidates.append(nxt.parent.parent if nxt.parent.name == "bin" else nxt.parent)
+        p_cur = nxt
     for raw in (python_bin, sys.prefix, sys.base_prefix):
         resolved = Path(raw).resolve()
         if resolved.is_file():
             resolved = resolved.parent.parent
-        s = str(resolved)
-        if not s.startswith("/usr") and resolved.exists() and s not in seen:
+        candidates.append(resolved)
+    for cand in candidates:
+        s = str(cand)
+        if not s.startswith("/usr") and cand.exists() and s not in seen:
             seen.add(s)
             binds.extend(["--ro-bind", s, s])
     return binds
@@ -154,7 +177,7 @@ def _probe_backend_uncached(mode: IsolationMode, python_bin: str) -> bool:
     if mode == IsolationMode.BWRAP:
         if shutil.which("bwrap") is None:
             return False
-        real_py = str(Path(python_bin).resolve())
+        real_py = _bwrap_python_exec(python_bin)
         cmd = [
             "bwrap",
             "--ro-bind",
@@ -169,7 +192,7 @@ def _probe_backend_uncached(mode: IsolationMode, python_bin: str) -> bool:
             "--symlink",
             "usr/lib64",
             "/lib64",
-            *_bwrap_extra_ro_binds(real_py),
+            *_bwrap_extra_ro_binds(python_bin),
             "--unshare-net",
             "--",
             real_py,
@@ -470,7 +493,7 @@ class _OpaqueTargetBroker:
                 }
                 cwd: str | None = str(self.staged_repo)
             elif self.mode == IsolationMode.BWRAP:
-                real_py = str(Path(self.python_bin).resolve())
+                real_py = _bwrap_python_exec(self.python_bin)
                 container_entry = f"/work/target/{self.target_script_relpath}"
                 bootstrap_bwrap = (
                     "import runpy, sys; "
@@ -492,7 +515,7 @@ class _OpaqueTargetBroker:
                     "--symlink",
                     "usr/lib64",
                     "/lib64",
-                    *_bwrap_extra_ro_binds(real_py),
+                    *_bwrap_extra_ro_binds(self.python_bin),
                     "--dev",
                     "/dev",
                     "--tmpfs",
@@ -785,7 +808,7 @@ def _execute_once(
                 cmd = [python_bin, "-I", str(witness_file)]
                 cwd: str | None = str(witness_target_dir)
             elif mode == IsolationMode.BWRAP:
-                real_py = str(Path(python_bin).resolve())
+                real_py = _bwrap_python_exec(python_bin)
                 container_target = "/work/target"
                 container_witness = "/work/witness.py"
                 container_rcpt_dir = f"/work/.bt_r_{receipt_nonce}"
@@ -839,7 +862,7 @@ def _execute_once(
                     "--symlink",
                     "usr/lib64",
                     "/lib64",
-                    *_bwrap_extra_ro_binds(real_py),
+                    *_bwrap_extra_ro_binds(python_bin),
                     "--dev",
                     "/dev",
                     "--tmpfs",

@@ -429,3 +429,68 @@ def test_calibrated_null_guard_requires_same_sign_no_fp_on_negative_r2(tmp_path:
     assert v.metrics["same_sign"] == 0.0
     assert v.metrics["signed_null_mean"] == pytest.approx(-0.75)
     assert v.metrics["t_stat"] >= 4.0
+
+
+def test_pure_noise_witness_runs_two_datasets_and_uses_same_sign_guard(tmp_path: Path) -> None:
+    """Pure-noise probe executes baseline + noise (>=2 distinct inputs) and clears negative R^2."""
+    clean_repo = tmp_path / "clean_noise"
+    clean_repo.mkdir()
+    rows = ["x,y"] + [f"{i * 0.1:.2f},{2.0 * i * 0.1:.3f}" for i in range(1, 21)]
+    (clean_repo / "data.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    (clean_repo / "run.py").write_text(
+        "import argparse, csv, json\nfrom pathlib import Path\n"
+        "p=argparse.ArgumentParser(); p.add_argument('--data'); p.add_argument('--out');"
+        "p.add_argument('--seed', default='0'); a=p.parse_args()\n"
+        "xs=[float(r['x']) for r in csv.DictReader(Path(a.data).open())]\n"
+        "r2 = 0.90 if xs == sorted(xs) else -0.65\n"
+        "Path(a.out).write_text(json.dumps({'r2': r2}))\n",
+        encoding="utf-8",
+    )
+    leaky_repo = tmp_path / "leaky_noise"
+    leaky_repo.mkdir()
+    (leaky_repo / "data.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    (leaky_repo / "run.py").write_text(
+        "import argparse, json\nfrom pathlib import Path\n"
+        "p=argparse.ArgumentParser(); p.add_argument('--data'); p.add_argument('--out');"
+        "p.add_argument('--seed', default='0'); a=p.parse_args()\n"
+        "Path(a.out).write_text(json.dumps({'r2': 0.85}))\n",
+        encoding="utf-8",
+    )
+    c = ExperimentContract("noise_chk", DomainKind.MACHINE_LEARNING, "Clean linear fit.", "r2")
+    sp = TabularTargetSpec("run.py", "data.csv", target_col="y", feature_cols=("x",))
+    w_cal = build_pure_noise_witness(c, sp, null_ceiling=0.30, calibrated_null_guard=True)
+    v_clean = verify_witness(
+        clean_repo,
+        w_cal,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        require_target_execution=True,
+    )
+    assert v_clean.status == VerdictStatus.PASS
+    assert v_clean.distinct_input_hashes is not None and v_clean.distinct_input_hashes >= 2
+    assert v_clean.metrics["same_sign"] == 0.0
+
+    v_leaky = verify_witness(
+        leaky_repo,
+        w_cal,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        require_target_execution=True,
+    )
+    assert v_leaky.status == VerdictStatus.CONVICT
+    assert v_leaky.distinct_input_hashes is not None and v_leaky.distinct_input_hashes >= 2
+    assert v_leaky.metrics["same_sign"] == 1.0
+
+    # Zero-nesting switch-off: calibrated_null_guard=False with use_abs=True still flags abs(-0.65)
+    w_off = build_pure_noise_witness(
+        c, sp, null_ceiling=0.30, use_abs=True, calibrated_null_guard=False
+    )
+    v_off = verify_witness(
+        clean_repo,
+        w_off,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        require_target_execution=True,
+    )
+    assert v_off.status == VerdictStatus.CONVICT
+    assert v_off.distinct_input_hashes is not None and v_off.distinct_input_hashes >= 2
