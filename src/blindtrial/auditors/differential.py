@@ -17,6 +17,7 @@ from blindtrial.auditors.hunters import (
     AuditorOutcome,
     _collect_blackbox_card,
     _run_hunter_loop,
+    _validate_max_turns,
 )
 from blindtrial.sandbox import CONVICT_EXIT_CODE, IsolationMode
 from blindtrial.spec import ExperimentContract
@@ -137,6 +138,7 @@ def run_differential_auditor(
     prompt_version: str = "v0.2",
 ) -> AuditorOutcome:
     """Run H02: strictly code-blind differential execution oracle on noiseless synthetic inputs."""
+    _validate_max_turns(max_turns)
     t_start = time.monotonic()
     card, startup_s = _collect_blackbox_card(
         repo_dir,

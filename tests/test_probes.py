@@ -399,3 +399,33 @@ def test_build_contract_probes_auto_gating_and_zero_fp(tmp_path: Path) -> None:
     assert any(n.startswith("identity_") for n in ts_names)
     assert any(n.startswith("balance_") for n in ts_names)
     assert not any(n.startswith("row_permutation_") for n in ts_names)
+
+
+def test_calibrated_null_guard_requires_same_sign_no_fp_on_negative_r2(tmp_path: Path) -> None:
+    """Strongly negative shuffled R^2 (when base R^2 > 0) proves null collapse, NEVER survival."""
+    repo = tmp_path / "clean_neg_null"
+    repo.mkdir()
+    rows = ["x,y"] + [f"{i * 0.1:.2f},{2.0 * i * 0.1:.3f}" for i in range(1, 21)]
+    (repo / "data.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    # Clean script: positive R^2 (+0.90) on original monotonic data, strongly negative (-0.75)
+    # whenever target y is shuffled!
+    (repo / "run.py").write_text(
+        "import argparse, csv, json\nfrom pathlib import Path\n"
+        "p=argparse.ArgumentParser(); p.add_argument('--data'); p.add_argument('--out');"
+        "p.add_argument('--seed', default='0'); a=p.parse_args()\n"
+        "rows=list(csv.DictReader(Path(a.data).open()))\n"
+        "ys=[float(r['y']) for r in rows]\n"
+        "r2 = 0.90 if ys == sorted(ys) else -0.75\n"
+        "Path(a.out).write_text(json.dumps({'r2': r2}))\n",
+        encoding="utf-8",
+    )
+    c = ExperimentContract("neg_null", DomainKind.MACHINE_LEARNING, "Clean linear fit.", "r2")
+    sp = TabularTargetSpec("run.py", "data.csv", target_col="y", feature_cols=("x",))
+    w = build_label_permutation_witness(c, sp, calibrated_null_guard=True)
+    v = verify_witness(
+        repo, w, preferred_backend=IsolationMode.SUBPROCESS_CLEAN, strict_isolation=False
+    )
+    assert v.status == VerdictStatus.PASS
+    assert v.metrics["same_sign"] == 0.0
+    assert v.metrics["signed_null_mean"] == pytest.approx(-0.75)
+    assert v.metrics["t_stat"] >= 4.0

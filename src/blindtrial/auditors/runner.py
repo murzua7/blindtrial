@@ -759,6 +759,8 @@ def compute_cross_vendor_blindness(
             "total_faults": n,
             "vendor_a_kills": len(ka),
             "vendor_b_kills": len(kb),
+            "vendor_a_error_count": int(arms_a[arm_name].get("error_count", 0)),
+            "vendor_b_error_count": int(arms_b[arm_name].get("error_count", 0)),
             "joint_kills": n11,
             "union_kills": len(ka | kb),
             "only_vendor_a": only_a,

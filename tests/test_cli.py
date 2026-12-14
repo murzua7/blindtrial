@@ -79,7 +79,7 @@ def test_cli_compare_checking_18_h03_emits_full_provenance_and_power(
     assert data["total_pairs"] == 12
     assert data["total_pipelines"] == 18
     assert data["max_workers"] == 4
-    assert data["package_version"] == "0.5.0"
+    assert data["package_version"] == "0.6.0"
     assert data["total_wall_seconds"] > 0.0
     cal = data["arms"][0]["calibration"]
     assert cal["killed"] == 9

@@ -5,9 +5,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from blindtrial.auditors.client import ScriptedModelClient
 from blindtrial.auditors.differential import run_differential_auditor
 from blindtrial.benchmark.checking import materialize_checking_18
+from blindtrial.benchmark.starter import materialize_starter_benchmark
 from blindtrial.sandbox import IsolationMode
 from blindtrial.spec import VerdictStatus
 
@@ -81,3 +84,17 @@ def test_h02_differential_withholds_source_and_convicts_formula_bug_missed_by_h0
         require_target_execution=True,
     )
     assert out_clean.status == VerdictStatus.PASS
+
+
+def test_differential_validates_max_turns_upfront(tmp_path: Path) -> None:
+    pairs = materialize_starter_benchmark(tmp_path / "b6")
+    for bad in (0, -2, True):
+        with pytest.raises(ValueError, match="max_turns"):
+            run_differential_auditor(
+                pairs[0].clean_repo,
+                pairs[0].contract,
+                ScriptedModelClient(['{"action": "stop", "reason": "ok"}']),
+                max_turns=bad,
+                preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+                strict_isolation=False,
+            )

@@ -308,13 +308,15 @@ var_s = sum((x - mean_s) ** 2 for x in signed_scores) / max(k_n - 1, 1)
 se_s = max(math.sqrt(var_s) / math.sqrt(k_n), 1e-12)
 t_stat = abs(mean_s) / se_s
 ratio = abs(mean_s) / max(abs(base_val), 1e-12)
-convict = (t_stat >= {t_thr!r}) and (ratio >= {min_rat!r})
+same_sign = (mean_s * base_val) > 0.0
+convict = same_sign and (t_stat >= {t_thr!r}) and (ratio >= {min_rat!r})
 print(json.dumps({{
     "base_metric": base_val,
     "signed_null_mean": mean_s,
     "null_se": se_s,
     "t_stat": t_stat,
     "survival_ratio": ratio,
+    "same_sign": 1.0 if same_sign else 0.0,
 }}))
 sys.exit({CONVICT_EXIT_CODE} if convict else {PASS_EXIT_CODE})
 """

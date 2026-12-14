@@ -185,8 +185,11 @@ _HUNTER_SYSTEM_PROMPT_V05 = (
     strictly pre-cutoff summary metrics, which MUST stay bit-identical on clean code.
   * NULL-SURVIVAL AND EVALUATION-SHORTCUT ORACLES: NEVER test shortcuts by shifting held-out
     outcomes by a constant. Use K >= 20 deterministic shuffles of the outcome or treatment column
-    (clustered at the panel unit level when a unit ID exists) with `t_stat >= 4.0` AND
-    `survival_ratio >= 0.25`, or pure-noise feature/target replacement.
+    (clustered at the panel unit level when a unit ID exists), compute signed mean `m`, standard
+    error `se`, `t_stat = abs(m) / max(se, 1e-12)`, `survival_ratio = abs(m) / max(abs(base),
+    1e-12)`, and SAME-SIGN survival `same_sign = (m * base) > 0.0`. Convict ONLY when ALL THREE
+    hold (`same_sign` AND `t_stat >= 4.0` AND `survival_ratio >= 0.25`): a strongly negative
+    permuted out-of-sample fit score when `base > 0` proves null collapse, NEVER signal survival!
   * CODE-VERIFIED ANALYTIC EXPECTATIONS (ZERO MENTAL ARITHMETIC): Whenever you construct a
     synthetic dataset or check an exact formula, accounting identity, or step-by-step update rule,
     NEVER compute the expected target output in your head! Write exact Python stdlib code inside
