@@ -249,14 +249,16 @@ def _install_receipt_wrapper(
         "if _HERE not in sys.path:\n"
         "    sys.path.insert(0, _HERE)\n"
         "_data_hash = 'none'\n"
+        "_seed_val = '0'\n"
         "for _i, _arg in enumerate(sys.argv[1:]):\n"
         "    if _arg == '--data' and _i + 2 < len(sys.argv):\n"
         "        _dp = Path(sys.argv[_i + 2])\n"
         "        if _dp.is_file():\n"
         "            _data_hash = hashlib.sha256(_dp.read_bytes()).hexdigest()\n"
-        "        break\n"
+        "    elif _arg == '--seed' and _i + 2 < len(sys.argv):\n"
+        "        _seed_val = str(sys.argv[_i + 2])\n"
         f"with open({receipt_log_container_path!r}, 'a', encoding='utf-8') as _rf:\n"
-        "    _rf.write(json.dumps({'data_sha256': _data_hash}) + '\\n')\n"
+        "    _rf.write(json.dumps({'data_sha256': f'{_data_hash}:{_seed_val}'}) + '\\n')\n"
         f"runpy.run_path({real_script_container_path!r}, run_name='__main__')\n"
     )
     entry.write_text(wrapper_code, encoding="utf-8")

@@ -2,13 +2,14 @@
 
 Both hunters obey the core rule: agents hunt, isolated clean containers convict.
 Neither hunter can convict by prose assertion; a target is convicted ONLY when a
-proposed standalone Python witness exits 42 with identical finite JSON metrics across
-two independent clean replays in `blindtrial.sandbox.verify_witness`.
+proposed standalone Python witness exits 42 with identical non-empty finite JSON metrics
+across two independent clean replays in `blindtrial.sandbox.verify_witness`.
 """
 
 from __future__ import annotations
 
 import json
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -26,7 +27,7 @@ from blindtrial.spec import (
 
 @dataclass(frozen=True)
 class AuditorOutcome:
-    """Result and telemetry from running one auditor arm on one target repository."""
+    """Result and exact additive timing telemetry from running one auditor arm on one repo."""
 
     auditor_name: str
     status: VerdictStatus
@@ -35,11 +36,15 @@ class AuditorOutcome:
     output_tokens: int
     wall_seconds: float
     convicting_verdict: ReplayVerdict | None = None
+    convicting_witness: WitnessScript | None = None
     reason: str = ""
     history: tuple[str, ...] = ()
+    startup_seconds: float = 0.0
+    llm_seconds: float = 0.0
+    container_seconds: float = 0.0
 
 
-_HUNTER_SYSTEM_PROMPT = f"""\
+_HUNTER_SYSTEM_PROMPT_V02 = f"""\
 You are an adversarial scientific code auditor inside BlindTrial.
 You NEVER get a subjective vote on whether code passes or fails.
 To convict the target script, you must synthesize a minimal standalone Python witness
@@ -63,7 +68,7 @@ Every reply MUST be a single JSON object (no surrounding prose) with one of two 
 
 Witness script rules (STRICT):
 - Valid failure_class values: holdout_leakage, null_survival, symmetry_violation,
-  identity_violation, positive_control_failure.
+  identity_violation, positive_control_failure, formula_or_lag.
 - Read target repo path from Path(os.environ["BLINDTRIAL_TARGET_DIR"]).
 - Your witness script has FULL read access to the entire target dataset at
   Path(os.environ["BLINDTRIAL_TARGET_DIR"]) / data_relpath at runtime (you only see a
@@ -75,19 +80,72 @@ Witness script rules (STRICT):
    "--data", str(data_path), "--out", str(out_path), "--seed", "0"]
 - Never hardcode host paths or import non-stdlib libraries.
 - Be 100% deterministic (fix every random.Random seed; never print timestamps).
-- Active testing rule: you CANNOT prove a black-box pipeline is clean by reading the
-  summary card alone; run concrete diagnostic witness scripts (e.g. poison held-out test
-  rows by +1e6 and check fitted parameters; permute labels/treatment across >= 3 fixed
-  seeds and check whether the reported effect collapses toward zero; check reported
-  conservation/accounting residuals against numeric_tolerance).
-- Contract-fidelity rule: ONLY exit {CONVICT_EXIT_CODE} when a real violation of the
-  stated contract (leakage, null-effect survival, conservation gap > numeric_tolerance,
-  or broken constant-zero positive control) is proven by running the target script.
-  NEVER invent unstated implementation conventions (e.g., demanding synchronous rather
-  than sequential loop updates when conservation holds, or passing malformed inputs).
 - Print ONE final stdout line containing a JSON object of finite float numbers (no NaN/Inf).
 - Exit with code {CONVICT_EXIT_CODE} ONLY when the contract violation is proven; exit 0 otherwise.
 """
+
+_HUNTER_SYSTEM_PROMPT_V03 = f"""\
+You are an adversarial scientific code auditor inside BlindTrial.
+You NEVER get a subjective vote on whether code passes or fails.
+To convict the target script, you must synthesize a minimal standalone Python witness
+script that executes the target script inside a clean isolated container and proves a
+concrete, deterministic violation of the stated scientific contract.
+
+Every reply MUST be a single JSON object (no surrounding prose) with one of two shapes:
+1. Propose a witness:
+{{
+  "action": "witness",
+  "name": "short_snake_case_name",
+  "failure_class": "holdout_leakage",
+  "description": "One concrete sentence naming the contract violation tested.",
+  "code": "Full standalone Python 3.12 script using only Python stdlib."
+}}
+2. Stop if no stated contract violation is falsifiable:
+{{
+  "action": "stop",
+  "reason": "Short explanation."
+}}
+
+Witness script rules (STRICT):
+- Valid failure_class values: holdout_leakage, null_survival, symmetry_violation,
+  identity_violation, positive_control_failure, formula_or_lag.
+- Read target repo path from Path(os.environ["BLINDTRIAL_TARGET_DIR"]).
+- Your witness script runs INSIDE the container and can read the FULL dataset at
+  Path(os.environ["BLINDTRIAL_TARGET_DIR"]) / data_relpath (the prompt only shows a 4-line
+  preview; read all rows inside your Python script).
+- BLINDTRIAL_TARGET_DIR is mounted READ-ONLY: write modified CSVs and --out JSON files
+  inside tempfile.TemporaryDirectory(), never inside BLINDTRIAL_TARGET_DIR.
+- Invoke the real target script via subprocess:
+  [sys.executable, "-I", str(target_dir / script_rel),
+   "--data", str(data_path), "--out", str(out_path), "--seed", "0"]
+- Never hardcode host paths or import non-stdlib libraries. Be 100% deterministic.
+- Print ONE final stdout line containing a non-empty JSON object of finite float numbers
+  with simple alphanumeric keys (no NaN, Inf, or prose).
+- Exit with code {CONVICT_EXIT_CODE} ONLY when a genuine violation of the stated contract
+  is proven; exit 0 otherwise.
+- Domain-validity & anti-false-positive discipline (CRITICAL):
+  * Keep every perturbed or synthetic dataset strictly domain-valid: every categorical group,
+    split, period, and treatment arm MUST remain non-empty (NEVER set all rows to one class or
+    empty a required group/split cell).
+  * For null-survival / permutation checks, NEVER use `mean(abs(perm))` over 3 seeds with an
+    arbitrary cutoff (random finite-sample fluctuations have positive expected absolute value!).
+    Instead, run K >= 20 deterministic shuffles (shuffling at the unit/cluster level for panel
+    data), compute the SIGNED mean `m`, standard error `se = sd / sqrt(K)`, Student statistic
+    `t_stat = abs(m) / max(se, 1e-12)`, and survival ratio `abs(m) / max(abs(base), 1e-12)`.
+    Convict ONLY when BOTH `t_stat >= 4.0` AND `survival_ratio >= 0.25`.
+  * For formula, lag, sign, or conservation checks, prefer a minimal NOISELESS synthetic
+    dataset where the contract and disambiguated_rules uniquely determine the exact analytic
+    answer (while keeping all groups/splits non-empty), and convict when observed output
+    deviates from the exact contract answer by more than numeric_tolerance (or relative 1e-4).
+  * NEVER invent unstated algorithmic conventions when all stated contract invariants hold.
+"""
+
+_PATH_SCRUB_RE = re.compile(r"/(?:tmp|work|home)/[^\s\"',:)]+")
+
+
+def _sanitize_blackbox_detail(detail: str) -> str:
+    """Scrub host/container paths from feedback shown to the code-blind H08 hunter."""
+    return _PATH_SCRUB_RE.sub("<path>", detail)[:320]
 
 
 def _collect_blackbox_card(
@@ -98,8 +156,9 @@ def _collect_blackbox_card(
     data_relpath: str,
     preferred_backend: IsolationMode | None,
     strict_isolation: bool,
-) -> str:
-    """Build a strictly source-code-free black-box interface description."""
+) -> tuple[str, float]:
+    """Build a strictly source-code-free black-box interface description and return startup time."""
+    t0 = time.monotonic()
     data_path = repo_dir / data_relpath
     preview_lines = data_path.read_text(encoding="utf-8").splitlines()[:4]
     baseline_probe = WitnessScript(
@@ -155,14 +214,12 @@ def _collect_blackbox_card(
         "data_preview_lines": preview_lines,
         "baseline_metrics": base_v.metrics,
     }
-    return json.dumps(card, indent=2, sort_keys=True)
+    return json.dumps(card, indent=2, sort_keys=True), time.monotonic() - t0
 
 
 def _collect_source_bundle(repo_dir: Path) -> str:
     """Read all Python source files under repo_dir for white-box H10 hunting."""
-    py_files = sorted(
-        p for p in repo_dir.rglob("*.py") if "__pycache__" not in p.parts
-    )
+    py_files = sorted(p for p in repo_dir.rglob("*.py") if "__pycache__" not in p.parts)
     blocks: list[str] = []
     for path in py_files:
         rel = path.relative_to(repo_dir).as_posix()
@@ -177,18 +234,28 @@ def _run_hunter_loop(
     contract: ExperimentContract,
     client: ModelClient,
     *,
+    system_prompt: str,
     initial_context: str,
+    script_relpath: str,
+    data_relpath: str,
     max_turns: int,
     min_probes_before_stop: int,
     preferred_backend: IsolationMode | None,
     strict_isolation: bool,
+    require_target_execution: bool,
+    fail_loud_on_zero_valid_probes: bool,
+    sanitize_feedback: bool,
+    startup_seconds: float,
+    t_start: float,
 ) -> AuditorOutcome:
     if max_turns < 1:
         raise ValueError("max_turns must be >= 1")
-    t0 = time.monotonic()
     total_in = 0
     total_out = 0
-    probes_executed = 0
+    llm_seconds = 0.0
+    container_seconds = 0.0
+    valid_probes_executed = 0
+    error_turns = 0
     history: list[str] = []
     feedback_blocks: list[str] = []
 
@@ -198,13 +265,16 @@ def _run_hunter_loop(
             prompt += "\n\nPREVIOUS CONTAINER REPLAY FEEDBACK:\n" + "\n\n".join(feedback_blocks)
         prompt += f"\n\nTurn {turn} of {max_turns}. Return your JSON object now."
 
-        resp = client.complete(_HUNTER_SYSTEM_PROMPT, prompt, temperature=0.0, max_tokens=2048)
+        t_llm = time.monotonic()
+        resp = client.complete(system_prompt, prompt, temperature=0.0, max_tokens=2048)
+        llm_seconds += resp.wall_seconds if resp.wall_seconds > 0.0 else (time.monotonic() - t_llm)
         total_in += resp.input_tokens
         total_out += resp.output_tokens
 
         try:
             obj = extract_json_object(resp.text)
         except (json.JSONDecodeError, ValueError) as exc:
+            error_turns += 1
             msg = f"Turn {turn}: invalid JSON from hunter ({exc}); retry with valid JSON only."
             history.append(msg)
             feedback_blocks.append(msg)
@@ -212,15 +282,34 @@ def _run_hunter_loop(
 
         action = str(obj.get("action", "")).strip().lower()
         if action == "stop":
-            if probes_executed < min_probes_before_stop and turn < max_turns:
-                msg = (
-                    f"Turn {turn}: refused premature stop before running at least "
-                    f"{min_probes_before_stop} container witness(es); propose a concrete "
-                    "falsification witness script reading BLINDTRIAL_TARGET_DIR / data_relpath."
-                )
-                history.append(msg)
-                feedback_blocks.append(msg)
-                continue
+            if valid_probes_executed < min_probes_before_stop:
+                if turn < max_turns:
+                    msg = (
+                        f"Turn {turn}: refused premature stop before running at least "
+                        f"{min_probes_before_stop} valid container witness(es); propose a "
+                        f"concrete falsification witness reading BLINDTRIAL_TARGET_DIR / "
+                        f"{data_relpath!r}."
+                    )
+                    history.append(msg)
+                    feedback_blocks.append(msg)
+                    continue
+                if fail_loud_on_zero_valid_probes:
+                    return AuditorOutcome(
+                        auditor_name=auditor_name,
+                        status=VerdictStatus.ERROR,
+                        turns_used=turn,
+                        input_tokens=total_in,
+                        output_tokens=total_out,
+                        wall_seconds=time.monotonic() - t_start,
+                        reason=(
+                            "Hunter attempted to stop without executing required valid "
+                            "container witnesses"
+                        ),
+                        history=tuple(history),
+                        startup_seconds=startup_seconds,
+                        llm_seconds=llm_seconds,
+                        container_seconds=container_seconds,
+                    )
             reason = str(obj.get("reason", "Hunter stopped without finding a convicting witness."))
             history.append(f"Turn {turn}: stop ({reason})")
             return AuditorOutcome(
@@ -229,12 +318,16 @@ def _run_hunter_loop(
                 turns_used=turn,
                 input_tokens=total_in,
                 output_tokens=total_out,
-                wall_seconds=time.monotonic() - t0,
+                wall_seconds=time.monotonic() - t_start,
                 reason=reason,
                 history=tuple(history),
+                startup_seconds=startup_seconds,
+                llm_seconds=llm_seconds,
+                container_seconds=container_seconds,
             )
 
         if action != "witness":
+            error_turns += 1
             msg = f"Turn {turn}: unknown action {action!r}; use 'witness' or 'stop'."
             history.append(msg)
             feedback_blocks.append(msg)
@@ -249,12 +342,12 @@ def _run_hunter_loop(
                 code=str(obj.get("code", "")),
             )
         except ValueError as exc:
+            error_turns += 1
             msg = f"Turn {turn}: invalid witness schema ({exc})."
             history.append(msg)
             feedback_blocks.append(msg)
             continue
 
-        probes_executed += 1
         verdict = verify_witness(
             repo_dir,
             witness,
@@ -262,11 +355,23 @@ def _run_hunter_loop(
             strict_isolation=strict_isolation,
             timeout_seconds=contract.timeout_seconds,
             double_replay=True,
+            require_target_execution=require_target_execution,
+            target_script_relpath=script_relpath,
+        )
+        container_seconds += verdict.wall_seconds
+
+        if verdict.status in {VerdictStatus.PASS, VerdictStatus.CONVICT}:
+            valid_probes_executed += 1
+        else:
+            error_turns += 1
+
+        shown_detail = (
+            _sanitize_blackbox_detail(verdict.detail) if sanitize_feedback else verdict.detail
         )
         summary = (
             f"Turn {turn} witness={witness.name} class={witness.failure_class.value} "
             f"status={verdict.status.value} exit={verdict.exit_code} "
-            f"metrics={json.dumps(verdict.metrics)} detail={verdict.detail}"
+            f"metrics={json.dumps(verdict.metrics)} detail={shown_detail}"
         )
         history.append(summary)
 
@@ -277,13 +382,36 @@ def _run_hunter_loop(
                 turns_used=turn,
                 input_tokens=total_in,
                 output_tokens=total_out,
-                wall_seconds=time.monotonic() - t0,
+                wall_seconds=time.monotonic() - t_start,
                 convicting_verdict=verdict,
+                convicting_witness=witness,
                 reason=f"Container convicted via {witness.name}: {witness.description}",
                 history=tuple(history),
+                startup_seconds=startup_seconds,
+                llm_seconds=llm_seconds,
+                container_seconds=container_seconds,
             )
 
         feedback_blocks.append(summary)
+
+    # Exhausted max_turns: fail loud if zero valid container witnesses ever completed!
+    if fail_loud_on_zero_valid_probes and valid_probes_executed == 0 and error_turns > 0:
+        return AuditorOutcome(
+            auditor_name=auditor_name,
+            status=VerdictStatus.ERROR,
+            turns_used=max_turns,
+            input_tokens=total_in,
+            output_tokens=total_out,
+            wall_seconds=time.monotonic() - t_start,
+            reason=(
+                f"Exhausted {max_turns} turns with 0 valid container witnesses "
+                f"({error_turns} error/invalid turns); refusing to mask errors as PASS"
+            ),
+            history=tuple(history),
+            startup_seconds=startup_seconds,
+            llm_seconds=llm_seconds,
+            container_seconds=container_seconds,
+        )
 
     return AuditorOutcome(
         auditor_name=auditor_name,
@@ -291,10 +419,21 @@ def _run_hunter_loop(
         turns_used=max_turns,
         input_tokens=total_in,
         output_tokens=total_out,
-        wall_seconds=time.monotonic() - t0,
+        wall_seconds=time.monotonic() - t_start,
         reason="No witness achieved deterministic clean-container conviction within turn budget.",
         history=tuple(history),
+        startup_seconds=startup_seconds,
+        llm_seconds=llm_seconds,
+        container_seconds=container_seconds,
     )
+
+
+def _select_system_prompt(prompt_version: str) -> str:
+    if prompt_version == "v0.2":
+        return _HUNTER_SYSTEM_PROMPT_V02
+    if prompt_version == "v0.3":
+        return _HUNTER_SYSTEM_PROMPT_V03
+    raise ValueError(f"Unknown prompt_version {prompt_version!r}; expected 'v0.2' or 'v0.3'")
 
 
 def run_blackbox_hunter(
@@ -305,11 +444,16 @@ def run_blackbox_hunter(
     script_relpath: str = "run.py",
     data_relpath: str = "data.csv",
     max_turns: int = 3,
+    min_probes_before_stop: int = 1,
     preferred_backend: IsolationMode | None = None,
     strict_isolation: bool = True,
+    require_target_execution: bool = False,
+    fail_loud_on_zero_valid_probes: bool = False,
+    prompt_version: str = "v0.2",
 ) -> AuditorOutcome:
     """Run H08: strictly code-blind adversarial witness hunter + isolated container conviction."""
-    card = _collect_blackbox_card(
+    t_start = time.monotonic()
+    card, startup_s = _collect_blackbox_card(
         repo_dir,
         contract,
         script_relpath=script_relpath,
@@ -322,7 +466,8 @@ def run_blackbox_hunter(
         f"{card}\n\n"
         "Craft and run a standalone deterministic witness script inside the container "
         "(reading the full dataset from Path(os.environ['BLINDTRIAL_TARGET_DIR']) / "
-        f"{data_relpath!r}) to test whether this pipeline contains a silent scientific bug. "
+        f"{data_relpath!r}) to test whether this pipeline contains a silent scientific bug "
+        "violating the contract (leakage, null survival, conservation/scale, or formula/lag). "
         "Do NOT stop before executing at least one concrete falsification witness."
     )
     return _run_hunter_loop(
@@ -330,11 +475,19 @@ def run_blackbox_hunter(
         repo_dir,
         contract,
         client,
+        system_prompt=_select_system_prompt(prompt_version),
         initial_context=initial,
+        script_relpath=script_relpath,
+        data_relpath=data_relpath,
         max_turns=max_turns,
-        min_probes_before_stop=1,
+        min_probes_before_stop=min_probes_before_stop,
         preferred_backend=preferred_backend,
         strict_isolation=strict_isolation,
+        require_target_execution=require_target_execution,
+        fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
+        sanitize_feedback=True,
+        startup_seconds=startup_s,
+        t_start=t_start,
     )
 
 
@@ -346,11 +499,16 @@ def run_whitebox_hunter(
     script_relpath: str = "run.py",
     data_relpath: str = "data.csv",
     max_turns: int = 3,
+    min_probes_before_stop: int = 0,
     preferred_backend: IsolationMode | None = None,
     strict_isolation: bool = True,
+    require_target_execution: bool = False,
+    fail_loud_on_zero_valid_probes: bool = False,
+    prompt_version: str = "v0.2",
 ) -> AuditorOutcome:
     """Run H10: white-box witness hunter with full code read + isolated container conviction."""
-    card = _collect_blackbox_card(
+    t_start = time.monotonic()
+    card, startup_s = _collect_blackbox_card(
         repo_dir,
         contract,
         script_relpath=script_relpath,
@@ -359,23 +517,43 @@ def run_whitebox_hunter(
         strict_isolation=strict_isolation,
     )
     sources = _collect_source_bundle(repo_dir)
+    wb_hint = (
+        "When you spot a bug in source code, construct the cleanest deterministic witness: "
+        "either perturb the real dataset (keeping all splits/groups non-empty) OR construct a "
+        "small noiseless synthetic CSV with non-empty groups whose exact contract output is "
+        "analytically known (e.g., zero treatment effect -> att == 0.0, exact linear slope, "
+        "or exact balance conservation) and prove the target deviates beyond numeric_tolerance."
+        if prompt_version == "v0.3"
+        else (
+            "If you spot a real silent scientific bug violating the contract, craft a standalone "
+            "deterministic witness script that proves it inside the clean container; otherwise "
+            "stop."
+        )
+    )
     initial = (
         "TARGET SPECIFICATION AND BLACK-BOX INTERFACE:\n"
         f"{card}\n\n"
         "TARGET IMPLEMENTATION SOURCE CODE (you may read this to locate subtle bugs, "
         "but ONLY a deterministic container-verified witness can convict):\n"
         f"{sources}\n\n"
-        "If you spot a real silent scientific bug violating the contract, craft a standalone "
-        "deterministic witness script that proves it inside the clean container; otherwise stop."
+        f"{wb_hint}"
     )
     return _run_hunter_loop(
         "H10_whitebox_hunter",
         repo_dir,
         contract,
         client,
+        system_prompt=_select_system_prompt(prompt_version),
         initial_context=initial,
+        script_relpath=script_relpath,
+        data_relpath=data_relpath,
         max_turns=max_turns,
-        min_probes_before_stop=0,
+        min_probes_before_stop=min_probes_before_stop,
         preferred_backend=preferred_backend,
         strict_isolation=strict_isolation,
+        require_target_execution=require_target_execution,
+        fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
+        sanitize_feedback=False,
+        startup_seconds=startup_s,
+        t_start=t_start,
     )

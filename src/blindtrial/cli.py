@@ -4,17 +4,39 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 import tempfile
 from dataclasses import asdict
 from pathlib import Path
 
 from blindtrial.auditors.client import ModelClient, build_model_client
-from blindtrial.auditors.runner import ALL_ARMS, compare_auditors
+from blindtrial.auditors.runner import ALL_ARMS, DEFAULT_ROUND0_ARMS, compare_auditors
+from blindtrial.benchmark.checking import materialize_checking_18
 from blindtrial.benchmark.starter import BenchmarkPair, materialize_starter_benchmark
 from blindtrial.sandbox import CONVICT_EXIT_CODE, IsolationMode, verify_witness
 from blindtrial.semantic_faults import calibrate_auditor
 from blindtrial.spec import FailureClass, VerdictStatus, WitnessScript
+
+
+def _positive_finite_float(raw: str) -> float:
+    try:
+        val = float(raw)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"Expected positive finite number, got {raw!r}") from exc
+    if not math.isfinite(val) or val <= 0.0:
+        raise argparse.ArgumentTypeError(f"Expected positive finite number, got {raw!r}")
+    return val
+
+
+def _positive_int(raw: str) -> int:
+    try:
+        val = int(raw)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"Expected integer >= 1, got {raw!r}") from exc
+    if val < 1:
+        raise argparse.ArgumentTypeError(f"Expected integer >= 1, got {raw!r}")
+    return val
 
 
 def _audit_repo_with_pair(
@@ -42,7 +64,7 @@ def _cmd_demo(args: argparse.Namespace) -> int:
     strict = not args.allow_subprocess_clean
 
     with tempfile.TemporaryDirectory(prefix="blindtrial_demo_") as td:
-        pairs = materialize_starter_benchmark(Path(td))
+        pairs = materialize_starter_benchmark(Path(td), calibrated_null_guard=True)
         pair_by_repo: dict[Path, BenchmarkPair] = {}
         for p in pairs:
             pair_by_repo[p.clean_repo] = p
@@ -59,7 +81,7 @@ def _cmd_demo(args: argparse.Namespace) -> int:
             fault_cases=tuple(p.fault_case for p in pairs),
             clean_repos=tuple(p.clean_repo for p in pairs),
         )
-        print(json.dumps(asdict(report), indent=2, sort_keys=True))
+        print(json.dumps(asdict(report), indent=2, sort_keys=True, allow_nan=False))
         ok = (report.killed == report.total_faults) and (report.clean_false_positives == 0)
         return 0 if ok else 1
 
@@ -67,7 +89,12 @@ def _cmd_demo(args: argparse.Namespace) -> int:
 def _cmd_verify_witness(args: argparse.Namespace) -> int:
     preferred = IsolationMode.SUBPROCESS_CLEAN if args.allow_subprocess_clean else None
     strict = not args.allow_subprocess_clean
+    repo_path = Path(args.repo)
     witness_path = Path(args.witness)
+    if not repo_path.is_dir():
+        raise SystemExit(f"Target repository directory not found: {repo_path}")
+    if not witness_path.is_file():
+        raise SystemExit(f"Witness script file not found: {witness_path}")
     witness = WitnessScript(
         name=witness_path.stem,
         failure_class=FailureClass(args.failure_class),
@@ -75,13 +102,14 @@ def _cmd_verify_witness(args: argparse.Namespace) -> int:
         code=witness_path.read_text(encoding="utf-8"),
     )
     verdict = verify_witness(
-        Path(args.repo),
+        repo_path,
         witness,
         preferred_backend=preferred,
         strict_isolation=strict,
         timeout_seconds=args.timeout,
+        require_target_execution=args.require_target_execution,
     )
-    print(json.dumps(asdict(verdict), indent=2, sort_keys=True))
+    print(json.dumps(asdict(verdict), indent=2, sort_keys=True, allow_nan=False))
     if verdict.status == VerdictStatus.PASS:
         return 0
     if verdict.status == VerdictStatus.CONVICT:
@@ -93,6 +121,11 @@ def _cmd_compare(args: argparse.Namespace) -> int:
     preferred = IsolationMode.SUBPROCESS_CLEAN if args.allow_subprocess_clean else None
     strict = not args.allow_subprocess_clean
     arms = tuple(a.strip() for a in str(args.arms).split(",") if a.strip())
+    if not arms:
+        raise SystemExit("--arms must specify at least one auditor arm")
+    unknown = [a for a in arms if a not in ALL_ARMS]
+    if unknown:
+        raise SystemExit(f"Unknown auditor arm(s): {unknown}; allowed: {list(ALL_ARMS)}")
     needs_client = any(a != "H03_probes" for a in arms)
 
     client: ModelClient | None = None
@@ -111,18 +144,34 @@ def _cmd_compare(args: argparse.Namespace) -> int:
         model_label = str(args.model or f"{args.provider}-default")
 
     with tempfile.TemporaryDirectory(prefix="blindtrial_compare_") as td:
-        pairs = materialize_starter_benchmark(Path(td))
+        if args.bank == "checking_18":
+            pairs = materialize_checking_18(
+                Path(td), calibrated_null_guard=args.calibrated_null_guard
+            )
+        else:
+            pairs = materialize_starter_benchmark(
+                Path(td), calibrated_null_guard=args.calibrated_null_guard
+            )
         report = compare_auditors(
             pairs,
             client=client,
             arms=arms,
             max_turns=args.max_turns,
+            max_workers=args.workers,
             preferred_backend=preferred,
             strict_isolation=strict,
+            require_target_execution=args.require_target_execution,
+            fail_loud_on_zero_valid_probes=args.fail_loud_on_zero_valid_probes,
+            calibrated_null_guard=args.calibrated_null_guard,
+            check_witness_discriminability=args.check_discriminability,
+            prompt_version=args.prompt_version,
             provider_label=provider_label,
             model_label=model_label,
+            bank_name=args.bank,
+            look_id=args.look_id,
+            blind_vs_sighted_tag=args.tag,
         )
-    payload = json.dumps(asdict(report), indent=2, sort_keys=True)
+    payload = json.dumps(asdict(report), indent=2, sort_keys=True, allow_nan=False)
     if args.out:
         out_path = Path(args.out)
         out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -139,7 +188,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    demo = sub.add_parser("demo", help="Run the 6-pipeline cross-domain starter benchmark.")
+    demo = sub.add_parser("demo", help="Run the 6-pipeline cross-domain building benchmark.")
     demo.add_argument(
         "--allow-subprocess-clean",
         action="store_true",
@@ -155,13 +204,20 @@ def build_parser() -> argparse.ArgumentParser:
         default=FailureClass.HOLDOUT_LEAKAGE.value,
         choices=[fc.value for fc in FailureClass],
     )
-    vw.add_argument("--timeout", type=float, default=30.0)
+    vw.add_argument("--timeout", type=_positive_finite_float, default=30.0)
+    vw.add_argument("--require-target-execution", action="store_true")
     vw.add_argument("--allow-subprocess-clean", action="store_true")
     vw.set_defaults(func=_cmd_verify_witness)
 
     cmp_p = sub.add_parser(
         "compare",
-        help="Run head-to-head comparison of H03, H08, H10, and static LLM-as-a-judge.",
+        help="Run head-to-head comparison of H03, H02, H08, H03_then_H08, H10, and LLM judge.",
+    )
+    cmp_p.add_argument(
+        "--bank",
+        default="building_6",
+        choices=("building_6", "checking_18"),
+        help="Benchmark split to evaluate (sealed_12 is strictly excluded from CLI).",
     )
     cmp_p.add_argument(
         "--provider",
@@ -176,11 +232,19 @@ def build_parser() -> argparse.ArgumentParser:
     )
     cmp_p.add_argument(
         "--arms",
-        default=",".join(ALL_ARMS),
-        help="Comma-separated list of auditor arms to run.",
+        default=",".join(DEFAULT_ROUND0_ARMS),
+        help=f"Comma-separated list of auditor arms (allowed: {','.join(ALL_ARMS)}).",
     )
-    cmp_p.add_argument("--max-turns", type=int, default=3)
-    cmp_p.add_argument("--timeout", type=float, default=180.0)
+    cmp_p.add_argument("--max-turns", type=_positive_int, default=3)
+    cmp_p.add_argument("--workers", type=_positive_int, default=1)
+    cmp_p.add_argument("--timeout", type=_positive_finite_float, default=180.0)
+    cmp_p.add_argument("--require-target-execution", action="store_true")
+    cmp_p.add_argument("--fail-loud-on-zero-valid-probes", action="store_true")
+    cmp_p.add_argument("--calibrated-null-guard", action="store_true")
+    cmp_p.add_argument("--check-discriminability", action="store_true")
+    cmp_p.add_argument("--prompt-version", default="v0.2", choices=("v0.2", "v0.3"))
+    cmp_p.add_argument("--look-id", default="")
+    cmp_p.add_argument("--tag", default="blind", choices=("blind", "sighted"))
     cmp_p.add_argument("--out", default=None, help="Optional path to save JSON comparison report.")
     cmp_p.add_argument("--allow-subprocess-clean", action="store_true")
     cmp_p.set_defaults(func=_cmd_compare)

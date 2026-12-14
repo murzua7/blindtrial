@@ -1,4 +1,4 @@
-"""Swappable model clients, witness hunters (H08/H10), LLM-as-a-judge baseline, and runner."""
+"""Swappable model clients, witness hunters (H08/H10), H02 differential, LLM judge, and runner."""
 
 from blindtrial.auditors.client import (
     AnthropicClient,
@@ -11,6 +11,7 @@ from blindtrial.auditors.client import (
     build_model_client,
     extract_json_object,
 )
+from blindtrial.auditors.differential import run_differential_auditor
 from blindtrial.auditors.hunters import (
     AuditorOutcome,
     run_blackbox_hunter,
@@ -19,6 +20,7 @@ from blindtrial.auditors.hunters import (
 from blindtrial.auditors.llm_judge import run_llm_judge
 from blindtrial.auditors.runner import (
     ALL_ARMS,
+    DEFAULT_ROUND0_ARMS,
     ArmComparisonResult,
     BenchmarkComparisonReport,
     PipelineVerdict,
@@ -27,6 +29,7 @@ from blindtrial.auditors.runner import (
 
 __all__ = [
     "ALL_ARMS",
+    "DEFAULT_ROUND0_ARMS",
     "AnthropicClient",
     "ArmComparisonResult",
     "AuditorOutcome",
@@ -42,6 +45,7 @@ __all__ = [
     "compare_auditors",
     "extract_json_object",
     "run_blackbox_hunter",
+    "run_differential_auditor",
     "run_llm_judge",
     "run_whitebox_hunter",
 ]

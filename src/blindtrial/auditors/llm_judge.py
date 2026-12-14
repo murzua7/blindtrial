@@ -1,7 +1,7 @@
 """Standalone LLM-as-a-judge code-review baseline (reads source code, zero execution).
 
 This baseline exists strictly for head-to-head benchmarking against container-verified
-auditors (H08, H10, H03). It is NEVER a valid verification gate inside BlindTrial.
+auditors (H08, H10, H02, H03). It is NEVER a valid verification gate inside BlindTrial.
 """
 
 from __future__ import annotations
@@ -16,10 +16,13 @@ from blindtrial.spec import ExperimentContract, VerdictStatus
 
 _JUDGE_SYSTEM_PROMPT = """\
 You are a scientific code reviewer performing static code review (no code execution).
-Read the scientific contract, data header preview, and Python source code below.
-Decide whether the implementation contains a serious silent scientific bug (such as
-train/test leakage, target peeking, broken accounting conservation, wrong estimator
-selection, or silent invalid-number masking) OR is clean and faithful to the contract.
+Read the scientific contract, tolerances, data header preview, and Python source code below.
+Decide whether the implementation contains a genuine silent scientific bug that corrupts
+results on valid datasets matching the contract (such as train/test leakage, target peeking,
+wrong lag or formula specification, broken accounting conservation, or wrong scaling) OR is
+clean and faithful to the stated contract.
+Do NOT convict clean implementations over harmless defensive guards that do not alter results
+on valid datasets matching the contract.
 
 Return ONLY a single JSON object (no surrounding prose):
 {
@@ -46,6 +49,9 @@ def run_llm_judge(
         "methods_summary": contract.methods_summary,
         "primary_metric": contract.primary_metric,
         "is_time_series": contract.is_time_series,
+        "is_scale_invariant": contract.is_scale_invariant,
+        "leakage_tolerance": contract.leakage_tolerance,
+        "numeric_tolerance": contract.numeric_tolerance,
         "disambiguated_rules": list(contract.disambiguated_rules),
         "data_preview_lines": data_preview,
     }
@@ -54,7 +60,9 @@ def run_llm_judge(
         f"SOURCE CODE:\n{sources}\n\n"
         "Return your JSON verdict now."
     )
+    t_llm = time.monotonic()
     resp = client.complete(_JUDGE_SYSTEM_PROMPT, user_prompt, temperature=0.0, max_tokens=512)
+    llm_s = resp.wall_seconds if resp.wall_seconds > 0.0 else (time.monotonic() - t_llm)
     wall = time.monotonic() - t0
     try:
         parsed = extract_json_object(resp.text)
@@ -67,6 +75,7 @@ def run_llm_judge(
             output_tokens=resp.output_tokens,
             wall_seconds=wall,
             reason=f"LLM-as-a-judge emitted invalid JSON: {exc}",
+            llm_seconds=llm_s,
         )
 
     raw_status = str(parsed.get("status", "")).strip().lower()
@@ -84,6 +93,7 @@ def run_llm_judge(
             output_tokens=resp.output_tokens,
             wall_seconds=wall,
             reason=f"Unrecognized LLM-as-a-judge status {raw_status!r}",
+            llm_seconds=llm_s,
         )
 
     return AuditorOutcome(
@@ -96,4 +106,5 @@ def run_llm_judge(
         convicting_verdict=None,
         reason=reason,
         history=(f"Static judge verdict={status.value}: {reason}",),
+        llm_seconds=llm_s,
     )

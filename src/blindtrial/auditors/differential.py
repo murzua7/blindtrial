@@ -1,0 +1,118 @@
+"""H02: Code-blind cross-paradigm differential execution oracle.
+
+Consumes strictly the source-code-free black-box contract card (never target source code),
+synthesizes a minimal noiseless synthetic dataset with non-empty groups plus an independent
+analytic reference calculation, runs the target script inside the isolated container across
+two clean replays, and convicts with `FailureClass.FORMULA_OR_LAG` only when the target
+deviates beyond tolerance on an unambiguously specified quantity.
+"""
+
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+from blindtrial.auditors.client import ModelClient
+from blindtrial.auditors.hunters import (
+    AuditorOutcome,
+    _collect_blackbox_card,
+    _run_hunter_loop,
+)
+from blindtrial.sandbox import CONVICT_EXIT_CODE, IsolationMode
+from blindtrial.spec import ExperimentContract
+
+_DIFFERENTIAL_SYSTEM_PROMPT = f"""\
+You are a code-blind cross-paradigm differential auditor (H02) inside BlindTrial.
+You NEVER see the target source code and NEVER get a subjective vote.
+Your sole job is to test whether the black-box target script matches the exact mathematical
+definition stated in the contract and disambiguated_rules on a minimal, NOISELESS synthetic
+dataset where the exact answer is known analytically (and all splits/groups are non-empty).
+
+Every reply MUST be a single JSON object (no surrounding prose) with one of two shapes:
+1. Propose a differential witness:
+{{
+  "action": "witness",
+  "name": "diff_short_name",
+  "failure_class": "formula_or_lag",
+  "description": "Exact analytic quantity compared against the black-box target.",
+  "code": "Full standalone Python 3.12 stdlib script."
+}}
+2. Stop if the contract is consistent or leaves the exact formula under-specified:
+{{
+  "action": "stop",
+  "reason": "Short explanation."
+}}
+
+STRICT DIFFERENTIAL RULES:
+- Read target repo path from Path(os.environ["BLINDTRIAL_TARGET_DIR"]) (mounted READ-ONLY).
+- Write synthetic CSVs and --out files ONLY inside tempfile.TemporaryDirectory().
+- Run the target via subprocess:
+  [sys.executable, "-I", str(target_dir / script_rel),
+   "--data", str(syn_csv), "--out", str(out_json), "--seed", "0"]
+- Construct a NOISELESS synthetic CSV with the EXACT column header from `data_preview_lines`,
+  keeping EVERY split/period/treatment/group non-empty and realistic.
+- Compute the independent reference value `ref_val` in Python stdlib directly from the
+  contract's mathematical definition, assert any analytic self-check, then compare against
+  the target's reported metric.
+- ONLY exit {CONVICT_EXIT_CODE} when `abs(target_val - ref_val) > max(1e-4, 1e-3 * abs(ref_val))`
+  on a quantity UNAMBIGUOUSLY determined by `methods_summary` and `disambiguated_rules`.
+- If the contract omits a free hyperparameter (like an unspecified ridge penalty lambda or
+  unstated learning rate) so the exact value cannot be pinned down without guessing, test
+  ONLY an invariant quantity that is independent of that hyperparameter (such as exact zero
+  treatment effect, exact double-entry deposit conservation, or exact zero-noise scaling),
+  or return {{"action": "stop", "reason": "..."}} rather than guessing!
+- Print ONE final stdout line containing a non-empty JSON object of finite float numbers
+  with simple alphanumeric keys (e.g. {{"target_val": ..., "ref_val": ..., "abs_diff": ...}}).
+"""
+
+
+def run_differential_auditor(
+    repo_dir: Path,
+    contract: ExperimentContract,
+    client: ModelClient,
+    *,
+    script_relpath: str = "run.py",
+    data_relpath: str = "data.csv",
+    max_turns: int = 2,
+    preferred_backend: IsolationMode | None = None,
+    strict_isolation: bool = True,
+    require_target_execution: bool = False,
+    fail_loud_on_zero_valid_probes: bool = False,
+) -> AuditorOutcome:
+    """Run H02: strictly code-blind differential execution oracle on noiseless synthetic inputs."""
+    t_start = time.monotonic()
+    card, startup_s = _collect_blackbox_card(
+        repo_dir,
+        contract,
+        script_relpath=script_relpath,
+        data_relpath=data_relpath,
+        preferred_backend=preferred_backend,
+        strict_isolation=strict_isolation,
+    )
+    initial = (
+        "TARGET BLACK-BOX CONTRACT (source code intentionally withheld for H02):\n"
+        f"{card}\n\n"
+        "Construct a minimal noiseless synthetic CSV matching the exact column schema (with all "
+        "splits/groups non-empty) where the contract and disambiguated_rules uniquely determine "
+        "the exact numeric output. Run the target inside the container and convict ONLY on a "
+        "clear deterministic differential mismatch; otherwise stop cleanly."
+    )
+    return _run_hunter_loop(
+        "H02_differential",
+        repo_dir,
+        contract,
+        client,
+        system_prompt=_DIFFERENTIAL_SYSTEM_PROMPT,
+        initial_context=initial,
+        script_relpath=script_relpath,
+        data_relpath=data_relpath,
+        max_turns=max_turns,
+        min_probes_before_stop=0,
+        preferred_backend=preferred_backend,
+        strict_isolation=strict_isolation,
+        require_target_execution=require_target_execution,
+        fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
+        sanitize_feedback=True,
+        startup_seconds=startup_s,
+        t_start=t_start,
+    )
