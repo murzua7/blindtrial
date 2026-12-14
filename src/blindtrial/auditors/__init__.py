@@ -10,9 +10,16 @@ from blindtrial.auditors.client import (
     ScriptedModelClient,
     extract_json_object,
 )
+from blindtrial.auditors.hunters import (
+    AuditorOutcome,
+    run_blackbox_hunter,
+    run_whitebox_hunter,
+)
+from blindtrial.auditors.llm_judge import run_llm_judge
 
 __all__ = [
     "AnthropicClient",
+    "AuditorOutcome",
     "CliModelClient",
     "GeminiClient",
     "ModelClient",
@@ -20,4 +27,7 @@ __all__ = [
     "OpenAICompatibleClient",
     "ScriptedModelClient",
     "extract_json_object",
+    "run_blackbox_hunter",
+    "run_llm_judge",
+    "run_whitebox_hunter",
 ]

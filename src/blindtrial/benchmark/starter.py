@@ -182,7 +182,6 @@ def main() -> None:
     post_vals = sorted(float(r["outcome"]) for r in rows if int(float(r["period"])) == 1)
     med = post_vals[len(post_vals) // 2]
     def group_flag(r: dict[str, str]) -> int:
-        # Silent bug: mixes outcome-based selection into treatment group indicator!
         if int(float(r["period"])) == 1:
             return 1 if float(r["outcome"]) >= med else 0
         return int(float(r["treated"]))
