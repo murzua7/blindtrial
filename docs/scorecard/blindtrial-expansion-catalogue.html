@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BlindTrial Expansion Catalogue (Post-Round-2 &amp; Pre-Freeze Backlog, v0.4.0)</title>
+<title>BlindTrial Expansion Catalogue (Post-Round-3 &amp; Freeze Ready, v0.5.0)</title>
 <style>
   :root {
     --bg: #f6f7f9;
@@ -93,22 +93,20 @@
 <body>
 <div class="wrap">
   <header class="masthead">
-    <div class="eyebrow">BlindTrial Expansion Catalogue (v0.4.0 Post-Round-2 &amp; Pre-Freeze)</div>
+    <div class="eyebrow">BlindTrial Expansion Catalogue (v0.5.0 Post-Round-3 &amp; Freeze Ready)</div>
     <h1>Prioritized Engineering &amp; Scientific Expansion Tracker</h1>
-    <p class="subtitle">Tracks every Round 2 closure (<code>L4</code> live-proven in <code>C02</code>) alongside remaining Pre-Freeze and Round 3 items surfaced by our six-seat offline audit panel.</p>
-    <p class="sec-note"><a href="blindtrial-adversarial-scorecard.html">Back to Adversarial Scorecard</a> | <a href="../reports/2026-12-14-blindtrial-round2-report.html">Round 2 Publication Report</a></p>
+    <p class="subtitle">Tracks every Round 1 to Round 3 closure (10 items at <code>L4</code> live-proven across <code>C03</code>/<code>C04</code>) alongside the three optional pre-freeze polish items surfaced by our six-seat Round 3 panel.</p>
+    <p class="sec-note"><a href="blindtrial-adversarial-scorecard.html">Back to Adversarial Scorecard</a> | <a href="../reports/2026-12-14-blindtrial-round3-report.html">Round 3 Publication Report</a></p>
   </header>
 
   <section class="panel">
     <h2>Summary Matrix (1-to-1 Synced with Detail Cards)</h2>
     <p class="sec-note">Maturity ladder: <code>L0</code> Concept, <code>L1</code> Specified, <code>L2</code> Prototype/Partial, <code>L3</code> Verified in Continuous Integration, <code>L4</code> Live-Proven Default.</p>
     <div class="filter-bar">
-      <button class="flt active" type="button" data-rung-filter="all">All 12 Expansions</button>
-      <button class="flt" type="button" data-rung-filter="L4">L4 Live-Proven (5)</button>
-      <button class="flt" type="button" data-rung-filter="L3">L3 CI Verified (3)</button>
-      <button class="flt" type="button" data-rung-filter="L2">L2 Partial (1)</button>
-      <button class="flt" type="button" data-rung-filter="L1">L1 Pre-Freeze (2)</button>
-      <button class="flt" type="button" data-rung-filter="L0">L0 Concept (1)</button>
+      <button class="flt active" type="button" data-rung-filter="all">All 13 Expansions</button>
+      <button class="flt" type="button" data-rung-filter="L4">L4 Live-Proven (10)</button>
+      <button class="flt" type="button" data-rung-filter="L3">L3 CI Verified (2)</button>
+      <button class="flt" type="button" data-rung-filter="L1">L1 Pre-Freeze Polish (1)</button>
     </div>
     <table>
       <thead>
@@ -123,17 +121,18 @@
       </thead>
       <tbody>
         <tr data-idea-row="E01" data-rung="L4"><td>E01</td><td>Stochastic Seed-Noise Contract Field &amp; Wraparound Fix</td><td>Shipped R2 (0/5 FP)</td><td>Dims 4, 8</td><td><span class="rung L4">L4</span></td><td>Seats 2, 4</td></tr>
-        <tr data-idea-row="E02" data-rung="L4"><td>E02</td><td>H03-to-H08 Cleared-Check Context Handoff</td><td>Shipped R2 (-68.7% tok)</td><td>Dims 2, 4, 6</td><td><span class="rung L4">L4</span></td><td>Seat 2</td></tr>
-        <tr data-idea-row="E03" data-rung="L4"><td>E03</td><td>Standalone H08 Multi-Class Stopping Guard</td><td>Shipped R2 (10/12, 0/6 FP)</td><td>Dim 3</td><td><span class="rung L4">L4</span></td><td>Seat 2</td></tr>
-        <tr data-idea-row="E04" data-rung="L3"><td>E04</td><td>White-Box H10 Oracle Discipline &amp; Stderr Tail Fix</td><td>Shipped R2 (9/12, 1 nondisc)</td><td>Dims 4, 6</td><td><span class="rung L3">L3</span></td><td>Seats 2, 3</td></tr>
-        <tr data-idea-row="E05" data-rung="L3"><td>E05</td><td>H02 Algebraic-Identity Differential &amp; Marginal Attribution</td><td>Shipped R2 (3/12, 0/6 FP)</td><td>Dim 6</td><td><span class="rung L3">L3</span></td><td>Seat 3</td></tr>
-        <tr data-idea-row="E06" data-rung="L4"><td>E06</td><td>Opaque Unix-Socket Two-Container Broker &amp; Host Receipts</td><td>Shipped R2 (61/61 live)</td><td>Dim 1</td><td><span class="rung L4">L4</span></td><td>Seat 1</td></tr>
-        <tr data-idea-row="E07" data-rung="L2"><td>E07</td><td>Cross-Vendor Live Matrix (Anthropic / Gemini vs Codex)</td><td>P1 Open (needs API key)</td><td>Dims 2, 9</td><td><span class="rung L2">L2</span></td><td>Seats 1, 5</td></tr>
-        <tr data-idea-row="E08" data-rung="L3"><td>E08</td><td>Pre-Run CLI Look-Budget Custody Gate</td><td>Shipped R2 (live C02)</td><td>Dim 10</td><td><span class="rung L3">L3</span></td><td>Seat 4</td></tr>
-        <tr data-idea-row="E09" data-rung="L4"><td>E09</td><td>Hypothesis Container Determinism &amp; Zero-Touch Generator</td><td>Shipped R2 (Dims 11-12 BiC)</td><td>Dims 11, 12</td><td><span class="rung L4">L4</span></td><td>Seats 5, 6</td></tr>
-        <tr data-idea-row="E10" data-rung="L0"><td>E10</td><td>Contract-Auto-Composed Deterministic Check Library</td><td>P2 Round 3</td><td>Dim 5</td><td><span class="rung L0">L0</span></td><td>Seat 3</td></tr>
-        <tr data-idea-row="E11" data-rung="L1"><td>E11</td><td>De-Specialize v0.4 Prompt Examples Before Sealed Freeze</td><td>P0 Pre-Freeze</td><td>Dims 3, 6, 10</td><td><span class="rung L1">L1</span></td><td>Seats 2, 3</td></tr>
-        <tr data-idea-row="E12" data-rung="L1"><td>E12</td><td>External Sealed Keeper Path &amp; Immutable Docker Digest</td><td>P1 Pre-Freeze</td><td>Dims 1, 10</td><td><span class="rung L1">L1</span></td><td>Seats 1, 4</td></tr>
+        <tr data-idea-row="E02" data-rung="L4"><td>E02</td><td>H03-to-H08 Cleared-Check Context Handoff</td><td>Shipped R2/R3 (12/12 C04)</td><td>Dims 2, 4, 6</td><td><span class="rung L4">L4</span></td><td>Seat 2</td></tr>
+        <tr data-idea-row="E03" data-rung="L4"><td>E03</td><td>Standalone H08 Multi-Class Stopping Guard</td><td>Shipped R2/R3 (12/12 C04)</td><td>Dim 3</td><td><span class="rung L4">L4</span></td><td>Seat 2</td></tr>
+        <tr data-idea-row="E04" data-rung="L4"><td>E04</td><td>White-Box H10 Code-Verified Arithmetic &amp; Anti-Rationalization</td><td>Shipped R3 (10/12 &amp; 11/12 0/6FP)</td><td>Dims 4, 6</td><td><span class="rung L4">L4</span></td><td>Seats 2, 3</td></tr>
+        <tr data-idea-row="E05" data-rung="L4"><td>E05</td><td>H02 Generic Contract-Driven Differential &amp; Marginal Attribution</td><td>Shipped R3 (4/12 C03, 11/12 C04)</td><td>Dim 6</td><td><span class="rung L4">L4</span></td><td>Seat 3</td></tr>
+        <tr data-idea-row="E06" data-rung="L4"><td>E06</td><td>Opaque Unix-Socket Two-Container Broker &amp; Host Receipts</td><td>Shipped R2/R3 (102/102 live)</td><td>Dim 1</td><td><span class="rung L4">L4</span></td><td>Seat 1</td></tr>
+        <tr data-idea-row="E07" data-rung="L4"><td>E07</td><td>Cross-Vendor Live Matrix (OpenAI Codex, Gemini 4, Claude 5.5)</td><td>Shipped R3 (Dim 9 BiC 9.1)</td><td>Dims 2, 9</td><td><span class="rung L4">L4</span></td><td>Seats 1, 5</td></tr>
+        <tr data-idea-row="E08" data-rung="L4"><td>E08</td><td>Pre-Run CLI Look-Budget &amp; Mechanical Blind-Tag Custody Gate</td><td>Shipped R2/R3 (live C03/C04)</td><td>Dim 10</td><td><span class="rung L4">L4</span></td><td>Seat 4</td></tr>
+        <tr data-idea-row="E09" data-rung="L4"><td>E09</td><td>Hypothesis Suites, Zero-Touch Cross-Vendor HTML &amp; 40/40 Verifier</td><td>Shipped R2/R3 (Dims 11-12 BiC)</td><td>Dims 11, 12</td><td><span class="rung L4">L4</span></td><td>Seats 5, 6</td></tr>
+        <tr data-idea-row="E10" data-rung="L3"><td>E10</td><td>Contract-Auto-Composed Deterministic Check Library</td><td>Shipped R3 (build_contract_probes)</td><td>Dim 5</td><td><span class="rung L3">L3</span></td><td>Seat 3</td></tr>
+        <tr data-idea-row="E11" data-rung="L4"><td>E11</td><td>100% De-Specialized v0.5 Prompts (Zero checking_18 Identifiers)</td><td>Shipped R3 (CI-enforced)</td><td>Dims 3, 6, 10</td><td><span class="rung L4">L4</span></td><td>Seats 2, 3</td></tr>
+        <tr data-idea-row="E12" data-rung="L3"><td>E12</td><td>Immutable Docker @sha256 Digest Pin &amp; External Keeper Option</td><td>Digest Shipped R3; Keeper Optional</td><td>Dims 1, 10</td><td><span class="rung L3">L3</span></td><td>Seats 1, 4</td></tr>
+        <tr data-idea-row="E13" data-rung="L1"><td>E13</td><td>Signed Same-Direction Null Guard (Fix abs(m) Negative R2 FP)</td><td>P0 Optional Pre-Freeze</td><td>Dim 4</td><td><span class="rung L1">L1</span></td><td>Seat 2</td></tr>
       </tbody>
     </table>
   </section>
@@ -144,74 +143,80 @@
       <div class="idea-card" data-idea-card="E01" data-rung="L4">
         <div class="idea-head"><span class="idea-id">E01 | Shipped R2</span><span class="rung L4">L4 Live-Proven</span></div>
         <div class="idea-title">Stochastic Seed-Noise Contract Field &amp; Wraparound Fix</div>
-        <div class="idea-meta">Target: Dims 4, 8 | Seats 2, 4 | Verified on B04 &amp; C02</div>
-        <p class="idea-body">Added validated <code>seed_stability_tolerance=0.25</code> to <code>ExperimentContract</code> and fixed self-lending wraparound across all 3 multi-agent templates. Live result on checking look 2: <code>chk_abm_clean_credit</code> false alarms dropped from 3/5 to 0/5 container methods.</p>
+        <div class="idea-meta">Target: Dims 4, 8 | Seats 2, 4 | Verified on C02, C03, C04</div>
+        <p class="idea-body">Added validated <code>seed_stability_tolerance=0.25</code> to <code>ExperimentContract</code> and fixed self-lending wraparound across all 3 multi-agent templates, holding 0/5 container false alarms on <code>chk_abm_clean_credit</code> across Rounds 2 and 3.</p>
       </div>
       <div class="idea-card" data-idea-card="E02" data-rung="L4">
-        <div class="idea-head"><span class="idea-id">E02 | Shipped R2</span><span class="rung L4">L4 Live-Proven</span></div>
+        <div class="idea-head"><span class="idea-id">E02 | Shipped R2/R3</span><span class="rung L4">L4 Live-Proven</span></div>
         <div class="idea-title">H03-to-H08 Cleared-Check Context Handoff</div>
-        <div class="idea-meta">Target: Dims 2, 4, 6 | Seat 2 | Verified on C02</div>
-        <p class="idea-body">Passed cleared deterministic check names from <code>H03</code> into <code>H08</code> behind opt-in <code>pass_h03_context_to_h08</code>, lifting <code>H03_then_H08</code> to 11/12 kills at 0/6 false alarms while cutting input tokens 68.7% and wall time to 52.62s.</p>
+        <div class="idea-meta">Target: Dims 2, 4, 6 | Seat 2 | Verified on C03 &amp; C04</div>
+        <p class="idea-body">Passed cleared deterministic check names from <code>H03</code> into generic <code>v0.5</code> <code>H08</code>, reaching 11/12 (0/6 FP, -57.7% input tokens) on OpenAI Codex and 12/12 (100%, CI [0.735, 1.000], 0/6 FP, -51.9% tokens) on Google Gemini 4 Low.</p>
       </div>
       <div class="idea-card" data-idea-card="E03" data-rung="L4">
-        <div class="idea-head"><span class="idea-id">E03 | Shipped R2</span><span class="rung L4">L4 Live-Proven</span></div>
+        <div class="idea-head"><span class="idea-id">E03 | Shipped R2/R3</span><span class="rung L4">L4 Live-Proven</span></div>
         <div class="idea-title">Standalone H08 Multi-Class Stopping Guard</div>
-        <div class="idea-meta">Target: Dim 3 | Seat 2 | Verified on C02</div>
-        <p class="idea-body">Added <code>min_distinct_classes_before_stop</code> and exposed <code>min_probes_before_stop</code>, lifting standalone code-blind <code>H08_blackbox_hunter</code> from 6/12 (50.0%, 1/6 FP) to 10/12 (83.3%, 0/6 FP) under opaque container brokerage.</p>
+        <div class="idea-meta">Target: Dim 3 | Seat 2 | Verified on C03 &amp; C04</div>
+        <p class="idea-body">Enforced multi-class coverage before stopping, delivering 9/12 on Codex and 12/12 on Gemini 4 Low (21/24 = 87.5% pooled across 2 labs) under 100% generic <code>v0.5</code> prompts.</p>
       </div>
-      <div class="idea-card" data-idea-card="E04" data-rung="L3">
-        <div class="idea-head"><span class="idea-id">E04 | Shipped R2</span><span class="rung L3">L3 CI Verified</span></div>
-        <div class="idea-title">White-Box H10 Oracle Discipline &amp; Stderr Tail Fix</div>
-        <div class="idea-meta">Target: Dims 4, 6 | Seats 2, 3 | Partial R2 lift</div>
-        <p class="idea-body">Preserved head + tail in <code>_sanitize_blackbox_detail</code> and added clean-twin-safe oracle rules, lifting <code>H10</code> from 7/12 (4 nondisc) to 9/12 (1 nondisc). Remaining: prevent Turn-1 source rationalization and mental closed-form shortcuts on sequential loops.</p>
+      <div class="idea-card" data-idea-card="E04" data-rung="L4">
+        <div class="idea-head"><span class="idea-id">E04 | Shipped R3</span><span class="rung L4">L4 Live-Proven</span></div>
+        <div class="idea-title">White-Box H10 Code-Verified Arithmetic &amp; Anti-Rationalization</div>
+        <div class="idea-meta">Target: Dims 4, 6 -&gt; Cleared Frontier (8.3) | Seats 2, 3</div>
+        <p class="idea-body">Added <code>--h10-min-probes 1</code> and zero-mental-arithmetic rules, lifting <code>H10</code> to 10/12 (83.3%, 0/6 FP, 0 nondisc) on Codex and 11/12 (91.7%, 0/6 FP) on Gemini 4 (union 12/12, kappa=-0.125), eliminating the sole Developing dimension.</p>
       </div>
-      <div class="idea-card" data-idea-card="E05" data-rung="L3">
-        <div class="idea-head"><span class="idea-id">E05 | Shipped R2</span><span class="rung L3">L3 CI Verified</span></div>
-        <div class="idea-title">H02 Algebraic-Identity Differential &amp; Marginal Attribution</div>
-        <div class="idea-meta">Target: Dim 6 | Seat 3 | Verified on B04 &amp; C02</div>
-        <p class="idea-body">Lifted <code>H02_differential</code> from 0/3 to 2/3 on <code>B04</code> and from 2/12 to 3/12 (0/6 FP) on <code>C02</code>, uniquely killing <code>chk_econ_fault_formula_sign_flip</code>, and added per-pipeline <code>unique_kills_over_h03</code> JSON attribution. Next: retry on exit-1 AssertionError.</p>
+      <div class="idea-card" data-idea-card="E05" data-rung="L4">
+        <div class="idea-head"><span class="idea-id">E05 | Shipped R3</span><span class="rung L4">L4 Live-Proven</span></div>
+        <div class="idea-title">H02 Generic Contract-Driven Differential &amp; Marginal Attribution</div>
+        <div class="idea-meta">Target: Dim 6 | Seat 3 | Verified on B05, C03 &amp; C04</div>
+        <p class="idea-body">Active generic <code>v0.5</code> partial-contract differential testing lifted <code>H02</code> to 4/12 (2/3 formula_or_lag, 0/6 FP) on Codex and 11/12 kills (3/3 formula_or_lag) on Gemini 4, with exact <code>unique_kills_over_h03</code> attribution.</p>
       </div>
       <div class="idea-card" data-idea-card="E06" data-rung="L4">
-        <div class="idea-head"><span class="idea-id">E06 | Shipped R2</span><span class="rung L4">L4 Live-Proven</span></div>
+        <div class="idea-head"><span class="idea-id">E06 | Shipped R2/R3</span><span class="rung L4">L4 Live-Proven</span></div>
         <div class="idea-title">Opaque Unix-Socket Two-Container Broker &amp; Host Receipts</div>
-        <div class="idea-meta">Target: Dim 1 | Seat 1 | 61/61 live convictions</div>
-        <p class="idea-body">Shipped <code>_OpaqueTargetBroker</code> (<code>opaque_target=True</code>) stripping all target <code>.py</code> files from the witness container, invoking the real target in a separate sibling <code>bwrap</code> container, and enforcing host-memory receipts across both replays with parallel double-replay (4.99x speedup).</p>
+        <div class="idea-meta">Target: Dim 1 -&gt; Best-in-Class (9.1) | Seat 1 | 102/102 live</div>
+        <p class="idea-body">Verified 45 opaque host-RAM receipts on <code>C03</code> and 57 on <code>C04</code> (102/102 total, 100% double-replay, 5.08x and 4.79x parallel speedups) with explicit <code>opaque_broker_receipts_verified</code> reporting.</p>
       </div>
-      <div class="idea-card" data-idea-card="E07" data-rung="L2">
-        <div class="idea-head"><span class="idea-id">E07 | P1 Open</span><span class="rung L2">L2 Partial</span></div>
-        <div class="idea-title">Cross-Vendor Live Matrix (Anthropic / Gemini vs Codex)</div>
-        <div class="idea-meta">Target: Dims 2, 9 -&gt; Best-in-Class | Seats 1, 5</div>
-        <p class="idea-body">Hardened all 6 HTTP/CLI adapters (URL userinfo strip, Codex failure events, Gemini mandatory stats, scrubbed env), leaving live cross-vendor comparison as the sole remaining gate to measure shared-model blindness and remove Codex CLI prompt overhead.</p>
+      <div class="idea-card" data-idea-card="E07" data-rung="L4">
+        <div class="idea-head"><span class="idea-id">E07 | Shipped R3</span><span class="rung L4">L4 Live-Proven</span></div>
+        <div class="idea-title">Cross-Vendor Live Matrix (OpenAI Codex, Gemini 4, Claude 5.5)</div>
+        <div class="idea-meta">Target: Dim 9 -&gt; Best-in-Class (9.1) | Seats 1, 5</div>
+        <p class="idea-body">Shipped zero-tool <code>cli:agy</code> stream-JSON client (catching 1 live <code>step_type='tool'</code> on <code>C04</code> <code>H02</code>), ran 3-lab <code>B05</code> (Gemini 4 18/18 0/18 FP, Claude 5.5 9/9 0/9 FP), and computed live cross-vendor blindness across <code>C03</code> and <code>C04</code>.</p>
       </div>
-      <div class="idea-card" data-idea-card="E08" data-rung="L3">
-        <div class="idea-head"><span class="idea-id">E08 | Shipped R2</span><span class="rung L3">L3 CI Verified</span></div>
-        <div class="idea-title">Pre-Run CLI Look-Budget Custody Gate</div>
-        <div class="idea-meta">Target: Dim 10 | Seat 4 | Verified live on C02</div>
-        <p class="idea-body">Implemented <code>check_look_budget</code> and <code>--enforce-look-budget</code> in <code>cli.py</code> blocking duplicate IDs and per-round/total checking cap violations before instantiating any model client.</p>
+      <div class="idea-card" data-idea-card="E08" data-rung="L4">
+        <div class="idea-head"><span class="idea-id">E08 | Shipped R2/R3</span><span class="rung L4">L4 Live-Proven</span></div>
+        <div class="idea-title">Pre-Run CLI Look-Budget &amp; Mechanical Blind-Tag Custody Gate</div>
+        <div class="idea-meta">Target: Dim 10 (8.9) | Seat 4 | Verified live on C03/C04</div>
+        <p class="idea-body">Extended <code>check_look_budget</code> to mechanically refuse <code>--tag blind</code> after any prior checking look (eliminating human CLI slip), keeping 4/8 looks spent and 24/24 <code>holdout_sealed/</code> files strictly <code>SEALED</code>.</p>
       </div>
       <div class="idea-card" data-idea-card="E09" data-rung="L4">
-        <div class="idea-head"><span class="idea-id">E09 | Shipped R2</span><span class="rung L4">L4 Live-Proven</span></div>
-        <div class="idea-title">Hypothesis Container Determinism &amp; Zero-Touch Generator</div>
-        <div class="idea-meta">Target: Dims 11, 12 -&gt; Best-in-Class (9.2, 9.2) | Seats 5, 6</div>
-        <p class="idea-body">Completed all 3 Hypothesis property suites (Clopper-Pearson bounds/symmetry/monotonicity, JSON extraction, container determinism), added upfront validation across <code>sandbox.py</code>/<code>spec.py</code>/<code>hunters.py</code>, shipped <code>tools/generate_round_scorecard.py</code> and <code>.github/workflows/ci.yml</code>, and reached 36/36 verifier self-tests.</p>
+        <div class="idea-head"><span class="idea-id">E09 | Shipped R2/R3</span><span class="rung L4">L4 Live-Proven</span></div>
+        <div class="idea-title">Hypothesis Suites, Zero-Touch Cross-Vendor HTML &amp; 40/40 Verifier</div>
+        <div class="idea-meta">Target: Dims 11, 12 -&gt; Best-in-Class (9.4, 9.6) | Seats 5, 6</div>
+        <p class="idea-body">Reached 78/78 passing tests (0 ruff, 0 mypy strict across 30 files), fixed GitHub CI relative-path verification, expanded the deliverable verifier to 40/40 refused (including cross-vendor kappa and byte-identical generator parity), and auto-rendered Round 3 HTMLs.</p>
       </div>
-      <div class="idea-card" data-idea-card="E10" data-rung="L0">
-        <div class="idea-head"><span class="idea-id">E10 | P2 Round 3</span><span class="rung L0">L0 Concept</span></div>
+      <div class="idea-card" data-idea-card="E10" data-rung="L3">
+        <div class="idea-head"><span class="idea-id">E10 | Shipped R3</span><span class="rung L3">L3 CI Verified</span></div>
         <div class="idea-title">Contract-Auto-Composed Deterministic Check Library</div>
-        <div class="idea-meta">Target: Dim 5 -&gt; Best-in-Class | Seat 3</div>
-        <p class="idea-body">Auto-compose deterministic <code>H03</code> checks directly from <code>ExperimentContract</code> metadata (including analytic ratio and fixture checks) rather than hand-wiring checks per <code>BenchmarkPair</code>.</p>
+        <div class="idea-meta">Target: Dim 5 (8.1) | Seat 3 | probes.py + test_probes.py</div>
+        <p class="idea-body">Implemented <code>build_contract_probes</code> auto-selecting 8 zero-token check families strictly from <code>ExperimentContract</code> fields. Next: wire into <code>starter.py</code>/<code>checking.py</code> and execute emitted checks in tests.</p>
       </div>
-      <div class="idea-card" data-idea-card="E11" data-rung="L1">
-        <div class="idea-head"><span class="idea-id">E11 | P0 Pre-Freeze</span><span class="rung L1">L1 Pre-Freeze</span></div>
-        <div class="idea-title">De-Specialize v0.4 Prompt Examples Before Sealed Freeze</div>
-        <div class="idea-meta">Target: Dims 3, 6, 10 | Seats 2, 3</div>
-        <p class="idea-body">Replace literal checking-bank metric and formula names in <code>hunters.py:155-156, 551-552</code> and <code>differential.py:75-82</code> with generic domain-independent rule patterns before any owner-approved Freeze on the 12-pipeline sealed holdout.</p>
+      <div class="idea-card" data-idea-card="E11" data-rung="L4">
+        <div class="idea-head"><span class="idea-id">E11 | Shipped R3</span><span class="rung L4">L4 Live-Proven</span></div>
+        <div class="idea-title">100% De-Specialized v0.5 Prompts (Zero checking_18 Identifiers)</div>
+        <div class="idea-meta">Target: Dims 3, 6, 10 | Seats 2, 3 | Verified live on C03 &amp; C04</div>
+        <p class="idea-body">Stripped every checking-bank metric and formula name from <code>v0.5</code> prompts, locked the invariant with <code>test_v05_prompts_contain_zero_checking18_identifiers</code>, and proved 11/12 (Codex) and 12/12 (Gemini 4) at 0/6 FP.</p>
       </div>
-      <div class="idea-card" data-idea-card="E12" data-rung="L1">
-        <div class="idea-head"><span class="idea-id">E12 | P1 Pre-Freeze</span><span class="rung L1">L1 Pre-Freeze</span></div>
-        <div class="idea-title">External Sealed Keeper Path &amp; Immutable Docker Digest</div>
-        <div class="idea-meta">Target: Dims 1, 10 -&gt; Best-in-Class | Seats 1, 4</div>
-        <p class="idea-body">Relocate <code>holdout_sealed/</code> and its generator to an owner-controlled external read-protected path hashed by manifest, require non-empty <code>--round-name</code> in the look-budget gate, and lock Docker execution to an immutable <code>@sha256:</code> digest.</p>
+      <div class="idea-card" data-idea-card="E12" data-rung="L3">
+        <div class="idea-head"><span class="idea-id">E12 | Partial R3</span><span class="rung L3">L3 CI Verified</span></div>
+        <div class="idea-title">Immutable Docker @sha256 Digest Pin &amp; External Keeper Option</div>
+        <div class="idea-meta">Target: Dims 1 (9.1 BiC), 10 (8.9) | Seats 1, 4</div>
+        <p class="idea-body">Shipped <code>validate_docker_digest_pin</code> and <code>require_digest_pin</code> in <code>sandbox.py</code> and pushed private <code>murzua7/blindtrial</code>; relocating <code>holdout_sealed/</code> to an external keeper stays optional prior to Freeze.</p>
+      </div>
+      <div class="idea-card" data-idea-card="E13" data-rung="L1">
+        <div class="idea-head"><span class="idea-id">E13 | P0 Optional Pre-Freeze</span><span class="rung L1">L1 Pre-Freeze Polish</span></div>
+        <div class="idea-title">Signed Same-Direction Null Guard (Fix abs(m) Negative R2 FP)</div>
+        <div class="idea-meta">Target: Dim 4 -&gt; 8.5+ | Seat 2 | hunters.py &amp; probes.py</div>
+        <p class="idea-body">Seat 2 traced standalone <code>H08</code>'s sole <code>C03</code> clean FP to unsigned <code>abs(m)</code> convicting negative permuted <code>R^2</code> (-0.742). Replacing <code>abs(m)</code> with signed same-direction survival (<code>m * sign(base) &gt; 0</code>) closes this oracle defect before Freeze.</p>
       </div>
     </div>
   </section>

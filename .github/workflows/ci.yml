@@ -29,11 +29,12 @@ jobs:
       - name: Run unit, custody, and Hypothesis property tests
         run: pytest -q tests
 
-      - name: Self-test deliverable verifier (36 planted mutations)
+      - name: Self-test deliverable verifier (40 planted mutations)
         run: python tools/verify_blindtrial_deliverables.py --self-test
 
-      - name: Verify live Round 2 deliverables against raw JSONs
+      - name: Verify live Round 3 deliverables against raw JSONs and cross-vendor matrix
         run: >
           python tools/verify_blindtrial_deliverables.py
-          --results-dir results/round_2
-          --report-html docs/reports/2026-12-14-blindtrial-round2-report.html
+          --results-dir results/round_3
+          --cross-vendor-dir results/round_3/cross_vendor
+          --report-html docs/reports/2026-12-14-blindtrial-round3-report.html

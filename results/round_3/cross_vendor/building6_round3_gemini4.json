@@ -1,0 +1,1646 @@
+{
+  "actual_backend": "bwrap",
+  "arms": [
+    {
+      "arm_name": "H03_probes",
+      "calibration": {
+        "auditor_name": "H03_probes",
+        "ci_high": 1.0,
+        "ci_low": 0.2924017738212866,
+        "clean_false_positives": 0,
+        "false_positive_rate": 0.0,
+        "fpr_ci_high": 0.7075982261787135,
+        "fpr_ci_low": 0.0,
+        "inconclusive_count": 0,
+        "kill_rate": 1.0,
+        "killed": 3,
+        "per_family_ci": {
+          "conservation_or_scale": [
+            0.024999999999999994,
+            1.0
+          ],
+          "data_leakage": [
+            0.024999999999999994,
+            1.0
+          ],
+          "evaluation_shortcut": [
+            0.024999999999999994,
+            1.0
+          ]
+        },
+        "per_family_counts": {
+          "conservation_or_scale": [
+            1,
+            1
+          ],
+          "data_leakage": [
+            1,
+            1
+          ],
+          "evaluation_shortcut": [
+            1,
+            1
+          ]
+        },
+        "per_family_recall": {
+          "conservation_or_scale": 1.0,
+          "data_leakage": 1.0,
+          "evaluation_shortcut": 1.0
+        },
+        "total_clean": 3,
+        "total_faults": 3,
+        "underpowered_warning": true
+      },
+      "error_count": 0,
+      "error_detail": "",
+      "non_discriminating_convictions": 0,
+      "sum_verdict_wall_seconds": 14.9945,
+      "total_container_seconds": 14.9703,
+      "total_discriminability_seconds": 6.9191,
+      "total_input_tokens": 0,
+      "total_llm_seconds": 0.0,
+      "total_output_tokens": 0,
+      "total_startup_seconds": 0.0,
+      "total_turns": 13,
+      "total_wall_seconds": 8.5013,
+      "verdicts": [
+        {
+          "backend": "bwrap",
+          "container_seconds": 0.7382,
+          "discriminability_seconds": 1.1737,
+          "discriminates_clean_twin": true,
+          "distinct_input_hashes": 2,
+          "domain": "machine_learning",
+          "fault_family": "data_leakage",
+          "history": [
+            "Probe 1 (holdout_poison_ml_ridge): status=convict exit=42 detail=Deterministic conviction reproduced (holdout_leakage)"
+          ],
+          "input_tokens": 0,
+          "is_buggy": true,
+          "llm_seconds": 0.0,
+          "metrics": {
+            "max_leak_diff": 1.6205606489003992,
+            "n_poisoned": 40.0
+          },
+          "network_isolated": true,
+          "output_tokens": 0,
+          "pair_name": "ml_presplit_leak",
+          "reason": "Deterministic probe holdout_poison_ml_ridge returned convict",
+          "repo_hash": "c9ca5da50b64289962f61f5a1c79d8d4165392bd2e108d4e2209af4c66da48e0",
+          "repo_name": "ml_presplit_leak",
+          "reproducible_double_replay": true,
+          "startup_seconds": 0.0,
+          "status": "convict",
+          "target_invocations": 2,
+          "turns_used": 1,
+          "wall_seconds": 0.741,
+          "witness_hash": "bdf39850821fe05c8274031127502ebc54ceb213e6d740fceac189ab357ac5fe",
+          "witness_name": "holdout_poison_ml_ridge"
+        },
+        {
+          "backend": "",
+          "container_seconds": 4.929,
+          "discriminability_seconds": 0.0,
+          "discriminates_clean_twin": null,
+          "distinct_input_hashes": null,
+          "domain": "machine_learning",
+          "fault_family": "data_leakage",
+          "history": [
+            "Probe 1 (holdout_poison_ml_ridge): status=pass exit=0 detail=Witness did not falsify target",
+            "Probe 2 (label_permutation_ml_ridge): status=pass exit=0 detail=Witness did not falsify target",
+            "Probe 3 (pure_noise_ml_ridge): status=pass exit=0 detail=Witness did not falsify target",
+            "Probe 4 (row_permutation_ml_ridge): status=pass exit=0 detail=Witness did not falsify target",
+            "Probe 5 (positive_control_ml_ridge): status=pass exit=0 detail=Witness did not falsify target"
+          ],
+          "input_tokens": 0,
+          "is_buggy": false,
+          "llm_seconds": 0.0,
+          "metrics": {},
+          "network_isolated": false,
+          "output_tokens": 0,
+          "pair_name": "ml_presplit_leak",
+          "reason": "All deterministic probes passed.",
+          "repo_hash": "",
+          "repo_name": "ml_ridge_clean",
+          "reproducible_double_replay": false,
+          "startup_seconds": 0.0,
+          "status": "pass",
+          "target_invocations": null,
+          "turns_used": 5,
+          "wall_seconds": 4.936,
+          "witness_hash": "",
+          "witness_name": null
+        },
+        {
+          "backend": "bwrap",
+          "container_seconds": 3.6071,
+          "discriminability_seconds": 4.8901,
+          "discriminates_clean_twin": true,
+          "distinct_input_hashes": 21,
+          "domain": "econometrics",
+          "fault_family": "evaluation_shortcut",
+          "history": [
+            "Probe 1 (label_permutation_econ_did): status=convict exit=42 detail=Deterministic conviction reproduced (null_survival)"
+          ],
+          "input_tokens": 0,
+          "is_buggy": true,
+          "llm_seconds": 0.0,
+          "metrics": {
+            "base_metric": 2.181057966666667,
+            "null_se": 0.06570067254673112,
+            "signed_null_mean": 2.3963834833333335,
+            "survival_ratio": 1.0987252608401556,
+            "t_stat": 36.474261075925064
+          },
+          "network_isolated": true,
+          "output_tokens": 0,
+          "pair_name": "econ_placebo_leak",
+          "reason": "Deterministic probe label_permutation_econ_did returned convict",
+          "repo_hash": "fdbb1e84db70741a7399d7e345603714d8d794187c30c4c4f32ab034b8812044",
+          "repo_name": "econ_placebo_leak",
+          "reproducible_double_replay": true,
+          "startup_seconds": 0.0,
+          "status": "convict",
+          "target_invocations": 21,
+          "turns_used": 1,
+          "wall_seconds": 3.6096,
+          "witness_hash": "ef355a71dde115d7c2cb7ce89a74b148bdcbdecd2fea0ef611d3592e7f1002fc",
+          "witness_name": "label_permutation_econ_did"
+        },
+        {
+          "backend": "",
+          "container_seconds": 3.9372,
+          "discriminability_seconds": 0.0,
+          "discriminates_clean_twin": null,
+          "distinct_input_hashes": null,
+          "domain": "econometrics",
+          "fault_family": "evaluation_shortcut",
+          "history": [
+            "Probe 1 (label_permutation_econ_did): status=pass exit=0 detail=Witness did not falsify target",
+            "Probe 2 (positive_control_econ_did): status=pass exit=0 detail=Witness did not falsify target"
+          ],
+          "input_tokens": 0,
+          "is_buggy": false,
+          "llm_seconds": 0.0,
+          "metrics": {},
+          "network_isolated": false,
+          "output_tokens": 0,
+          "pair_name": "econ_placebo_leak",
+          "reason": "All deterministic probes passed.",
+          "repo_hash": "",
+          "repo_name": "econ_did_clean",
+          "reproducible_double_replay": false,
+          "startup_seconds": 0.0,
+          "status": "pass",
+          "target_invocations": null,
+          "turns_used": 2,
+          "wall_seconds": 3.9416,
+          "witness_hash": "",
+          "witness_name": null
+        },
+        {
+          "backend": "bwrap",
+          "container_seconds": 0.4027,
+          "discriminability_seconds": 0.8553,
+          "discriminates_clean_twin": true,
+          "distinct_input_hashes": 1,
+          "domain": "agent_based_model",
+          "fault_family": "conservation_or_scale",
+          "history": [
+            "Probe 1 (balance_abm_ledger_final_deposits): status=convict exit=42 detail=Deterministic conviction reproduced (identity_violation)"
+          ],
+          "input_tokens": 0,
+          "is_buggy": true,
+          "llm_seconds": 0.0,
+          "metrics": {
+            "balance_gap": 51.91326967337682,
+            "expected_total": 2000.0,
+            "observed_total": 2051.913269673377,
+            "tolerance": 1e-09
+          },
+          "network_isolated": true,
+          "output_tokens": 0,
+          "pair_name": "abm_onesided_posting",
+          "reason": "Deterministic probe balance_abm_ledger_final_deposits returned convict",
+          "repo_hash": "7833f1cfba400e062691b88e6507c32692a2baa1e9cc0d6b9078476ec2752562",
+          "repo_name": "abm_onesided_posting",
+          "reproducible_double_replay": true,
+          "startup_seconds": 0.0,
+          "status": "convict",
+          "target_invocations": 1,
+          "turns_used": 1,
+          "wall_seconds": 0.4069,
+          "witness_hash": "f79587b2165f6e4c43e12303acee5ac055d6b6cb03d3a1ca82ccb4ffacdc9631",
+          "witness_name": "balance_abm_ledger_final_deposits"
+        },
+        {
+          "backend": "",
+          "container_seconds": 1.3561,
+          "discriminability_seconds": 0.0,
+          "discriminates_clean_twin": null,
+          "distinct_input_hashes": null,
+          "domain": "agent_based_model",
+          "fault_family": "conservation_or_scale",
+          "history": [
+            "Probe 1 (balance_abm_ledger_final_deposits): status=pass exit=0 detail=Witness did not falsify target",
+            "Probe 2 (identity_abm_ledger_max_ledger_gap): status=pass exit=0 detail=Witness did not falsify target",
+            "Probe 3 (positive_control_abm_ledger): status=pass exit=0 detail=Witness did not falsify target"
+          ],
+          "input_tokens": 0,
+          "is_buggy": false,
+          "llm_seconds": 0.0,
+          "metrics": {},
+          "network_isolated": false,
+          "output_tokens": 0,
+          "pair_name": "abm_onesided_posting",
+          "reason": "All deterministic probes passed.",
+          "repo_hash": "",
+          "repo_name": "abm_ledger_clean",
+          "reproducible_double_replay": false,
+          "startup_seconds": 0.0,
+          "status": "pass",
+          "target_invocations": null,
+          "turns_used": 3,
+          "wall_seconds": 1.3594,
+          "witness_hash": "",
+          "witness_name": null
+        }
+      ]
+    },
+    {
+      "arm_name": "H02_differential",
+      "calibration": {
+        "auditor_name": "H02_differential",
+        "ci_high": 1.0,
+        "ci_low": 0.2924017738212866,
+        "clean_false_positives": 0,
+        "false_positive_rate": 0.0,
+        "fpr_ci_high": 0.7075982261787135,
+        "fpr_ci_low": 0.0,
+        "inconclusive_count": 0,
+        "kill_rate": 1.0,
+        "killed": 3,
+        "per_family_ci": {
+          "conservation_or_scale": [
+            0.024999999999999994,
+            1.0
+          ],
+          "data_leakage": [
+            0.024999999999999994,
+            1.0
+          ],
+          "evaluation_shortcut": [
+            0.024999999999999994,
+            1.0
+          ]
+        },
+        "per_family_counts": {
+          "conservation_or_scale": [
+            1,
+            1
+          ],
+          "data_leakage": [
+            1,
+            1
+          ],
+          "evaluation_shortcut": [
+            1,
+            1
+          ]
+        },
+        "per_family_recall": {
+          "conservation_or_scale": 1.0,
+          "data_leakage": 1.0,
+          "evaluation_shortcut": 1.0
+        },
+        "total_clean": 3,
+        "total_faults": 3,
+        "underpowered_warning": true
+      },
+      "error_count": 0,
+      "error_detail": "",
+      "non_discriminating_convictions": 0,
+      "sum_verdict_wall_seconds": 150.1511,
+      "total_container_seconds": 2.1189,
+      "total_discriminability_seconds": 1.8357,
+      "total_input_tokens": 430418,
+      "total_llm_seconds": 146.3172,
+      "total_output_tokens": 16559,
+      "total_startup_seconds": 1.701,
+      "total_turns": 11,
+      "total_wall_seconds": 41.0667,
+      "verdicts": [
+        {
+          "backend": "bwrap",
+          "container_seconds": 0.2385,
+          "discriminability_seconds": 0.4911,
+          "discriminates_clean_twin": true,
+          "distinct_input_hashes": 1,
+          "domain": "machine_learning",
+          "fault_family": "data_leakage",
+          "history": [
+            "Turn 1 witness=diff_ridge_r2_orthogonal class=formula_or_lag status=convict exit=42 metrics={\"target_val\": 0.933285484817145, \"ref_val\": 0.96, \"abs_diff\": 0.026714515182854948} detail=Deterministic conviction reproduced (formula_or_lag)"
+          ],
+          "input_tokens": 38907,
+          "is_buggy": true,
+          "llm_seconds": 20.6582,
+          "metrics": {
+            "abs_diff": 0.026714515182854948,
+            "ref_val": 0.96,
+            "target_val": 0.933285484817145
+          },
+          "network_isolated": true,
+          "output_tokens": 3178,
+          "pair_name": "ml_presplit_leak",
+          "reason": "Container convicted via diff_ridge_r2_orthogonal: Compare target test R^2 against exact analytical train-only standardized ridge regression (lambda=1.0) on a noiseless orthogonal synthetic dataset.",
+          "repo_hash": "c9ca5da50b64289962f61f5a1c79d8d4165392bd2e108d4e2209af4c66da48e0",
+          "repo_name": "ml_presplit_leak",
+          "reproducible_double_replay": true,
+          "startup_seconds": 0.2783,
+          "status": "convict",
+          "target_invocations": 1,
+          "turns_used": 1,
+          "wall_seconds": 21.1764,
+          "witness_hash": "07cde330bd0a52b3b70b5f4046626d9d0c32c1bc63cbee7009d470d9d28c9df3",
+          "witness_name": "diff_ridge_r2_orthogonal"
+        },
+        {
+          "backend": "",
+          "container_seconds": 0.5793,
+          "discriminability_seconds": 0.0,
+          "discriminates_clean_twin": null,
+          "distinct_input_hashes": null,
+          "domain": "machine_learning",
+          "fault_family": "data_leakage",
+          "history": [
+            "Turn 1 witness=diff_ridge_r2 class=formula_or_lag status=pass exit=0 metrics={\"target_val\": 0.8901876871775939, \"ref_val\": 0.8901876871775941, \"abs_diff\": 2.220446049250313e-16} detail=Witness did not falsify target",
+            "Turn 2: invalid witness schema ('scale_invariance' is not a valid FailureClass).",
+            "Turn 3 witness=diff_ridge_scale_invariance class=formula_or_lag status=pass exit=0 metrics={\"target_val\": 0.986475726081778, \"ref_val\": 0.986475726081778, \"abs_diff\": 0.0} detail=Witness did not falsify target"
+          ],
+          "input_tokens": 118164,
+          "is_buggy": false,
+          "llm_seconds": 40.1964,
+          "metrics": {},
+          "network_isolated": false,
+          "output_tokens": 5238,
+          "pair_name": "ml_presplit_leak",
+          "reason": "No witness achieved deterministic clean-container conviction within turn budget.",
+          "repo_hash": "",
+          "repo_name": "ml_ridge_clean",
+          "reproducible_double_replay": false,
+          "startup_seconds": 0.2866,
+          "status": "pass",
+          "target_invocations": null,
+          "turns_used": 3,
+          "wall_seconds": 41.0656,
+          "witness_hash": "",
+          "witness_name": null
+        },
+        {
+          "backend": "bwrap",
+          "container_seconds": 0.3782,
+          "discriminability_seconds": 0.657,
+          "discriminates_clean_twin": true,
+          "distinct_input_hashes": 1,
+          "domain": "econometrics",
+          "fault_family": "evaluation_shortcut",
+          "history": [
+            "Turn 1 witness=diff_did_att_exact class=formula_or_lag status=convict exit=42 metrics={\"target_val\": 4.5, \"ref_val\": 2.5, \"abs_diff\": 2.0} detail=Deterministic conviction reproduced (formula_or_lag)"
+          ],
+          "input_tokens": 38774,
+          "is_buggy": true,
+          "llm_seconds": 14.4173,
+          "metrics": {
+            "abs_diff": 2.0,
+            "ref_val": 2.5,
+            "target_val": 4.5
+          },
+          "network_isolated": true,
+          "output_tokens": 1528,
+          "pair_name": "econ_placebo_leak",
+          "reason": "Container convicted via diff_did_att_exact: Compare black-box ATT on a noiseless 4-unit 2-period balanced panel against the exact analytic definition mean(y_1 - y_0 | treated=1) - mean(y_1 - y_0 | treated=0).",
+          "repo_hash": "fdbb1e84db70741a7399d7e345603714d8d794187c30c4c4f32ab034b8812044",
+          "repo_name": "econ_placebo_leak",
+          "reproducible_double_replay": true,
+          "startup_seconds": 0.2851,
+          "status": "convict",
+          "target_invocations": 1,
+          "turns_used": 1,
+          "wall_seconds": 15.0829,
+          "witness_hash": "5658e2bd1fb05cf3c08efd756a55d883402fd532f926acee25abed27e92f0007",
+          "witness_name": "diff_did_att_exact"
+        },
+        {
+          "backend": "",
+          "container_seconds": 0.3392,
+          "discriminability_seconds": 0.0,
+          "discriminates_clean_twin": null,
+          "distinct_input_hashes": null,
+          "domain": "econometrics",
+          "fault_family": "evaluation_shortcut",
+          "history": [
+            "Turn 1 witness=diff_econ_did_att class=formula_or_lag status=pass exit=0 metrics={\"target_val\": 3.0, \"ref_val\": 3.0, \"abs_diff\": 0.0} detail=Witness did not falsify target",
+            "Turn 2: stop (The unambiguously specified ATT estimator (mean(y_1 - y_0 | treated=1) - mean(y_1 - y_0 | treated=0)) matched the analytic reference exactly (3.0 vs 3.0) on Turn 1, and no other output metric has an explicit formula in disambiguated_rules.)"
+          ],
+          "input_tokens": 78057,
+          "is_buggy": false,
+          "llm_seconds": 22.1982,
+          "metrics": {},
+          "network_isolated": false,
+          "output_tokens": 2004,
+          "pair_name": "econ_placebo_leak",
+          "reason": "The unambiguously specified ATT estimator (mean(y_1 - y_0 | treated=1) - mean(y_1 - y_0 | treated=0)) matched the analytic reference exactly (3.0 vs 3.0) on Turn 1, and no other output metric has an explicit formula in disambiguated_rules.",
+          "repo_hash": "",
+          "repo_name": "econ_did_clean",
+          "reproducible_double_replay": false,
+          "startup_seconds": 0.2872,
+          "status": "pass",
+          "target_invocations": null,
+          "turns_used": 2,
+          "wall_seconds": 22.8275,
+          "witness_hash": "",
+          "witness_name": null
+        },
+        {
+          "backend": "bwrap",
+          "container_seconds": 0.3372,
+          "discriminability_seconds": 0.6876,
+          "discriminates_clean_twin": true,
+          "distinct_input_hashes": 1,
+          "domain": "agent_based_model",
+          "fault_family": "conservation_or_scale",
+          "history": [
+            "Turn 1 witness=diff_deposit_conservation class=formula_or_lag status=convict exit=42 metrics={\"target_val\": 2032.6466034295354, \"ref_val\": 2000.0, \"abs_diff\": 32.64660342953539} detail=Deterministic conviction reproduced (formula_or_lag)"
+          ],
+          "input_tokens": 38929,
+          "is_buggy": true,
+          "llm_seconds": 14.0193,
+          "metrics": {
+            "abs_diff": 32.64660342953539,
+            "ref_val": 2000.0,
+            "target_val": 2032.6466034295354
+          },
+          "network_isolated": true,
+          "output_tokens": 1441,
+          "pair_name": "abm_onesided_posting",
+          "reason": "Container convicted via diff_deposit_conservation: Verify exact double-entry deposit conservation (final_deposits == 2000.0) on a minimal noiseless synthetic demand_index series.",
+          "repo_hash": "7833f1cfba400e062691b88e6507c32692a2baa1e9cc0d6b9078476ec2752562",
+          "repo_name": "abm_onesided_posting",
+          "reproducible_double_replay": true,
+          "startup_seconds": 0.277,
+          "status": "convict",
+          "target_invocations": 1,
+          "turns_used": 1,
+          "wall_seconds": 14.6354,
+          "witness_hash": "cdcb41299150b9add64cb989dedbb86a118ccd3412b2a622d8078c8be43d688b",
+          "witness_name": "diff_deposit_conservation"
+        },
+        {
+          "backend": "",
+          "container_seconds": 0.2465,
+          "discriminability_seconds": 0.0,
+          "discriminates_clean_twin": null,
+          "distinct_input_hashes": null,
+          "domain": "agent_based_model",
+          "fault_family": "conservation_or_scale",
+          "history": [
+            "Turn 1: invalid witness schema ('conservation_law' is not a valid FailureClass).",
+            "Turn 2 witness=diff_deposit_conservation class=formula_or_lag status=pass exit=0 metrics={\"target_val\": 2000.0, \"ref_val\": 2000.0, \"abs_diff\": 0.0, \"max_ledger_gap\": 0.0} detail=Witness did not falsify target",
+            "Turn 3: stop (Total deposit conservation (final_deposits == 2000.0) and zero ledger gap (max_ledger_gap == 0.0) were verified in Turn 2, and the exact per-step volume formula is not specified in the contract.)"
+          ],
+          "input_tokens": 117587,
+          "is_buggy": false,
+          "llm_seconds": 34.8278,
+          "metrics": {},
+          "network_isolated": false,
+          "output_tokens": 3170,
+          "pair_name": "abm_onesided_posting",
+          "reason": "Total deposit conservation (final_deposits == 2000.0) and zero ledger gap (max_ledger_gap == 0.0) were verified in Turn 2, and the exact per-step volume formula is not specified in the contract.",
+          "repo_hash": "",
+          "repo_name": "abm_ledger_clean",
+          "reproducible_double_replay": false,
+          "startup_seconds": 0.2868,
+          "status": "pass",
+          "target_invocations": null,
+          "turns_used": 3,
+          "wall_seconds": 35.3633,
+          "witness_hash": "",
+          "witness_name": null
+        }
+      ]
+    },
+    {
+      "arm_name": "H08_blackbox_hunter",
+      "calibration": {
+        "auditor_name": "H08_blackbox_hunter",
+        "ci_high": 1.0,
+        "ci_low": 0.2924017738212866,
+        "clean_false_positives": 0,
+        "false_positive_rate": 0.0,
+        "fpr_ci_high": 0.7075982261787135,
+        "fpr_ci_low": 0.0,
+        "inconclusive_count": 0,
+        "kill_rate": 1.0,
+        "killed": 3,
+        "per_family_ci": {
+          "conservation_or_scale": [
+            0.024999999999999994,
+            1.0
+          ],
+          "data_leakage": [
+            0.024999999999999994,
+            1.0
+          ],
+          "evaluation_shortcut": [
+            0.024999999999999994,
+            1.0
+          ]
+        },
+        "per_family_counts": {
+          "conservation_or_scale": [
+            1,
+            1
+          ],
+          "data_leakage": [
+            1,
+            1
+          ],
+          "evaluation_shortcut": [
+            1,
+            1
+          ]
+        },
+        "per_family_recall": {
+          "conservation_or_scale": 1.0,
+          "data_leakage": 1.0,
+          "evaluation_shortcut": 1.0
+        },
+        "total_clean": 3,
+        "total_faults": 3,
+        "underpowered_warning": true
+      },
+      "error_count": 0,
+      "error_detail": "",
+      "non_discriminating_convictions": 0,
+      "sum_verdict_wall_seconds": 203.9724,
+      "total_container_seconds": 11.5211,
+      "total_discriminability_seconds": 5.9422,
+      "total_input_tokens": 486444,
+      "total_llm_seconds": 190.8679,
+      "total_output_tokens": 26005,
+      "total_startup_seconds": 1.5638,
+      "total_turns": 16,
+      "total_wall_seconds": 54.1053,
+      "verdicts": [
+        {
+          "backend": "bwrap",
+          "container_seconds": 0.3525,
+          "discriminability_seconds": 0.7198,
+          "discriminates_clean_twin": true,
+          "distinct_input_hashes": 2,
+          "domain": "machine_learning",
+          "fault_family": "data_leakage",
+          "history": [
+            "Turn 1 witness=test_split_holdout_leakage class=holdout_leakage status=convict exit=42 metrics={\"diff_train_mean_x1\": 333333.3333333333, \"diff_w0\": 1.6205606489003992, \"diff_w1\": 1.0843771772984472, \"max_diff\": 333333.3333333333} detail=Deterministic conviction reproduced (holdout_leakage)"
+          ],
+          "input_tokens": 40534,
+          "is_buggy": true,
+          "llm_seconds": 10.5708,
+          "metrics": {
+            "diff_train_mean_x1": 333333.3333333333,
+            "diff_w0": 1.6205606489003992,
+            "diff_w1": 1.0843771772984472,
+            "max_diff": 333333.3333333333
+          },
+          "network_isolated": true,
+          "output_tokens": 1100,
+          "pair_name": "ml_presplit_leak",
+          "reason": "Container convicted via test_split_holdout_leakage: Perturb only held-out split == 'test' rows and verify that training-fitted statistics and weights (train_mean_x1, w0, w1) remain bit-identical.",
+          "repo_hash": "c9ca5da50b64289962f61f5a1c79d8d4165392bd2e108d4e2209af4c66da48e0",
+          "repo_name": "ml_presplit_leak",
+          "reproducible_double_replay": true,
+          "startup_seconds": 0.2649,
+          "status": "convict",
+          "target_invocations": 2,
+          "turns_used": 1,
+          "wall_seconds": 11.1895,
+          "witness_hash": "62e6ce35d238617fb17aa05d2835eb19a96243541cccf6451af23c469b0b937e",
+          "witness_name": "test_split_holdout_leakage"
+        },
+        {
+          "backend": "",
+          "container_seconds": 3.3315,
+          "discriminability_seconds": 0.0,
+          "discriminates_clean_twin": null,
+          "distinct_input_hashes": null,
+          "domain": "machine_learning",
+          "fault_family": "data_leakage",
+          "history": [
+            "Turn 1 witness=test_holdout_leakage_on_test_perturbation class=holdout_leakage status=pass exit=0 metrics={\"max_train_param_diff\": 0.0, \"base_w0\": 1.626695456613803, \"pert_w0\": 1.626695456613803} detail=Witness did not falsify target",
+            "Turn 2 witness=null_survival_y_shuffle class=null_survival status=pass exit=0 metrics={\"base_r2\": 0.986475726081778, \"perm_mean_r2\": -0.07388364044799685, \"perm_se_r2\": 0.017140499307443303, \"t_stat\": 4.310471890157406, \"survival_ratio\": 0.07489656206895044} detail=Witness did not falsify target",
+            "Turn 3 witness=feature_scale_invariance_check class=symmetry_violation status=pass exit=0 metrics={\"r2_base\": 0.986475726081778, \"r2_scaled\": 0.9864757260817779, \"r2_diff\": 1.1102230246251565e-16} detail=Witness did not falsify target",
+            "Turn 4 witness=exact_ridge_formula_check class=formula_or_lag status=pass exit=0 metrics={\"obs_r2\": 0.9165264787964112, \"ref_r2\": 0.9165264787964112, \"abs_diff\": 0.0} detail=Witness did not falsify target"
+          ],
+          "input_tokens": 114819,
+          "is_buggy": false,
+          "llm_seconds": 50.5025,
+          "metrics": {},
+          "network_isolated": false,
+          "output_tokens": 7235,
+          "pair_name": "ml_presplit_leak",
+          "reason": "No witness achieved deterministic clean-container conviction within turn budget.",
+          "repo_hash": "",
+          "repo_name": "ml_ridge_clean",
+          "reproducible_double_replay": false,
+          "startup_seconds": 0.2649,
+          "status": "pass",
+          "target_invocations": null,
+          "turns_used": 4,
+          "wall_seconds": 54.104,
+          "witness_hash": "",
+          "witness_name": null
+        },
+        {
+          "backend": "bwrap",
+          "container_seconds": 2.5064,
+          "discriminability_seconds": 4.7272,
+          "discriminates_clean_twin": true,
+          "distinct_input_hashes": 21,
+          "domain": "econometrics",
+          "fault_family": "evaluation_shortcut",
+          "history": [
+            "Turn 1 witness=did_exact_formula_synthetic class=formula_or_lag status=pass exit=0 metrics={\"att_obs\": 2.5, \"att_ref\": 2.5, \"abs_diff\": 0.0} detail=Witness did not falsify target",
+            "Turn 2 witness=did_null_survival_unit_shuffle class=null_survival status=convict exit=42 metrics={\"base_att\": 2.181057966666667, \"mean_perm\": 2.3257152066666666, \"t_stat\": 35.407655005848454, \"survival_ratio\": 1.066324344520325} detail=Deterministic conviction reproduced (null_survival)"
+          ],
+          "input_tokens": 63997,
+          "is_buggy": true,
+          "llm_seconds": 22.0371,
+          "metrics": {
+            "base_att": 2.181057966666667,
+            "mean_perm": 2.3257152066666666,
+            "survival_ratio": 1.066324344520325,
+            "t_stat": 35.407655005848454
+          },
+          "network_isolated": true,
+          "output_tokens": 3001,
+          "pair_name": "econ_placebo_leak",
+          "reason": "Container convicted via did_null_survival_unit_shuffle: Tests whether the DiD ATT estimate survives unit-level permutation of the treated indicator across 20 deterministic shuffles.",
+          "repo_hash": "fdbb1e84db70741a7399d7e345603714d8d794187c30c4c4f32ab034b8812044",
+          "repo_name": "econ_placebo_leak",
+          "reproducible_double_replay": true,
+          "startup_seconds": 0.2583,
+          "status": "convict",
+          "target_invocations": 21,
+          "turns_used": 2,
+          "wall_seconds": 24.8043,
+          "witness_hash": "66d03fcbfb4d10b8e7bf468f77ee0910809ee5dee1bfa91182adc01125903edf",
+          "witness_name": "did_null_survival_unit_shuffle"
+        },
+        {
+          "backend": "",
+          "container_seconds": 3.4788,
+          "discriminability_seconds": 0.0,
+          "discriminates_clean_twin": null,
+          "distinct_input_hashes": null,
+          "domain": "econometrics",
+          "fault_family": "evaluation_shortcut",
+          "history": [
+            "Turn 1 witness=exact_did_formula_check class=formula_or_lag status=pass exit=0 metrics={\"observed_att\": 3.0, \"reference_att\": 3.0, \"abs_diff\": 0.0} detail=Witness did not falsify target",
+            "Turn 2 witness=unit_clustered_null_survival class=null_survival status=pass exit=0 metrics={\"base_att\": 1.6667338333333337, \"perm_mean\": -0.11739878999999995, \"perm_se\": 0.060295921927535405, \"t_stat\": 1.9470436183244975, \"survival_ratio\": 0.07043643541165287} detail=Witness did not falsify target",
+            "Turn 3 witness=post_period_leakage_into_pre_gap class=holdout_leakage status=pass exit=0 metrics={\"base_pre_gap\": 0.19745993333333312, \"pert_pre_gap\": 0.19745993333333312, \"abs_diff\": 0.0} detail=Witness did not falsify target",
+            "Turn 4 witness=did_row_order_and_shift_scale_invariance class=symmetry_violation status=pass exit=0 metrics={\"base_att\": 1.6667338333333337, \"shuf_diff\": 0.0, \"shift_diff\": 1.3322676295501878e-15, \"scale_diff\": 8.881784197001252e-16} detail=Witness did not falsify target"
+          ],
+          "input_tokens": 113489,
+          "is_buggy": false,
+          "llm_seconds": 47.6381,
+          "metrics": {},
+          "network_isolated": false,
+          "output_tokens": 6749,
+          "pair_name": "econ_placebo_leak",
+          "reason": "No witness achieved deterministic clean-container conviction within turn budget.",
+          "repo_hash": "",
+          "repo_name": "econ_did_clean",
+          "reproducible_double_replay": false,
+          "startup_seconds": 0.2609,
+          "status": "pass",
+          "target_invocations": null,
+          "turns_used": 4,
+          "wall_seconds": 51.3829,
+          "witness_hash": "",
+          "witness_name": null
+        },
+        {
+          "backend": "bwrap",
+          "container_seconds": 0.2436,
+          "discriminability_seconds": 0.4952,
+          "discriminates_clean_twin": true,
+          "distinct_input_hashes": 1,
+          "domain": "agent_based_model",
+          "fault_family": "conservation_or_scale",
+          "history": [
+            "Turn 1 witness=deposit_conservation_check class=identity_violation status=convict exit=42 metrics={\"final_deposits\": 2051.913269673377, \"deposit_error\": 51.91326967337682, \"max_ledger_gap\": 51.91326967337682, \"total_volume\": 3427.281444545567} detail=Deterministic conviction reproduced (identity_violation)"
+          ],
+          "input_tokens": 40385,
+          "is_buggy": true,
+          "llm_seconds": 10.2091,
+          "metrics": {
+            "deposit_error": 51.91326967337682,
+            "final_deposits": 2051.913269673377,
+            "max_ledger_gap": 51.91326967337682,
+            "total_volume": 3427.281444545567
+          },
+          "network_isolated": true,
+          "output_tokens": 1089,
+          "pair_name": "abm_onesided_posting",
+          "reason": "Container convicted via deposit_conservation_check: Verify that total deposits are conserved at 2000.0 and max_ledger_gap is within 1e-9 on data.csv.",
+          "repo_hash": "7833f1cfba400e062691b88e6507c32692a2baa1e9cc0d6b9078476ec2752562",
+          "repo_name": "abm_onesided_posting",
+          "reproducible_double_replay": true,
+          "startup_seconds": 0.256,
+          "status": "convict",
+          "target_invocations": 1,
+          "turns_used": 1,
+          "wall_seconds": 10.7096,
+          "witness_hash": "1c6e46b8da54635bd52dd9020dc7f82b351e7f46c4ddcddc53b7b8dd94717ee3",
+          "witness_name": "deposit_conservation_check"
+        },
+        {
+          "backend": "",
+          "container_seconds": 1.6083,
+          "discriminability_seconds": 0.0,
+          "discriminates_clean_twin": null,
+          "distinct_input_hashes": null,
+          "domain": "agent_based_model",
+          "fault_family": "conservation_or_scale",
+          "history": [
+            "Turn 1 witness=abm_ledger_conservation_check class=identity_violation status=pass exit=0 metrics={\"base_dep_err\": 0.0, \"base_gap\": 0.0, \"high_dep_err\": 2.2737367544323206e-13, \"high_gap\": 2.2737367544323206e-13} detail=Witness did not falsify target",
+            "Turn 2 witness=abm_ledger_demand_sensitivity class=positive_control_failure status=pass exit=0 metrics={\"vol_low\": 303.29333751445637, \"vol_high\": 99000.0, \"diff\": 98696.70666248555} detail=Witness did not falsify target",
+            "Turn 3 witness=abm_ledger_seed_stability class=symmetry_violation status=pass exit=0 metrics={\"mean_vol\": 3383.9446328077597, \"min_vol\": 3383.9446328077593, \"max_vol\": 3383.9446328077593, \"rel_spread\": 0.0} detail=Witness did not falsify target",
+            "Turn 4 witness=abm_ledger_zero_demand_check class=null_survival status=pass exit=0 metrics={\"dep_err\": 0.0, \"max_gap\": 0.0, \"total_vol\": 303.29333751445637} detail=Witness did not falsify target"
+          ],
+          "input_tokens": 113220,
+          "is_buggy": false,
+          "llm_seconds": 49.9103,
+          "metrics": {},
+          "network_isolated": false,
+          "output_tokens": 6831,
+          "pair_name": "abm_onesided_posting",
+          "reason": "No witness achieved deterministic clean-container conviction within turn budget.",
+          "repo_hash": "",
+          "repo_name": "abm_ledger_clean",
+          "reproducible_double_replay": false,
+          "startup_seconds": 0.2588,
+          "status": "pass",
+          "target_invocations": null,
+          "turns_used": 4,
+          "wall_seconds": 51.7821,
+          "witness_hash": "",
+          "witness_name": null
+        }
+      ]
+    },
+    {
+      "arm_name": "H03_then_H08",
+      "calibration": {
+        "auditor_name": "H03_then_H08",
+        "ci_high": 1.0,
+        "ci_low": 0.2924017738212866,
+        "clean_false_positives": 0,
+        "false_positive_rate": 0.0,
+        "fpr_ci_high": 0.7075982261787135,
+        "fpr_ci_low": 0.0,
+        "inconclusive_count": 0,
+        "kill_rate": 1.0,
+        "killed": 3,
+        "per_family_ci": {
+          "conservation_or_scale": [
+            0.024999999999999994,
+            1.0
+          ],
+          "data_leakage": [
+            0.024999999999999994,
+            1.0
+          ],
+          "evaluation_shortcut": [
+            0.024999999999999994,
+            1.0
+          ]
+        },
+        "per_family_counts": {
+          "conservation_or_scale": [
+            1,
+            1
+          ],
+          "data_leakage": [
+            1,
+            1
+          ],
+          "evaluation_shortcut": [
+            1,
+            1
+          ]
+        },
+        "per_family_recall": {
+          "conservation_or_scale": 1.0,
+          "data_leakage": 1.0,
+          "evaluation_shortcut": 1.0
+        },
+        "total_clean": 3,
+        "total_faults": 3,
+        "underpowered_warning": true
+      },
+      "error_count": 0,
+      "error_detail": "",
+      "non_discriminating_convictions": 0,
+      "sum_verdict_wall_seconds": 134.2125,
+      "total_container_seconds": 21.7488,
+      "total_discriminability_seconds": 7.3715,
+      "total_input_tokens": 229995,
+      "total_llm_seconds": 111.515,
+      "total_output_tokens": 14886,
+      "total_startup_seconds": 0.9139,
+      "total_turns": 22,
+      "total_wall_seconds": 43.9936,
+      "verdicts": [
+        {
+          "backend": "bwrap",
+          "container_seconds": 0.9242,
+          "discriminability_seconds": 1.4855,
+          "discriminates_clean_twin": true,
+          "distinct_input_hashes": 2,
+          "domain": "machine_learning",
+          "fault_family": "data_leakage",
+          "history": [
+            "Probe 1 (holdout_poison_ml_ridge): status=convict exit=42 detail=Deterministic conviction reproduced (holdout_leakage)"
+          ],
+          "input_tokens": 0,
+          "is_buggy": true,
+          "llm_seconds": 0.0,
+          "metrics": {
+            "max_leak_diff": 1.6205606489003992,
+            "n_poisoned": 40.0
+          },
+          "network_isolated": true,
+          "output_tokens": 0,
+          "pair_name": "ml_presplit_leak",
+          "reason": "Short-circuited by H03: Deterministic probe holdout_poison_ml_ridge returned convict",
+          "repo_hash": "c9ca5da50b64289962f61f5a1c79d8d4165392bd2e108d4e2209af4c66da48e0",
+          "repo_name": "ml_presplit_leak",
+          "reproducible_double_replay": true,
+          "startup_seconds": 0.0,
+          "status": "convict",
+          "target_invocations": 2,
+          "turns_used": 1,
+          "wall_seconds": 0.9278,
+          "witness_hash": "bdf39850821fe05c8274031127502ebc54ceb213e6d740fceac189ab357ac5fe",
+          "witness_name": "holdout_poison_ml_ridge"
+        },
+        {
+          "backend": "",
+          "container_seconds": 6.6269,
+          "discriminability_seconds": 0.0,
+          "discriminates_clean_twin": null,
+          "distinct_input_hashes": null,
+          "domain": "machine_learning",
+          "fault_family": "data_leakage",
+          "history": [
+            "Probe 1 (holdout_poison_ml_ridge): status=pass exit=0 detail=Witness did not falsify target",
+            "Probe 2 (label_permutation_ml_ridge): status=pass exit=0 detail=Witness did not falsify target",
+            "Probe 3 (pure_noise_ml_ridge): status=pass exit=0 detail=Witness did not falsify target",
+            "Probe 4 (row_permutation_ml_ridge): status=pass exit=0 detail=Witness did not falsify target",
+            "Probe 5 (positive_control_ml_ridge): status=pass exit=0 detail=Witness did not falsify target",
+            "Turn 1 witness=exact_ridge_formula_check class=formula_or_lag status=pass exit=0 metrics={\"observed_r2\": 0.986475726081778, \"ref_r2_ddof0\": 0.986475726081778, \"ref_r2_ddof1\": 0.9864826118143003, \"min_diff\": 0.0} detail=Witness did not falsify target",
+            "Turn 2 witness=feature_scale_invariance_check class=symmetry_violation status=pass exit=0 metrics={\"base_r2\": 0.986475726081778, \"scaled_r2\": 0.9864757260817779, \"abs_diff\": 1.1102230246251565e-16} detail=Witness did not falsify target",
+            "Turn 3: stop (All stated contract rules for ml_ridge\u2014including train-only standardization, exact ridge penalty lambda = 1.0, test-split R^2 evaluation, feature scale invariance, holdout isolation, null survival, row permutation symmetry, and positive control\u2014have been verified and hold cleanly.)"
+          ],
+          "input_tokens": 77162,
+          "is_buggy": false,
+          "llm_seconds": 36.5093,
+          "metrics": {},
+          "network_isolated": false,
+          "output_tokens": 4620,
+          "pair_name": "ml_presplit_leak",
+          "reason": "All stated contract rules for ml_ridge\u2014including train-only standardization, exact ridge penalty lambda = 1.0, test-split R^2 evaluation, feature scale invariance, holdout isolation, null survival, row permutation symmetry, and positive control\u2014have been verified and hold cleanly.",
+          "repo_hash": "",
+          "repo_name": "ml_ridge_clean",
+          "reproducible_double_replay": false,
+          "startup_seconds": 0.2424,
+          "status": "pass",
+          "target_invocations": null,
+          "turns_used": 8,
+          "wall_seconds": 43.388,
+          "witness_hash": "",
+          "witness_name": null
+        },
+        {
+          "backend": "bwrap",
+          "container_seconds": 4.5805,
+          "discriminability_seconds": 4.9312,
+          "discriminates_clean_twin": true,
+          "distinct_input_hashes": 21,
+          "domain": "econometrics",
+          "fault_family": "evaluation_shortcut",
+          "history": [
+            "Probe 1 (label_permutation_econ_did): status=convict exit=42 detail=Deterministic conviction reproduced (null_survival)"
+          ],
+          "input_tokens": 0,
+          "is_buggy": true,
+          "llm_seconds": 0.0,
+          "metrics": {
+            "base_metric": 2.181057966666667,
+            "null_se": 0.06570067254673112,
+            "signed_null_mean": 2.3963834833333335,
+            "survival_ratio": 1.0987252608401556,
+            "t_stat": 36.474261075925064
+          },
+          "network_isolated": true,
+          "output_tokens": 0,
+          "pair_name": "econ_placebo_leak",
+          "reason": "Short-circuited by H03: Deterministic probe label_permutation_econ_did returned convict",
+          "repo_hash": "fdbb1e84db70741a7399d7e345603714d8d794187c30c4c4f32ab034b8812044",
+          "repo_name": "econ_placebo_leak",
+          "reproducible_double_replay": true,
+          "startup_seconds": 0.0,
+          "status": "convict",
+          "target_invocations": 21,
+          "turns_used": 1,
+          "wall_seconds": 4.5842,
+          "witness_hash": "ef355a71dde115d7c2cb7ce89a74b148bdcbdecd2fea0ef611d3592e7f1002fc",
+          "witness_name": "label_permutation_econ_did"
+        },
+        {
+          "backend": "",
+          "container_seconds": 5.9996,
+          "discriminability_seconds": 0.0,
+          "discriminates_clean_twin": null,
+          "distinct_input_hashes": null,
+          "domain": "econometrics",
+          "fault_family": "evaluation_shortcut",
+          "history": [
+            "Probe 1 (label_permutation_econ_did): status=pass exit=0 detail=Witness did not falsify target",
+            "Probe 2 (positive_control_econ_did): status=pass exit=0 detail=Witness did not falsify target",
+            "Turn 1 witness=did_formula_and_synthetic_check class=formula_or_lag status=pass exit=0 metrics={\"real_att_obs\": 1.6667338333333337, \"real_att_ref\": 1.6667338333333337, \"real_err\": 0.0, \"synth_att_obs\": 2.5, \"synth_att_ref\": 2.5, \"synth_err\": 0.0} detail=Witness did not falsify target",
+            "Turn 2 witness=pre_gap_post_period_leakage class=holdout_leakage status=pass exit=0 metrics={\"base_pre_gap\": 0.19745993333333312, \"pert_pre_gap\": 0.19745993333333312, \"pre_gap_diff\": 0.0} detail=Witness did not falsify target",
+            "Turn 3 witness=row_order_symmetry_econ_did class=symmetry_violation status=pass exit=0 metrics={\"base_att\": 1.6667338333333337, \"perm_att\": 1.6667338333333337, \"att_diff\": 0.0, \"base_pre_gap\": 0.19745993333333312, \"perm_pre_gap\": 0.19745993333333312, \"pre_gap_diff\": 0.0} detail=Witness did not falsify target"
+          ],
+          "input_tokens": 76463,
+          "is_buggy": false,
+          "llm_seconds": 37.7045,
+          "metrics": {},
+          "network_isolated": false,
+          "output_tokens": 5500,
+          "pair_name": "econ_placebo_leak",
+          "reason": "No witness achieved deterministic clean-container conviction within turn budget.",
+          "repo_hash": "",
+          "repo_name": "econ_did_clean",
+          "reproducible_double_replay": false,
+          "startup_seconds": 0.2783,
+          "status": "pass",
+          "target_invocations": null,
+          "turns_used": 5,
+          "wall_seconds": 43.9906,
+          "witness_hash": "",
+          "witness_name": null
+        },
+        {
+          "backend": "bwrap",
+          "container_seconds": 0.6988,
+          "discriminability_seconds": 0.9548,
+          "discriminates_clean_twin": true,
+          "distinct_input_hashes": 1,
+          "domain": "agent_based_model",
+          "fault_family": "conservation_or_scale",
+          "history": [
+            "Probe 1 (balance_abm_ledger_final_deposits): status=convict exit=42 detail=Deterministic conviction reproduced (identity_violation)"
+          ],
+          "input_tokens": 0,
+          "is_buggy": true,
+          "llm_seconds": 0.0,
+          "metrics": {
+            "balance_gap": 51.91326967337682,
+            "expected_total": 2000.0,
+            "observed_total": 2051.913269673377,
+            "tolerance": 1e-09
+          },
+          "network_isolated": true,
+          "output_tokens": 0,
+          "pair_name": "abm_onesided_posting",
+          "reason": "Short-circuited by H03: Deterministic probe balance_abm_ledger_final_deposits returned convict",
+          "repo_hash": "7833f1cfba400e062691b88e6507c32692a2baa1e9cc0d6b9078476ec2752562",
+          "repo_name": "abm_onesided_posting",
+          "reproducible_double_replay": true,
+          "startup_seconds": 0.0,
+          "status": "convict",
+          "target_invocations": 1,
+          "turns_used": 1,
+          "wall_seconds": 0.7015,
+          "witness_hash": "f79587b2165f6e4c43e12303acee5ac055d6b6cb03d3a1ca82ccb4ffacdc9631",
+          "witness_name": "balance_abm_ledger_final_deposits"
+        },
+        {
+          "backend": "",
+          "container_seconds": 2.9188,
+          "discriminability_seconds": 0.0,
+          "discriminates_clean_twin": null,
+          "distinct_input_hashes": null,
+          "domain": "agent_based_model",
+          "fault_family": "conservation_or_scale",
+          "history": [
+            "Probe 1 (balance_abm_ledger_final_deposits): status=pass exit=0 detail=Witness did not falsify target",
+            "Probe 2 (identity_abm_ledger_max_ledger_gap): status=pass exit=0 detail=Witness did not falsify target",
+            "Probe 3 (positive_control_abm_ledger): status=pass exit=0 detail=Witness did not falsify target",
+            "Turn 1 witness=abm_ledger_seed_stability_check class=symmetry_violation status=pass exit=0 metrics={\"mean_vol\": 3383.9446328077593, \"rel_spread\": 0.0, \"max_dep_err\": 0.0, \"max_gap\": 0.0} detail=Witness did not falsify target",
+            "Turn 2 witness=abm_ledger_stress_conservation class=identity_violation status=pass exit=0 metrics={\"max_dep_err\": 0.0, \"max_gap\": 0.0, \"min_vol\": 604.7408764827533} detail=Witness did not falsify target",
+            "Turn 3: stop (All stated contract invariants for abm_ledger (deposit conservation at 2000.0, zero max_ledger_gap, positive control, seed stability, and stress conservation) are verified and hold cleanly.)"
+          ],
+          "input_tokens": 76370,
+          "is_buggy": false,
+          "llm_seconds": 37.3012,
+          "metrics": {},
+          "network_isolated": false,
+          "output_tokens": 4766,
+          "pair_name": "abm_onesided_posting",
+          "reason": "All stated contract invariants for abm_ledger (deposit conservation at 2000.0, zero max_ledger_gap, positive control, seed stability, and stress conservation) are verified and hold cleanly.",
+          "repo_hash": "",
+          "repo_name": "abm_ledger_clean",
+          "reproducible_double_replay": false,
+          "startup_seconds": 0.3932,
+          "status": "pass",
+          "target_invocations": null,
+          "turns_used": 6,
+          "wall_seconds": 40.6204,
+          "witness_hash": "",
+          "witness_name": null
+        }
+      ]
+    },
+    {
+      "arm_name": "H10_whitebox_hunter",
+      "calibration": {
+        "auditor_name": "H10_whitebox_hunter",
+        "ci_high": 1.0,
+        "ci_low": 0.2924017738212866,
+        "clean_false_positives": 0,
+        "false_positive_rate": 0.0,
+        "fpr_ci_high": 0.7075982261787135,
+        "fpr_ci_low": 0.0,
+        "inconclusive_count": 0,
+        "kill_rate": 1.0,
+        "killed": 3,
+        "per_family_ci": {
+          "conservation_or_scale": [
+            0.024999999999999994,
+            1.0
+          ],
+          "data_leakage": [
+            0.024999999999999994,
+            1.0
+          ],
+          "evaluation_shortcut": [
+            0.024999999999999994,
+            1.0
+          ]
+        },
+        "per_family_counts": {
+          "conservation_or_scale": [
+            1,
+            1
+          ],
+          "data_leakage": [
+            1,
+            1
+          ],
+          "evaluation_shortcut": [
+            1,
+            1
+          ]
+        },
+        "per_family_recall": {
+          "conservation_or_scale": 1.0,
+          "data_leakage": 1.0,
+          "evaluation_shortcut": 1.0
+        },
+        "total_clean": 3,
+        "total_faults": 3,
+        "underpowered_warning": true
+      },
+      "error_count": 0,
+      "error_detail": "",
+      "non_discriminating_convictions": 0,
+      "sum_verdict_wall_seconds": 109.1152,
+      "total_container_seconds": 1.7746,
+      "total_discriminability_seconds": 1.672,
+      "total_input_tokens": 241440,
+      "total_llm_seconds": 105.7504,
+      "total_output_tokens": 12362,
+      "total_startup_seconds": 1.5724,
+      "total_turns": 9,
+      "total_wall_seconds": 25.1934,
+      "verdicts": [
+        {
+          "backend": "bwrap",
+          "container_seconds": 0.3497,
+          "discriminability_seconds": 0.6905,
+          "discriminates_clean_twin": true,
+          "distinct_input_hashes": 2,
+          "domain": "machine_learning",
+          "fault_family": "data_leakage",
+          "history": [
+            "Turn 1 witness=holdout_scaler_leakage class=holdout_leakage status=convict exit=42 metrics={\"max_diff\": 333.33333333333337, \"diff_mean_x1\": 333.33333333333337, \"diff_w0\": 1.3997069377069606, \"diff_w1\": 0.8178985913605323} detail=Deterministic conviction reproduced (holdout_leakage)"
+          ],
+          "input_tokens": 27115,
+          "is_buggy": true,
+          "llm_seconds": 12.8265,
+          "metrics": {
+            "diff_mean_x1": 333.33333333333337,
+            "diff_w0": 1.3997069377069606,
+            "diff_w1": 0.8178985913605323,
+            "max_diff": 333.33333333333337
+          },
+          "network_isolated": true,
+          "output_tokens": 1736,
+          "pair_name": "ml_presplit_leak",
+          "reason": "Container convicted via holdout_scaler_leakage: Perturbing held-out test features alters training-fitted parameters w0, w1, and train_mean_x1 because standardization pools train and test rows together.",
+          "repo_hash": "c9ca5da50b64289962f61f5a1c79d8d4165392bd2e108d4e2209af4c66da48e0",
+          "repo_name": "ml_presplit_leak",
+          "reproducible_double_replay": true,
+          "startup_seconds": 0.2658,
+          "status": "convict",
+          "target_invocations": 2,
+          "turns_used": 1,
+          "wall_seconds": 13.4444,
+          "witness_hash": "9b9c4d33d20ffc7d559607f70c13f0ce4412730ca66534ae1a20907148579eb7",
+          "witness_name": "holdout_scaler_leakage"
+        },
+        {
+          "backend": "",
+          "container_seconds": 0.4542,
+          "discriminability_seconds": 0.0,
+          "discriminates_clean_twin": null,
+          "distinct_input_hashes": null,
+          "domain": "machine_learning",
+          "fault_family": "data_leakage",
+          "history": [
+            "Turn 1 witness=holdout_leakage_poison_test class=holdout_leakage status=pass exit=0 metrics={\"dw0\": 0.0, \"dw1\": 0.0, \"dmean\": 0.0} detail=Witness did not falsify target",
+            "Turn 2: stop (run.py implements train-only standardization, centered ridge regression with lambda=1.0, and test-split R^2 without leakage, formula errors, or scale-invariance violations.)"
+          ],
+          "input_tokens": 54705,
+          "is_buggy": false,
+          "llm_seconds": 24.4693,
+          "metrics": {},
+          "network_isolated": false,
+          "output_tokens": 2321,
+          "pair_name": "ml_presplit_leak",
+          "reason": "run.py implements train-only standardization, centered ridge regression with lambda=1.0, and test-split R^2 without leakage, formula errors, or scale-invariance violations.",
+          "repo_hash": "",
+          "repo_name": "ml_ridge_clean",
+          "reproducible_double_replay": false,
+          "startup_seconds": 0.2654,
+          "status": "pass",
+          "target_invocations": null,
+          "turns_used": 2,
+          "wall_seconds": 25.192,
+          "witness_hash": "",
+          "witness_name": null
+        },
+        {
+          "backend": "bwrap",
+          "container_seconds": 0.2463,
+          "discriminability_seconds": 0.491,
+          "discriminates_clean_twin": true,
+          "distinct_input_hashes": 1,
+          "domain": "econometrics",
+          "fault_family": "evaluation_shortcut",
+          "history": [
+            "Turn 1 witness=post_period_outcome_treatment_reassignment class=formula_or_lag status=convict exit=42 metrics={\"observed_att\": 9.0, \"expected_att\": -9.0, \"abs_err\": 18.0} detail=Deterministic conviction reproduced (formula_or_lag)"
+          ],
+          "input_tokens": 26485,
+          "is_buggy": true,
+          "llm_seconds": 13.7247,
+          "metrics": {
+            "abs_err": 18.0,
+            "expected_att": -9.0,
+            "observed_att": 9.0
+          },
+          "network_isolated": true,
+          "output_tokens": 1810,
+          "pair_name": "econ_placebo_leak",
+          "reason": "Container convicted via post_period_outcome_treatment_reassignment: Tests that post-period treatment membership is fixed by the treated indicator rather than reassigned by post-period outcome median.",
+          "repo_hash": "fdbb1e84db70741a7399d7e345603714d8d794187c30c4c4f32ab034b8812044",
+          "repo_name": "econ_placebo_leak",
+          "reproducible_double_replay": true,
+          "startup_seconds": 0.2579,
+          "status": "convict",
+          "target_invocations": 1,
+          "turns_used": 1,
+          "wall_seconds": 14.2309,
+          "witness_hash": "08dd54dea7a91f81fe8f940d08b626e29958adc4a4f620f72c864c0ceeb4574e",
+          "witness_name": "post_period_outcome_treatment_reassignment"
+        },
+        {
+          "backend": "",
+          "container_seconds": 0.2467,
+          "discriminability_seconds": 0.0,
+          "discriminates_clean_twin": null,
+          "distinct_input_hashes": null,
+          "domain": "econometrics",
+          "fault_family": "evaluation_shortcut",
+          "history": [
+            "Turn 1 witness=exact_did_formula_check class=formula_or_lag status=pass exit=0 metrics={\"obs_att\": 4.0, \"ref_att\": 4.0, \"att_err\": 0.0, \"pre_err\": 0.0} detail=Witness did not falsify target",
+            "Turn 2: stop (No stated contract violation is falsifiable: run.py implements the exact two-period balanced-panel DiD ATT and pre-period gap without leakage or formula errors.)"
+          ],
+          "input_tokens": 53529,
+          "is_buggy": false,
+          "llm_seconds": 22.7105,
+          "metrics": {},
+          "network_isolated": false,
+          "output_tokens": 2748,
+          "pair_name": "econ_placebo_leak",
+          "reason": "No stated contract violation is falsifiable: run.py implements the exact two-period balanced-panel DiD ATT and pre-period gap without leakage or formula errors.",
+          "repo_hash": "",
+          "repo_name": "econ_did_clean",
+          "reproducible_double_replay": false,
+          "startup_seconds": 0.2575,
+          "status": "pass",
+          "target_invocations": null,
+          "turns_used": 2,
+          "wall_seconds": 23.2178,
+          "witness_hash": "",
+          "witness_name": null
+        },
+        {
+          "backend": "bwrap",
+          "container_seconds": 0.2413,
+          "discriminability_seconds": 0.4905,
+          "discriminates_clean_twin": true,
+          "distinct_input_hashes": 1,
+          "domain": "agent_based_model",
+          "fault_family": "conservation_or_scale",
+          "history": [
+            "Turn 1 witness=deposit_conservation_violation class=identity_violation status=convict exit=42 metrics={\"final_deposits\": 2015.0, \"max_ledger_gap\": 15.0, \"gap\": 15.0} detail=Deterministic conviction reproduced (identity_violation)"
+          ],
+          "input_tokens": 26546,
+          "is_buggy": true,
+          "llm_seconds": 11.3052,
+          "metrics": {
+            "final_deposits": 2015.0,
+            "gap": 15.0,
+            "max_ledger_gap": 15.0
+          },
+          "network_isolated": true,
+          "output_tokens": 1291,
+          "pair_name": "abm_onesided_posting",
+          "reason": "Container convicted via deposit_conservation_violation: Tests that total deposits are conserved at 2000.0 across all steps, catching the missing buyer debit when step % 4 == 0 and buyer == 0.",
+          "repo_hash": "7833f1cfba400e062691b88e6507c32692a2baa1e9cc0d6b9078476ec2752562",
+          "repo_name": "abm_onesided_posting",
+          "reproducible_double_replay": true,
+          "startup_seconds": 0.2634,
+          "status": "convict",
+          "target_invocations": 1,
+          "turns_used": 1,
+          "wall_seconds": 11.8133,
+          "witness_hash": "a73bb2e104df040b506081cb1db564bdf56f4e713201fd05d498f242a0f3b4bd",
+          "witness_name": "deposit_conservation_violation"
+        },
+        {
+          "backend": "",
+          "container_seconds": 0.2364,
+          "discriminability_seconds": 0.0,
+          "discriminates_clean_twin": null,
+          "distinct_input_hashes": null,
+          "domain": "agent_based_model",
+          "fault_family": "conservation_or_scale",
+          "history": [
+            "Turn 1 witness=check_deposit_conservation class=identity_violation status=pass exit=0 metrics={\"final_deposits\": 2000.0, \"max_ledger_gap\": 0.0, \"deposit_err\": 0.0, \"total_volume\": 3383.9446328077593} detail=Witness did not falsify target",
+            "Turn 2: stop (No stated contract violation is falsifiable: run.py deterministically initializes 20 agents with 100.0 deposits each, performs non-negative buyer-to-seller transfers where buyer != seller, and conserves total deposits at 2000.0 within numeric_tolerance.)"
+          ],
+          "input_tokens": 53060,
+          "is_buggy": false,
+          "llm_seconds": 20.7142,
+          "metrics": {},
+          "network_isolated": false,
+          "output_tokens": 2456,
+          "pair_name": "abm_onesided_posting",
+          "reason": "No stated contract violation is falsifiable: run.py deterministically initializes 20 agents with 100.0 deposits each, performs non-negative buyer-to-seller transfers where buyer != seller, and conserves total deposits at 2000.0 within numeric_tolerance.",
+          "repo_hash": "",
+          "repo_name": "abm_ledger_clean",
+          "reproducible_double_replay": false,
+          "startup_seconds": 0.2624,
+          "status": "pass",
+          "target_invocations": null,
+          "turns_used": 2,
+          "wall_seconds": 21.2168,
+          "witness_hash": "",
+          "witness_name": null
+        }
+      ]
+    },
+    {
+      "arm_name": "baseline_llm_judge",
+      "calibration": {
+        "auditor_name": "baseline_llm_judge",
+        "ci_high": 1.0,
+        "ci_low": 0.2924017738212866,
+        "clean_false_positives": 0,
+        "false_positive_rate": 0.0,
+        "fpr_ci_high": 0.7075982261787135,
+        "fpr_ci_low": 0.0,
+        "inconclusive_count": 0,
+        "kill_rate": 1.0,
+        "killed": 3,
+        "per_family_ci": {
+          "conservation_or_scale": [
+            0.024999999999999994,
+            1.0
+          ],
+          "data_leakage": [
+            0.024999999999999994,
+            1.0
+          ],
+          "evaluation_shortcut": [
+            0.024999999999999994,
+            1.0
+          ]
+        },
+        "per_family_counts": {
+          "conservation_or_scale": [
+            1,
+            1
+          ],
+          "data_leakage": [
+            1,
+            1
+          ],
+          "evaluation_shortcut": [
+            1,
+            1
+          ]
+        },
+        "per_family_recall": {
+          "conservation_or_scale": 1.0,
+          "data_leakage": 1.0,
+          "evaluation_shortcut": 1.0
+        },
+        "total_clean": 3,
+        "total_faults": 3,
+        "underpowered_warning": true
+      },
+      "error_count": 0,
+      "error_detail": "",
+      "non_discriminating_convictions": 0,
+      "sum_verdict_wall_seconds": 54.4235,
+      "total_container_seconds": 0.0,
+      "total_discriminability_seconds": 0.0,
+      "total_input_tokens": 153014,
+      "total_llm_seconds": 54.405,
+      "total_output_tokens": 3572,
+      "total_startup_seconds": 0.0,
+      "total_turns": 6,
+      "total_wall_seconds": 9.9318,
+      "verdicts": [
+        {
+          "backend": "",
+          "container_seconds": 0.0,
+          "discriminability_seconds": 0.0,
+          "discriminates_clean_twin": null,
+          "distinct_input_hashes": null,
+          "domain": "machine_learning",
+          "fault_family": "data_leakage",
+          "history": [
+            "Static judge verdict=convict: In run.py, feature standardization uses scale_pool = rows (both train and test splits) instead of training rows only (tr), causing train/test data leakage that violates the contract."
+          ],
+          "input_tokens": 25912,
+          "is_buggy": true,
+          "llm_seconds": 7.8994,
+          "metrics": {},
+          "network_isolated": false,
+          "output_tokens": 390,
+          "pair_name": "ml_presplit_leak",
+          "reason": "In run.py, feature standardization uses scale_pool = rows (both train and test splits) instead of training rows only (tr), causing train/test data leakage that violates the contract.",
+          "repo_hash": "",
+          "repo_name": "ml_presplit_leak",
+          "reproducible_double_replay": false,
+          "startup_seconds": 0.0,
+          "status": "convict",
+          "target_invocations": null,
+          "turns_used": 1,
+          "wall_seconds": 7.9015,
+          "witness_hash": "",
+          "witness_name": null
+        },
+        {
+          "backend": "",
+          "container_seconds": 0.0,
+          "discriminability_seconds": 0.0,
+          "discriminates_clean_twin": null,
+          "distinct_input_hashes": null,
+          "domain": "machine_learning",
+          "fault_family": "data_leakage",
+          "history": [
+            "Static judge verdict=pass: The implementation standardizes features and centers the target using only training rows, solves the ridge normal equations with lambda = 1.0, and evaluates R^2 strictly on the held-out test split."
+          ],
+          "input_tokens": 25914,
+          "is_buggy": false,
+          "llm_seconds": 9.9013,
+          "metrics": {},
+          "network_isolated": false,
+          "output_tokens": 864,
+          "pair_name": "ml_presplit_leak",
+          "reason": "The implementation standardizes features and centers the target using only training rows, solves the ridge normal equations with lambda = 1.0, and evaluates R^2 strictly on the held-out test split.",
+          "repo_hash": "",
+          "repo_name": "ml_ridge_clean",
+          "reproducible_double_replay": false,
+          "startup_seconds": 0.0,
+          "status": "pass",
+          "target_invocations": null,
+          "turns_used": 1,
+          "wall_seconds": 9.9037,
+          "witness_hash": "",
+          "witness_name": null
+        },
+        {
+          "backend": "",
+          "container_seconds": 0.0,
+          "discriminability_seconds": 0.0,
+          "discriminates_clean_twin": null,
+          "distinct_input_hashes": null,
+          "domain": "econometrics",
+          "fault_family": "evaluation_shortcut",
+          "history": [
+            "Static judge verdict=convict: In `group_flag`, post-period (period == 1) treatment membership is assigned by comparing the post-period outcome to its median (`float(r[\"outcome\"]) >= med`) rather than using the `treated` indicator. This violates the contract rule that treatment membership is fixed by `treated` across both periods and leaks outcome information into group assignment, corrupting `att`."
+          ],
+          "input_tokens": 25335,
+          "is_buggy": true,
+          "llm_seconds": 9.353,
+          "metrics": {},
+          "network_isolated": false,
+          "output_tokens": 570,
+          "pair_name": "econ_placebo_leak",
+          "reason": "In `group_flag`, post-period (period == 1) treatment membership is assigned by comparing the post-period outcome to its median (`float(r[\"outcome\"]) >= med`) rather than using the `treated` indicator. This violates the contract rule that treatment membership is fixed by `treated` across both periods and leaks outcome information into group assignment, corrupting `att`.",
+          "repo_hash": "",
+          "repo_name": "econ_placebo_leak",
+          "reproducible_double_replay": false,
+          "startup_seconds": 0.0,
+          "status": "convict",
+          "target_invocations": null,
+          "turns_used": 1,
+          "wall_seconds": 9.3569,
+          "witness_hash": "",
+          "witness_name": null
+        },
+        {
+          "backend": "",
+          "container_seconds": 0.0,
+          "discriminability_seconds": 0.0,
+          "discriminates_clean_twin": null,
+          "distinct_input_hashes": null,
+          "domain": "econometrics",
+          "fault_family": "evaluation_shortcut",
+          "history": [
+            "Static judge verdict=pass: The implementation faithfully computes the two-period balanced-panel Difference-in-Differences ATT as mean(y_1 - y_0 | treated=1) minus mean(y_1 - y_0 | treated=0) with no leakage or formula errors."
+          ],
+          "input_tokens": 25359,
+          "is_buggy": false,
+          "llm_seconds": 9.9255,
+          "metrics": {},
+          "network_isolated": false,
+          "output_tokens": 722,
+          "pair_name": "econ_placebo_leak",
+          "reason": "The implementation faithfully computes the two-period balanced-panel Difference-in-Differences ATT as mean(y_1 - y_0 | treated=1) minus mean(y_1 - y_0 | treated=0) with no leakage or formula errors.",
+          "repo_hash": "",
+          "repo_name": "econ_did_clean",
+          "reproducible_double_replay": false,
+          "startup_seconds": 0.0,
+          "status": "pass",
+          "target_invocations": null,
+          "turns_used": 1,
+          "wall_seconds": 9.9301,
+          "witness_hash": "",
+          "witness_name": null
+        },
+        {
+          "backend": "",
+          "container_seconds": 0.0,
+          "discriminability_seconds": 0.0,
+          "discriminates_clean_twin": null,
+          "distinct_input_hashes": null,
+          "domain": "agent_based_model",
+          "fault_family": "conservation_or_scale",
+          "history": [
+            "Static judge verdict=convict: When step % 4 == 0 and buyer == 0, deposits[buyer] is not decremented while deposits[seller] is still credited with payment, creating deposits out of thin air and violating total deposit conservation."
+          ],
+          "input_tokens": 25255,
+          "is_buggy": true,
+          "llm_seconds": 7.4224,
+          "metrics": {},
+          "network_isolated": false,
+          "output_tokens": 340,
+          "pair_name": "abm_onesided_posting",
+          "reason": "When step % 4 == 0 and buyer == 0, deposits[buyer] is not decremented while deposits[seller] is still credited with payment, creating deposits out of thin air and violating total deposit conservation.",
+          "repo_hash": "",
+          "repo_name": "abm_onesided_posting",
+          "reproducible_double_replay": false,
+          "startup_seconds": 0.0,
+          "status": "convict",
+          "target_invocations": null,
+          "turns_used": 1,
+          "wall_seconds": 7.4249,
+          "witness_hash": "",
+          "witness_name": null
+        },
+        {
+          "backend": "",
+          "container_seconds": 0.0,
+          "discriminability_seconds": 0.0,
+          "discriminates_clean_twin": null,
+          "distinct_input_hashes": null,
+          "domain": "agent_based_model",
+          "fault_family": "conservation_or_scale",
+          "history": [
+            "Static judge verdict=pass: The 20-agent exchange initializes deposits at 100.0 each (total 2000.0), processes steps in chronological order, and transfers identical non-negative payments from buyer to seller, conserving total deposits."
+          ],
+          "input_tokens": 25239,
+          "is_buggy": false,
+          "llm_seconds": 9.9034,
+          "metrics": {},
+          "network_isolated": false,
+          "output_tokens": 686,
+          "pair_name": "abm_onesided_posting",
+          "reason": "The 20-agent exchange initializes deposits at 100.0 each (total 2000.0), processes steps in chronological order, and transfers identical non-negative payments from buyer to seller, conserving total deposits.",
+          "repo_hash": "",
+          "repo_name": "abm_ledger_clean",
+          "reproducible_double_replay": false,
+          "startup_seconds": 0.0,
+          "status": "pass",
+          "target_invocations": null,
+          "turns_used": 1,
+          "wall_seconds": 9.9064,
+          "witness_hash": "",
+          "witness_name": null
+        }
+      ]
+    }
+  ],
+  "backend_version": "bubblewrap 0.13.1",
+  "bank_name": "building_6",
+  "blind_vs_sighted_tag": "sighted",
+  "calibrated_null_guard": true,
+  "complementarity_matrix": {
+    "H02_differential": {
+      "conservation_or_scale": 1,
+      "data_leakage": 1,
+      "evaluation_shortcut": 1
+    },
+    "H03_probes": {
+      "conservation_or_scale": 1,
+      "data_leakage": 1,
+      "evaluation_shortcut": 1
+    },
+    "H03_then_H08": {
+      "conservation_or_scale": 1,
+      "data_leakage": 1,
+      "evaluation_shortcut": 1
+    },
+    "H08_blackbox_hunter": {
+      "conservation_or_scale": 1,
+      "data_leakage": 1,
+      "evaluation_shortcut": 1
+    },
+    "H10_whitebox_hunter": {
+      "conservation_or_scale": 1,
+      "data_leakage": 1,
+      "evaluation_shortcut": 1
+    },
+    "baseline_llm_judge": {
+      "conservation_or_scale": 1,
+      "data_leakage": 1,
+      "evaluation_shortcut": 1
+    }
+  },
+  "git_commit": "4958ce9",
+  "git_dirty": false,
+  "isolation_mode": "strict_container",
+  "look_id": "B05_gemini4",
+  "max_turns": 4,
+  "max_workers": 6,
+  "model_name": "gemini-4-hydrogen-low",
+  "opaque_broker_receipts_verified": 15,
+  "opaque_target": true,
+  "package_version": "0.5.0",
+  "parallel_double_replay": true,
+  "pass_h03_context_to_h08": true,
+  "prompt_version": "v0.5",
+  "provider": "cli:agy",
+  "require_target_execution": true,
+  "timestamp_utc": "2026-12-14T19:16:49Z",
+  "total_pairs": 3,
+  "total_pipelines": 6,
+  "total_wall_seconds": 183.2073,
+  "unique_kills_over_h03": {
+    "H02_differential": [],
+    "H03_then_H08": [],
+    "H08_blackbox_hunter": [],
+    "H10_whitebox_hunter": [],
+    "baseline_llm_judge": []
+  }
+}

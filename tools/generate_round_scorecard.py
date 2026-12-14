@@ -88,6 +88,33 @@ def _fmt_fam(cal: dict[str, Any]) -> str:
     return ", ".join(parts)
 
 
+def _render_cross_vendor_rows(xv_doc: dict[str, Any]) -> str:
+    arms = xv_doc.get("arms") or {}
+    rows: list[str] = []
+    for arm_name, rec in arms.items():
+        tot = int(rec["total_faults"])
+        va = int(rec["vendor_a_kills"])
+        vb = int(rec["vendor_b_kills"])
+        joint = int(rec["joint_kills"])
+        union = int(rec["union_kills"])
+        only_a = html.escape(", ".join(rec.get("only_vendor_a") or []) or "none")
+        only_b = html.escape(", ".join(rec.get("only_vendor_b") or []) or "none")
+        agree = float(rec["observed_agreement"]) * 100.0
+        kappa = float(rec["cohens_kappa"])
+        cls = ' class="highlight"' if arm_name in {"H03_then_H08", "H10_whitebox_hunter"} else ""
+        rows.append(
+            f"        <tr{cls}><td>{html.escape(str(arm_name))}</td>"
+            f'<td class="num">{va}/{tot}</td>'
+            f'<td class="num">{vb}/{tot}</td>'
+            f'<td class="num">{joint}/{tot}</td>'
+            f'<td class="num">{union}/{tot}</td>'
+            f'<td class="num">{agree:.1f}%</td>'
+            f'<td class="num">{kappa:.3f}</td>'
+            f"<td>{only_a}</td><td>{only_b}</td></tr>"
+        )
+    return "\n".join(rows)
+
+
 def _render_arm_rows(report: dict[str, Any], *, highlight_arm: str = "H03_then_H08") -> str:
     arms = sorted(
         report["arms"],
@@ -99,8 +126,27 @@ def _render_arm_rows(report: dict[str, Any], *, highlight_arm: str = "H03_then_H
     )
     rows: list[str] = []
     for a in arms:
-        cal = a["calibration"]
+        cal = a.get("calibration")
         name = html.escape(str(a["arm_name"]))
+        nondisc = int(a.get("non_discriminating_convictions", 0))
+        wall = float(a["total_wall_seconds"])
+        in_tok = int(a["total_input_tokens"])
+        out_tok = int(a["total_output_tokens"])
+        cls = ' class="highlight"' if a["arm_name"] == highlight_arm else ""
+        if cal is None:
+            err_n = int(a.get("error_count", 0))
+            rows.append(
+                f"        <tr{cls}><td>{name}</td>"
+                f'<td class="num">ERR ({err_n})</td>'
+                f"<td>fail-loud</td>"
+                f'<td class="num">ERR</td>'
+                f"<td>fail-loud</td>"
+                f'<td class="num">{nondisc}</td>'
+                f'<td class="num">{wall:.2f}</td>'
+                f'<td class="num">{in_tok:,} / {out_tok:,}</td>'
+                f"<td>zero-tool guard tripped</td></tr>"
+            )
+            continue
         killed = int(cal["killed"])
         tot_f = int(cal["total_faults"])
         kpct = 100.0 * killed / max(tot_f, 1)
@@ -109,12 +155,7 @@ def _render_arm_rows(report: dict[str, Any], *, highlight_arm: str = "H03_then_H
         tot_c = int(cal["total_clean"])
         fppct = 100.0 * fp / max(tot_c, 1)
         fp_ci = f"[{cal['fpr_ci_low']:.3f}, {cal['fpr_ci_high']:.3f}]"
-        nondisc = int(a.get("non_discriminating_convictions", 0))
-        wall = float(a["total_wall_seconds"])
-        in_tok = int(a["total_input_tokens"])
-        out_tok = int(a["total_output_tokens"])
         fam_str = html.escape(_fmt_fam(cal))
-        cls = ' class="highlight"' if a["arm_name"] == highlight_arm else ""
         rows.append(
             f"        <tr{cls}><td>{name}</td>"
             f'<td class="num">{killed}/{tot_f} ({kpct:.1f}%)</td>'
@@ -237,6 +278,7 @@ def render_scorecard_html(
     chk_workers = int(checking_report.get("max_workers", 1))
     looks_spent = html.escape(str(scores_doc["checking_looks_spent"]))
     verifier_summary = html.escape(str(scores_doc["verifier_summary"]))
+    release_status = html.escape(str(scores_doc.get("release_status", "private murzua7/blindtrial")))
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -318,7 +360,7 @@ def render_scorecard_html(
     <p class="subtitle">Code-Free Adversarial Scientific Code Auditing and Meta-Calibration. Independently audited by six read-only seats on strict opaque Linux bubblewrap runs (<code>{chk_backend}</code>, commit <code>{chk_commit}</code>).</p>
     <div class="meta-row">
       <span class="pill">Active Round: {html.escape(active_round)}</span>
-      <span class="pill">Release: {html.escape(version_tag)} (local, unpushed)</span>
+      <span class="pill">Release: {html.escape(version_tag)} ({release_status})</span>
       <span class="pill">Checking Looks: {looks_spent} ({chk_look})</span>
       <span class="pill">Sealed Holdout: 24/24 SEALED</span>
       <span class="pill">Verifier Gate: {verifier_summary}</span>
@@ -488,6 +530,10 @@ def render_publication_report_html(
     building_report: dict[str, Any],
     checking_sha: str,
     building_sha: str,
+    *,
+    cross_vendor_checking: dict[str, Any] | None = None,
+    cross_vendor_checking_sha: str = "",
+    cross_vendor_blindness: dict[str, Any] | None = None,
 ) -> str:
     active_round = str(scores_doc["active_round"])
     version_tag = str(scores_doc["version_tag"])
@@ -507,6 +553,49 @@ def render_publication_report_html(
     findings_items = "".join(
         f"<li>{html.escape(str(item))}</li>" for item in scores_doc.get("report_highlights", [])
     )
+
+    xv_section = ""
+    if cross_vendor_checking is not None and cross_vendor_blindness is not None:
+        xv_chk_rows = _render_arm_rows(cross_vendor_checking)
+        xv_mat_rows = _render_cross_vendor_rows(cross_vendor_blindness)
+        xv_wall = float(cross_vendor_checking["total_wall_seconds"])
+        xv_sum = sum(float(a["sum_verdict_wall_seconds"]) for a in cross_vendor_checking["arms"])
+        xv_spd = xv_sum / max(xv_wall, 1e-6)
+        xv_look = html.escape(str(cross_vendor_checking.get("look_id", "C04")))
+        xv_model = html.escape(str(cross_vendor_checking.get("model_name", "")))
+        xv_section = (
+            f"\n  <h2>3. Cross-Vendor Replication ({xv_look}: {xv_model}) and Shared-Model Blindness</h2>\n"
+            f"  <p>Cross-vendor raw JSON: <code>sha256:{html.escape(cross_vendor_checking_sha)}</code> "
+            f"(commit <code>{html.escape(str(cross_vendor_checking['git_commit']))}</code>, "
+            f"<code>git_dirty={cross_vendor_checking['git_dirty']}</code>, "
+            f"<code>total_wall_seconds={xv_wall:.2f}s</code>, <code>{xv_spd:.2f}x</code> parallel speedup, "
+            f"<code>opaque_broker_receipts_verified={cross_vendor_checking.get('opaque_broker_receipts_verified', 0)}</code>).</p>\n"
+            "  <table>\n"
+            "    <thead>\n"
+            "      <tr>\n"
+            '        <th>Auditor Arm</th><th class="num">Clean-Disc. Kills</th><th>95% Kill CI</th>\n'
+            '        <th class="num">Clean FP</th><th>95% FP CI</th><th class="num">Nondisc</th>\n'
+            '        <th class="num">Wall (s)</th><th class="num">Input / Output Tokens</th><th>Families</th>\n'
+            "      </tr>\n"
+            "    </thead>\n"
+            "    <tbody>\n"
+            f"{xv_chk_rows}\n"
+            "    </tbody>\n"
+            "  </table>\n"
+            f"  <h3>Shared-Model-Blindness Matrix ({html.escape(str(cross_vendor_blindness.get('vendor_a', '')))} vs {html.escape(str(cross_vendor_blindness.get('vendor_b', '')))})</h3>\n"
+            "  <table>\n"
+            "    <thead>\n"
+            "      <tr>\n"
+            '        <th>Auditor Arm</th><th class="num">Vendor A</th><th class="num">Vendor B</th>\n'
+            '        <th class="num">Joint</th><th class="num">Union</th><th class="num">Agreement</th>\n'
+            '        <th class="num">Kappa</th><th>Only Vendor A</th><th>Only Vendor B</th>\n'
+            "      </tr>\n"
+            "    </thead>\n"
+            "    <tbody>\n"
+            f"{xv_mat_rows}\n"
+            "    </tbody>\n"
+            "  </table>\n"
+        )
 
     report_date = html.escape(
         str(scores_doc.get("date") or str(checking_report.get("timestamp_utc", ""))[:10])
@@ -580,13 +669,13 @@ def render_publication_report_html(
 {bld_rows}
     </tbody>
   </table>
-
-  <h2>3. Marginal Recall Over Deterministic H03 Probes (checking_18)</h2>
+{xv_section}
+  <h2>Marginal Recall Over Deterministic H03 Probes (checking_18)</h2>
   <ul>
     {unique_items}
   </ul>
 
-  <h2>4. Audited Highlights and Honest Boundaries</h2>
+  <h2>Audited Highlights and Honest Boundaries</h2>
   <ul>
     {findings_items}
   </ul>
@@ -605,6 +694,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--scores-json", type=Path, required=True)
     parser.add_argument("--checking-json", type=Path, required=True)
     parser.add_argument("--building-json", type=Path, required=True)
+    parser.add_argument("--cross-vendor-checking-json", type=Path, default=None)
+    parser.add_argument("--cross-vendor-blindness-json", type=Path, default=None)
     parser.add_argument(
         "--scorecard-out",
         type=Path,
@@ -619,6 +710,21 @@ def main(argv: list[str] | None = None) -> int:
     building_report = json.loads(args.building_json.read_text(encoding="utf-8"))
     checking_sha = _sha256_prefix(args.checking_json)
     building_sha = _sha256_prefix(args.building_json)
+    xv_chk = (
+        json.loads(args.cross_vendor_checking_json.read_text(encoding="utf-8"))
+        if args.cross_vendor_checking_json is not None
+        else None
+    )
+    xv_chk_sha = (
+        _sha256_prefix(args.cross_vendor_checking_json)
+        if args.cross_vendor_checking_json is not None
+        else ""
+    )
+    xv_blind = (
+        json.loads(args.cross_vendor_blindness_json.read_text(encoding="utf-8"))
+        if args.cross_vendor_blindness_json is not None
+        else None
+    )
 
     rel_link = Path(
         os.path.relpath(args.report_out.resolve(), args.scorecard_out.resolve().parent)
@@ -627,7 +733,14 @@ def main(argv: list[str] | None = None) -> int:
         scores_doc, checking_report, checking_sha, report_rel_link=rel_link
     )
     rep_html = render_publication_report_html(
-        scores_doc, checking_report, building_report, checking_sha, building_sha
+        scores_doc,
+        checking_report,
+        building_report,
+        checking_sha,
+        building_sha,
+        cross_vendor_checking=xv_chk,
+        cross_vendor_checking_sha=xv_chk_sha,
+        cross_vendor_blindness=xv_blind,
     )
     args.scorecard_out.parent.mkdir(parents=True, exist_ok=True)
     args.scorecard_out.write_text(sc_html, encoding="utf-8")

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlindTrial Round 3 Empirical &amp; Engineering Report (v0.5.0)</title>
+<style>
+  body {
+    margin: 0; font-family: Georgia, "Times New Roman", serif;
+    background: #fafafa; color: #1a1a1a; line-height: 1.65;
+  }
+  .page { max-width: 960px; margin: 28px auto 64px; background: #ffffff; border: 1px solid #dddddd; padding: 40px 48px; }
+  h1, h2, h3 { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #153e5c; }
+  h1 { margin-top: 0; font-size: 28px; border-bottom: 2px solid #153e5c; padding-bottom: 10px; }
+  h2 { margin-top: 30px; font-size: 20px; }
+  .meta { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; color: #555555; margin-bottom: 22px; }
+  .abstract { background: #f3f7fa; border-left: 4px solid #153e5c; padding: 14px 18px; margin: 20px 0; }
+  table { width: 100%; border-collapse: collapse; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 12.5px; margin: 14px 0; }
+  th, td { border-bottom: 1px solid #dcdcdc; padding: 8px 9px; text-align: left; }
+  th { background: #eef3f7; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.highlight td { background: #edf8f1; font-weight: 600; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
+  .foot { margin-top: 32px; padding-top: 14px; border-top: 1px solid #dddddd; font-size: 13px; color: #555555; }
+</style>
+</head>
+<body>
+<article class="page">
+  <h1>BlindTrial Round 3 Technical Report (v0.5.0)</h1>
+  <div class="meta">
+    Date: 2026-12-14 | Commit: <code>4958ce9</code> |
+    Composite: <strong>8.73 / 10.0</strong> |
+    Backend: <code>bubblewrap 0.13.1</code> |
+    Checking Look: <code>C03</code> (4 / 8)
+  </div>
+
+  <div class="abstract">
+    <strong>Executive Summary.</strong> We report the complete Round 3 empirical and engineering results for <code>blindtrial</code> (v0.5.0), a zero-dependency code-free adversarial scientific code auditing harness. Across six independent offline audit seats, our unweighted 12-dimension capability composite reached <strong>8.73 / 10.0</strong>. All live container audits ran under strict Linux bubblewrap isolation with an opaque Unix-domain socket target broker (<code>opaque_target=True</code>) and concurrent double-replay (<code>parallel_double_replay=True</code>), completing the full 18-pipeline checking bank across six auditing methods in <code>366.22s</code> (<code>5.08x</code> parallel speedup, 0 errors).
+  </div>
+
+  <h2>1. Checking Bank Results (C03, checking_18)</h2>
+  <p>Raw JSON artifact: <code>sha256:a7a2b0ce61446605</code> (<code>total_pairs=12</code>, <code>total_pipelines=18</code>, <code>git_dirty=False</code>).</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Auditor Arm</th><th class="num">Clean-Disc. Kills</th><th>95% Kill CI</th>
+        <th class="num">Clean FP</th><th>95% FP CI</th><th class="num">Nondisc</th>
+        <th class="num">Wall (s)</th><th class="num">Input / Output Tokens</th><th>Families</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr><td>baseline_llm_judge</td><td class="num">12/12 (100.0%)</td><td>[0.735, 1.000]</td><td class="num">2/6 (33.3%)</td><td>[0.043, 0.777]</td><td class="num">0</td><td class="num">14.95</td><td class="num">253,687 / 1,186</td><td>3/3, 3/3, 3/3, 3/3</td></tr>
+        <tr class="highlight"><td>H03_then_H08</td><td class="num">11/12 (91.7%)</td><td>[0.615, 0.998]</td><td class="num">0/6 (0.0%)</td><td>[0.000, 0.459]</td><td class="num">0</td><td class="num">56.99</td><td class="num">243,122 / 7,284</td><td>3/3, 3/3, 3/3, 2/3</td></tr>
+        <tr><td>H10_whitebox_hunter</td><td class="num">10/12 (83.3%)</td><td>[0.516, 0.979]</td><td class="num">0/6 (0.0%)</td><td>[0.000, 0.459]</td><td class="num">0</td><td class="num">86.05</td><td class="num">508,275 / 17,161</td><td>2/3, 2/3, 3/3, 3/3</td></tr>
+        <tr><td>H03_probes</td><td class="num">9/12 (75.0%)</td><td>[0.428, 0.945]</td><td class="num">0/6 (0.0%)</td><td>[0.000, 0.459]</td><td class="num">0</td><td class="num">10.77</td><td class="num">0 / 0</td><td>3/3, 3/3, 3/3, 0/3</td></tr>
+        <tr><td>H08_blackbox_hunter</td><td class="num">9/12 (75.0%)</td><td>[0.428, 0.945]</td><td class="num">1/6 (16.7%)</td><td>[0.004, 0.641]</td><td class="num">1</td><td class="num">108.71</td><td class="num">574,168 / 22,853</td><td>2/3, 1/3, 3/3, 3/3</td></tr>
+        <tr><td>H02_differential</td><td class="num">4/12 (33.3%)</td><td>[0.099, 0.651]</td><td class="num">0/6 (0.0%)</td><td>[0.000, 0.459]</td><td class="num">0</td><td class="num">87.35</td><td class="num">498,106 / 15,702</td><td>0/3, 0/3, 2/3, 2/3</td></tr>
+    </tbody>
+  </table>
+
+  <h2>2. Building Regression Results (B05, building_6)</h2>
+  <p>Raw JSON artifact: <code>sha256:24ebbcb490901d13</code> (<code>git_commit=4958ce9</code>, <code>total_wall_seconds=182.72s</code>).</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Auditor Arm</th><th class="num">Clean-Disc. Kills</th><th>95% Kill CI</th>
+        <th class="num">Clean FP</th><th>95% FP CI</th><th class="num">Nondisc</th>
+        <th class="num">Wall (s)</th><th class="num">Input / Output Tokens</th><th>Families</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr><td>baseline_llm_judge</td><td class="num">3/3 (100.0%)</td><td>[0.292, 1.000]</td><td class="num">0/3 (0.0%)</td><td>[0.000, 0.708]</td><td class="num">0</td><td class="num">6.46</td><td class="num">84,124 / 354</td><td>1/1, 1/1, 1/1</td></tr>
+        <tr><td>H03_probes</td><td class="num">3/3 (100.0%)</td><td>[0.292, 1.000]</td><td class="num">0/3 (0.0%)</td><td>[0.000, 0.708]</td><td class="num">0</td><td class="num">8.29</td><td class="num">0 / 0</td><td>1/1, 1/1, 1/1</td></tr>
+        <tr><td>H08_blackbox_hunter</td><td class="num">3/3 (100.0%)</td><td>[0.292, 1.000]</td><td class="num">0/3 (0.0%)</td><td>[0.000, 0.708]</td><td class="num">0</td><td class="num">75.70</td><td class="num">226,472 / 9,045</td><td>1/1, 1/1, 1/1</td></tr>
+        <tr class="highlight"><td>H03_then_H08</td><td class="num">3/3 (100.0%)</td><td>[0.292, 1.000]</td><td class="num">1/3 (33.3%)</td><td>[0.008, 0.906]</td><td class="num">0</td><td class="num">35.57</td><td class="num">75,819 / 2,139</td><td>1/1, 1/1, 1/1</td></tr>
+        <tr><td>H10_whitebox_hunter</td><td class="num">2/3 (66.7%)</td><td>[0.094, 0.992]</td><td class="num">0/3 (0.0%)</td><td>[0.000, 0.708]</td><td class="num">0</td><td class="num">26.62</td><td class="num">157,452 / 4,035</td><td>1/1, 1/1, 0/1</td></tr>
+        <tr><td>H02_differential</td><td class="num">2/3 (66.7%)</td><td>[0.094, 0.992]</td><td class="num">0/3 (0.0%)</td><td>[0.000, 0.708]</td><td class="num">0</td><td class="num">29.68</td><td class="num">145,992 / 4,634</td><td>1/1, 0/1, 1/1</td></tr>
+    </tbody>
+  </table>
+
+  <h2>3. Cross-Vendor Replication (C04: gemini-4-hydrogen-low) and Shared-Model Blindness</h2>
+  <p>Cross-vendor raw JSON: <code>sha256:c46b69145e30c65e</code> (commit <code>4958ce9</code>, <code>git_dirty=False</code>, <code>total_wall_seconds=348.72s</code>, <code>4.79x</code> parallel speedup, <code>opaque_broker_receipts_verified=57</code>).</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Auditor Arm</th><th class="num">Clean-Disc. Kills</th><th>95% Kill CI</th>
+        <th class="num">Clean FP</th><th>95% FP CI</th><th class="num">Nondisc</th>
+        <th class="num">Wall (s)</th><th class="num">Input / Output Tokens</th><th>Families</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr><td>baseline_llm_judge</td><td class="num">12/12 (100.0%)</td><td>[0.735, 1.000]</td><td class="num">0/6 (0.0%)</td><td>[0.000, 0.459]</td><td class="num">0</td><td class="num">26.45</td><td class="num">531,649 / 10,341</td><td>3/3, 3/3, 3/3, 3/3</td></tr>
+        <tr class="highlight"><td>H03_then_H08</td><td class="num">12/12 (100.0%)</td><td>[0.735, 1.000]</td><td class="num">0/6 (0.0%)</td><td>[0.000, 0.459]</td><td class="num">0</td><td class="num">70.05</td><td class="num">585,061 / 34,338</td><td>3/3, 3/3, 3/3, 3/3</td></tr>
+        <tr><td>H08_blackbox_hunter</td><td class="num">12/12 (100.0%)</td><td>[0.735, 1.000]</td><td class="num">1/6 (16.7%)</td><td>[0.004, 0.641]</td><td class="num">0</td><td class="num">97.29</td><td class="num">1,215,727 / 65,728</td><td>3/3, 3/3, 3/3, 3/3</td></tr>
+        <tr><td>H10_whitebox_hunter</td><td class="num">11/12 (91.7%)</td><td>[0.615, 0.998]</td><td class="num">0/6 (0.0%)</td><td>[0.000, 0.459]</td><td class="num">1</td><td class="num">56.48</td><td class="num">743,610 / 36,263</td><td>3/3, 2/3, 3/3, 3/3</td></tr>
+        <tr><td>H03_probes</td><td class="num">9/12 (75.0%)</td><td>[0.428, 0.945]</td><td class="num">0/6 (0.0%)</td><td>[0.000, 0.459]</td><td class="num">0</td><td class="num">11.18</td><td class="num">0 / 0</td><td>3/3, 3/3, 3/3, 0/3</td></tr>
+        <tr><td>H02_differential</td><td class="num">ERR (1)</td><td>fail-loud</td><td class="num">ERR</td><td>fail-loud</td><td class="num">0</td><td class="num">85.84</td><td class="num">822,969 / 44,913</td><td>zero-tool guard tripped</td></tr>
+    </tbody>
+  </table>
+  <h3>Shared-Model-Blindness Matrix (cli:codex:cli:codex-default vs cli:agy:gemini-4-hydrogen-low)</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Auditor Arm</th><th class="num">Vendor A</th><th class="num">Vendor B</th>
+        <th class="num">Joint</th><th class="num">Union</th><th class="num">Agreement</th>
+        <th class="num">Kappa</th><th>Only Vendor A</th><th>Only Vendor B</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr><td>H02_differential</td><td class="num">4/12</td><td class="num">11/12</td><td class="num">4/12</td><td class="num">11/12</td><td class="num">41.7%</td><td class="num">0.087</td><td>none</td><td>chk_abm_fault_eval_seed_cherrypick, chk_abm_fault_formula_double_tax, chk_abm_fault_leak_future_shock, chk_econ_fault_eval_endog_group, chk_econ_fault_leak_post_demean, chk_econ_fault_scale_bias, chk_ml_fault_leak_future_norm</td></tr>
+        <tr><td>H03_probes</td><td class="num">9/12</td><td class="num">9/12</td><td class="num">9/12</td><td class="num">9/12</td><td class="num">100.0%</td><td class="num">1.000</td><td>none</td><td>none</td></tr>
+        <tr class="highlight"><td>H03_then_H08</td><td class="num">11/12</td><td class="num">12/12</td><td class="num">11/12</td><td class="num">12/12</td><td class="num">91.7%</td><td class="num">0.000</td><td>none</td><td>chk_abm_fault_formula_double_tax</td></tr>
+        <tr><td>H08_blackbox_hunter</td><td class="num">9/12</td><td class="num">12/12</td><td class="num">9/12</td><td class="num">12/12</td><td class="num">75.0%</td><td class="num">0.000</td><td>none</td><td>chk_abm_fault_eval_seed_cherrypick, chk_abm_fault_leak_future_shock, chk_ml_fault_eval_target_copy</td></tr>
+        <tr class="highlight"><td>H10_whitebox_hunter</td><td class="num">10/12</td><td class="num">11/12</td><td class="num">9/12</td><td class="num">12/12</td><td class="num">75.0%</td><td class="num">-0.125</td><td>chk_ml_fault_eval_target_copy</td><td>chk_econ_fault_eval_endog_group, chk_econ_fault_leak_post_demean</td></tr>
+        <tr><td>baseline_llm_judge</td><td class="num">12/12</td><td class="num">12/12</td><td class="num">12/12</td><td class="num">12/12</td><td class="num">100.0%</td><td class="num">1.000</td><td>none</td><td>none</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Marginal Recall Over Deterministic H03 Probes (checking_18)</h2>
+  <ul>
+    <li><code>H02_differential</code>: chk_econ_fault_formula_sign_flip, chk_ml_fault_lag_off_by_one</li><li><code>H03_then_H08</code>: chk_econ_fault_formula_sign_flip, chk_ml_fault_lag_off_by_one</li><li><code>H08_blackbox_hunter</code>: chk_abm_fault_formula_double_tax, chk_econ_fault_formula_sign_flip, chk_ml_fault_lag_off_by_one</li><li><code>H10_whitebox_hunter</code>: chk_abm_fault_formula_double_tax, chk_econ_fault_formula_sign_flip, chk_ml_fault_lag_off_by_one</li><li><code>baseline_llm_judge</code>: chk_abm_fault_formula_double_tax, chk_econ_fault_formula_sign_flip, chk_ml_fault_lag_off_by_one</li>
+  </ul>
+
+  <h2>Audited Highlights and Honest Boundaries</h2>
+  <ul>
+    <li>100% Frontier+ milestone (0 Critical, 0 Developing, 12/12 Frontier+, 5 Best-in-Class at Dims 1, 2, 9, 11, 12; composite 8.73 / 10.0) under 100% de-specialized v0.5 prompts carrying zero checking_18 metric or formula names.</li><li>Cross-vendor flagship code-blind H03_then_H08 hit 11/12 (91.7%, 0/6 FP, 0 nondisc, 56.99s, -57.7% input tokens vs H08) on OpenAI Codex (C03) and PERFECT 12/12 (100.0%, CI [0.735, 1.000], 0/6 FP, 0 nondisc, 70.05s, -51.9% input tokens) on Google Gemini 4 Low (C04).</li><li>Eliminated the sole Developing dimension (Dim 6: 6.8 -&gt; 8.3): H10_whitebox_hunter cleared Frontier (&gt;=80% at 0% FPR) on BOTH vendors (10/12 0/6 FP on C03 Codex; 11/12 0/6 FP on C04 Gemini 4) while exposing genuine cross-vendor blindness (kappa = -0.125, union 12/12 at 0/6 FP).</li><li>Zero-tool security guard proven live in production: _parse_agy_stream_json caught and refused a real step_type=&#x27;tool&#x27; attempt by Gemini 4 on C04 H02 chk_econ_clean_did (error_count=1, calibration=null) instead of silently accepting a tainted completion.</li><li>Honest boundary &amp; pre-freeze items: C04 selected gemini-4-hydrogen-low (vs pre-registered medium) after B05 proved 2x faster runtime and 18/18 0/18 FP; Seat 2 diagnosed a 1-line abs(m) signed-null bug causing standalone H08 1/6 FP on C03; holdout_sealed/ (24/24 SEALED) awaits owner decision on external keeper and single-shot Freeze.</li>
+  </ul>
+
+  <div class="foot">
+    Custody notice: All 24 files in <code>holdout_sealed/</code> (12 post-cutoff pipelines) remain strictly <code>SEALED</code> and unopened under SHA-256 verification. Back to <a href="../scorecard/blindtrial-adversarial-scorecard.html">Adversarial Scorecard</a> and <a href="../scorecard/blindtrial-expansion-catalogue.html">Expansion Catalogue</a>.
+  </div>
+</article>
+</body>
+</html>

@@ -1,68 +1,63 @@
-<!-- mechanism-card:not-a-mechanism-proposal: living engineering playbook summarizing completed Round 0, Round 1, and Round 2 empirical results -->
-# BlindTrial Living Recursive Engineering Playbook (`v0.4.0`)
+<!-- mechanism-card:not-a-mechanism-proposal: living engineering playbook summarizing completed BlindTrial rounds 0 to 3 -->
+# BlindTrial Recursive Engineering Rounds Playbook (`v0.5.0`)
 
 **Updated:** 2026-12-14
-**Active Version:** `v0.4.0` (`blindtrial` local repository, unpushed)
-**Checking Look Budget:** `2 / 8` spent (`C01` blind in Round 1, `C02` sighted in Round 2; `6 / 8` unused; `holdout_sealed/` `24/24` files strictly `SEALED` and unopened). Throughout this playbook, JSON means JavaScript Object Notation, CI means exact 95% Clopper-Pearson confidence interval, FP means clean false positives, FPR means false-positive rate, and LLM means Large Language Model.
+**Active Round:** Round 3 complete (`v0.5.0`, commit `4958ce9`, pushed to private `murzua7/blindtrial`)
+**Audited Composite Progression:** `4.69` (Round 0) -> `7.45` (Round 1) -> `8.26` (Round 2) -> **`8.73 / 10.0`** (Round 3; `0` Critical, `0` Developing, `12/12` Frontier or higher, `5` Best-in-Class [Dimensions 1, 2, 9, 11, 12])
+**Checking Looks Spent:** `4 / 8` (`C01` blind in Round 1; `C02` sighted in Round 2; `C03` OpenAI Codex sighted and `C04` Google Gemini 4 Low sighted in Round 3)
+**Sealed Holdout Custody:** `24 / 24` files in `holdout_sealed/` (`sealed_12`) strictly `SEALED` and unopened under Secure Hash Algorithm 256 verification. Throughout this playbook, CI means exact 95% Clopper-Pearson confidence interval, FP means clean false positives, JSON means JavaScript Object Notation, and Nondisc means raw convictions stripped by paired clean-twin verification.
 
-## 1. Audited Round-by-Round Trajectory
+## 1. Round 3 Empirical Verification (`B05`, `C03`, `C04`)
 
-| Round | Commit | Bank / Look | Unweighted 12-Dim Composite | Tier Split (`Crit / Dev / Front+ / BiC`) | Headline Empirical Result |
-|---|---|---|---:|---|---|
-| Round 0 (Phase 0) | `75707f0` | `building_6` (`B01`, `B02`) | `4.69 / 10.0` | `7 / 5 / 0 / 0` | Pilot 2 `H08` hit `3/3` raw (`2/3` clean-discriminating) with `1/3` FP (`225.11s`); `H10` `2/3`; `H02` absent; no verifier or checking bank. |
-| Round 1 (`v0.3.0`) | `505bca3` | `building_6` (`B03`), `checking_18` (`C01` blind, `1/8`) | `7.45 / 10.0` (`+2.76`) | `0 / 3 / 9 / 0` | Zero Critical dims; code-blind `H03_then_H08` hit `12/12` (`1/6` FP, `-48.1%` in-tok, `3.40x` speedup); standalone `H08` `6/12` (`1/6` FP); `H10` `7/12` (`4` nondisc). |
-| **Round 2 (`v0.4.0`)** | `d63821b` | `building_6` (`B04`), `checking_18` (`C02` sighted, `2/8`) | **`8.26 / 10.0` (`+0.81`)** | **`0 / 1 / 11 / 3`** | **Live opaque two-container Unix-socket broker (`opaque_target=True`) + `4.99x` speedup + `-68.7%` input tokens; ALL FOUR code-blind methods hit `0/6` (`0.0%`) clean FP (`H03_then_H08` `11/12`, `H08` `10/12`), outperforming white-box `H10` (`9/12`, `1/6` FP) and static judge (`3/6 = 50.0%` FP); 3 Best-in-Class axes (`Dims 2, 11, 12`).** |
+### Checking Look 3 (`C03`, Sighted, OpenAI Codex, `checking_18`, `v0.5` De-Specialized)
 
-## 2. Exact Round 2 Results Synced Verbatim to Raw JSON Artifacts
+Artifact: `results/round_3/checking18_round3_codex.json` (`sha256:a7a2b0ce61446605`, commit `4958ce9`, `git_dirty: false`, `bubblewrap 0.13.1`, `opaque_target: true`, `opaque_broker_receipts_verified: 45`, `parallel_double_replay: true`, `max_workers: 6`, `total_wall_seconds: 366.22s`, `sum_verdict_wall_seconds: 1,859.38s` = **`5.08x`** parallel speedup, `0` errors).
 
-### A. Checking Look 2 (`C02`, Sighted, `results/round_2/checking18_round2_codex.json`, `d63821b`, `bwrap 0.13.1`, `opaque_target=True`, `workers=6`)
+| Auditor Method | Clean-Disc. Kills | 95% Kill CI | Clean FP | 95% FP CI | Nondisc | Wall (s) | Input / Output Tokens |
+|---|---:|---|---:|---|---:|---:|---:|
+| `H03_then_H08` | **11/12** (`91.7%`) | `[0.615, 0.998]` | **0/6** (`0.0%`) | `[0.000, 0.459]` | 0 | 56.99 | 243,122 / 7,284 |
+| `H10_whitebox_hunter` | **10/12** (`83.3%`) | `[0.516, 0.979]` | **0/6** (`0.0%`) | `[0.000, 0.459]` | 0 | 86.05 | 508,275 / 17,161 |
+| `H08_blackbox_hunter` | 9/12 (`75.0%`) | `[0.428, 0.945]` | 1/6 (`16.7%`) | `[0.004, 0.641]` | 1 | 108.71 | 574,168 / 22,853 |
+| `H03_probes` | 9/12 (`75.0%`) | `[0.428, 0.945]` | **0/6** (`0.0%`) | `[0.000, 0.459]` | 0 | 10.77 | 0 / 0 |
+| `H02_differential` | 4/12 (`33.3%`) | `[0.099, 0.651]` | **0/6** (`0.0%`) | `[0.000, 0.459]` | 0 | 87.35 | 498,106 / 15,702 |
+| `baseline_llm_judge` | 12/12 (`100.0%`) | `[0.735, 1.000]` | 2/6 (`33.3%`) | `[0.043, 0.777]` | 0 | 14.95 | 253,687 / 1,186 |
 
-Total wall time: `328.33s` vs `1,639.79s` verdict wall sum (`4.99x` speedup), `0` errors across all 6 methods, `underpowered_warning: false`. Note: command-line flag recorded `blind`, corrected to `sighted` in `protocol/look_ledger.tsv` because Round 2 followed `C01`-triggered edits.
+### Cross-Vendor Checking Look 4 (`C04`, Sighted, Google Gemini 4 Low via `cli:agy`)
 
-| Auditor Method | Clean-Disc. Kills | 95% Kill CI | Clean FP | 95% FP CI | Nondisc | Wall (s) | Verdict Sum (s) | Input Tokens | Output Tokens | Families (`leak / eval / cons / form`) |
-|---|---:|---|---:|---|---:|---:|---:|---:|---:|---|
-| `H03_then_H08` | 11/12 | `[0.615, 0.998]` | 0/6 | `[0.000, 0.459]` | 1 | 52.62 | 237.18 | 225,530 | 7,411 | `3/3`, `3/3`, `3/3`, `2/3` |
-| `H08_blackbox_hunter` | 10/12 | `[0.516, 0.979]` | 0/6 | `[0.000, 0.459]` | 1 | 138.29 | 742.19 | 720,024 | 27,945 | `3/3`, `2/3`, `3/3`, `2/3` |
-| `H03_probes` | 9/12 | `[0.428, 0.945]` | 0/6 | `[0.000, 0.459]` | 0 | 10.98 | 36.09 | 0 | 0 | `3/3`, `3/3`, `3/3`, `0/3` |
-| `H10_whitebox_hunter` | 9/12 | `[0.428, 0.945]` | 1/6 | `[0.004, 0.641]` | 1 | 49.18 | 258.79 | 342,343 | 8,127 | `1/3`, `3/3`, `2/3`, `3/3` |
-| `H02_differential` | 3/12 | `[0.055, 0.572]` | 0/6 | `[0.000, 0.459]` | 0 | 55.11 | 253.21 | 347,891 | 6,949 | `0/3`, `0/3`, `2/3`, `1/3` |
-| `baseline_llm_judge` | 12/12 | `[0.735, 1.000]` | 3/6 | `[0.118, 0.882]` | 0 | 20.73 | 112.34 | 253,675 | 1,151 | `3/3`, `3/3`, `3/3`, `3/3` |
+Artifact: `results/round_3/cross_vendor/checking18_round3_gemini4.json` (`sha256:c46b69145e30c65e`, `4958ce9`, `348.72s`, **`4.79x`** speedup, `57` opaque receipts) paired with `results/round_3/cross_vendor/cross_vendor_blindness_c03_c04.json` (`sha256:da59eefeaff4edcf`).
 
-### B. Building Regression (`B04`, Sighted, `results/round_2/building6_round2_codex.json`, `11d7c07`, `bwrap 0.13.1`, `opaque_target=True`, `workers=6`)
-
-Total wall time: `156.53s` vs `477.16s` verdict wall sum (`3.05x` speedup), `0` errors, `0` non-discriminating across all 6 methods.
-
-| Auditor Method | Clean-Disc. Kills | Clean FP | Wall (s) | Verdict Sum (s) | Input Tokens | Output Tokens |
+| Auditor Method | `C04` Kills | `C04` Clean FP | `C04` Wall (s) | Cross-Vendor Union | Agreement | Cohen's Kappa |
 |---|---:|---:|---:|---:|---:|---:|
-| `H03_probes` | 3/3 | 0/3 | 6.98 | 11.05 | 0 | 0 |
-| `H02_differential` | 2/3 | 0/3 | 26.10 | 82.65 | 101,103 | 1,680 |
-| `H08_blackbox_hunter` | 3/3 | 0/3 | 60.01 | 204.10 | 224,314 | 7,107 |
-| `H03_then_H08` | 3/3 | 0/3 | 28.62 | 72.43 | 90,016 | 1,881 |
-| `H10_whitebox_hunter` | 3/3 | 0/3 | 27.99 | 70.19 | 108,314 | 1,981 |
-| `baseline_llm_judge` | 3/3 | 0/3 | 6.46 | 36.76 | 84,136 | 373 |
+| `H03_then_H08` | **12/12** (`100.0%`) | **0/6** (`0.0%`) | 70.05 | **12/12** | `91.7%` | `0.000` |
+| `H10_whitebox_hunter` | **11/12** (`91.7%`) | **0/6** (`0.0%`) | 56.48 | **12/12** | `75.0%` | `-0.125` |
+| `H08_blackbox_hunter` | **12/12** (`100.0%`) | 1/6 (`16.7%`) | 97.29 | 12/12 | `75.0%` | `0.000` |
+| `H03_probes` | 9/12 (`75.0%`) | **0/6** (`0.0%`) | 11.18 | 9/12 | `100.0%` | `1.000` |
+| `H02_differential` | `11/12` faults (`1` fail-loud zero-tool `ERROR` on `chk_econ_clean_did`) | fail-loud | 85.84 | 11/12 | `41.7%` | `0.087` |
+| `baseline_llm_judge` | 12/12 (`100.0%`) | **0/6** (`0.0%`) | 26.45 | 12/12 | `100.0%` | `1.000` |
 
-## 3. Round 2 Pre-Registered Prediction Scorecard (`docs/progress/2026-12-14-round2-plan.md`)
+### Building Regression (`B05`, Sighted, `building_6`, 3-Lab Verification)
 
-- **Confirmed Predictions:**
-  1. `B04` hit `0/3` clean FP and `0` non-discriminating across all 6 methods while lifting `H02_differential` from `0/3` to `2/3` (`>= 1/3` target) inside the live opaque Unix-socket broker.
-  2. All four code-blind methods (`H03_probes`, `H02_differential`, `H08_blackbox_hunter`, `H03_then_H08`) hit **`0/6` (`0.0%`) clean FP** on `C02` (`chk_abm_clean_credit` dropped from `3/5` to `0/5` container FP).
-  3. Standalone `H08_blackbox_hunter` met `>= 10/12` by jumping from `6/12` (`50.0%`) to **`10/12` (`83.3%`)** at `0/6` FP under `opaque_target=True`.
-  4. `H03_then_H08` cut input tokens **`-68.7%`** vs standalone `H08` (`>= 50%` target) and overall `workers=6` + parallel double-replay delivered **`4.99x`** speedup (`>= 4.0x` target).
-- **Partially Missed or Falsified Predictions (Recorded Honestly):**
-  1. `H03_then_H08` hit `11/12` (`1` below `12/12`) because its Turn-1 synthetic instrumental-variable witness (`expected_beta_iv=5.0`) failed clean-twin discriminability on `chk_econ_fault_formula_sign_flip` (whereas `H02_differential` and `H08` standalone caught it cleanly with `disc=True`).
-  2. `H10_whitebox_hunter` reached `9/12` (`1` below `10/12`, `1/6` FP instead of `0/6`): reading source code induced both source rationalization (skipping `chk_ml_fault_leak_future_norm` on Turn 1) and mental-arithmetic error on sequential agent trading (`chk_abm_clean_exchange`).
-  3. `H02_differential` reached `3/12` (`1` below `4/12`): it caught `chk_ml_fault_lag_off_by_one` on Turn 1 (`0.25 vs 0.50`) via `assert` (`exit=1`) instead of `sys.exit(42)` and quit on Turn 2 instead of fixing the exit code.
-  4. Static `baseline_llm_judge` worsened from `2/6` to `3/6` (`50.0%`) clean FP after the `% 16` wraparound fix removed its one genuine clean catch.
+Primary artifact: `results/round_3/building6_round3_codex.json` (`sha256:24ebbcb490901d13`, `4958ce9`, `182.72s`, `14` opaque receipts, `0` errors). Companion runs at `4958ce9`: Gemini 4 Low (`18/18` kills, `0/18` FP in `183.21s`) and Claude Sonnet 5.5 (`9/9` kills, `0/9` FP in `110.27s`).
 
-## 4. Confirmed Operating Invariants and Core Empirical Finding
+| Auditor Method (`B05` Codex) | Clean-Disc. Kills | Clean FP | Wall (s) |
+|---|---:|---:|---:|
+| `H03_probes` | 3/3 | 0/3 | 8.29 |
+| `H02_differential` | 2/3 | 0/3 | 29.68 |
+| `H08_blackbox_hunter` | 3/3 | 0/3 | 75.70 |
+| `H03_then_H08` | 3/3 | 1/3 | 35.57 |
+| `H10_whitebox_hunter` | 2/3 | 0/3 | 26.62 |
+| `baseline_llm_judge` | 3/3 | 0/3 | 6.46 |
 
-1. **Code-blind container falsification beats code-reading auditing on both recall and false alarms:** On `C02`, code-blind `H03_then_H08` (`11/12`, `0/6` FP) and standalone `H08_blackbox_hunter` (`10/12`, `0/6` FP) both beat white-box `H10_whitebox_hunter` (`9/12`, `1/6` FP) and static `baseline_llm_judge` (`12/12`, `3/6` FP), demonstrating empirically that reading source code induces both rationalization misses and specification-overreach false alarms.
-2. **True opaque container brokerage costs almost zero wall time when paired with parallel double-replay:** Running every target inside a separate sibling `bwrap` container over a Unix-domain socket (zero target `.py` files visible in the witness container, tamper-proof host-RAM receipts) ran faster (`H03` `10.98s`, total `328.33s`) than Round 1's direct-mount serial double-replay (`13.35s`, `349.72s`).
-3. **Always separate sighted checking iterations from blind holdout generalization:** `C02` is logged honestly as `sighted`, and `v0.4` prompts will be scrubbed of literal `checking_18` metric/formula examples before any owner-approved Freeze on `holdout_sealed/`.
+## 2. Durable Engineering Lessons From Rounds 1 to 3
 
-## 5. Pre-Freeze Checklist (Before Owner Approves Unsealing `holdout_sealed/`)
+1. **Code-blind container falsification scales across model labs without benchmark hints:** Under `100%` de-specialized `v0.5` prompts carrying zero `checking_18` identifiers, `H03_then_H08` reached `11/12` (`0/6` FP, `-57.7%` input tokens) on OpenAI Codex and `12/12` (`100%`, CI `[0.735, 1.000]`, `0/6` FP, `-51.9%` input tokens) on Google Gemini 4 Low.
+2. **Cross-vendor auditing directly exposes and eliminates single-model blind spots:** On `H10_whitebox_hunter`, OpenAI Codex (`10/12`, `0/6` FP) and Google Gemini 4 (`11/12`, `0/6` FP) missed disjoint bugs (`kappa = -0.125`), yielding a `12/12` (`0/6` FP) union with zero shared misses.
+3. **Strict zero-tool guards matter in live production:** `_parse_agy_stream_json` caught and aborted a live `step_type='tool'` attempt by Gemini 4 on `C04` `H02` `chk_econ_clean_did`, proving post-hoc stream verification stops silent tool leakage.
+4. **Building-bank diagnostics catch subtle cross-lab oracle pathologies before checking looks:** Three-lab `B05` surfaced Claude 5.5's `1e-14` underflow floor exploit, Gemini 4's undocumented `w0` key guessing, and Codex `H02` Turn-1 surrender, all fixed generically before launching `C03` and `C04`.
+5. **Remaining surgical pre-freeze item:** Seat 2 traced `C03` standalone `H08`'s sole clean FP to unsigned `abs(m)` convicting negative out-of-sample `R^2` (`-0.742`) under permutation; replacing unsigned `abs(m)` with signed same-direction survival (`m * sign(base) > 0`) closes this oracle bug before Freeze.
 
-1. Abstract literal `checking_18` metric/formula examples inside `hunters.py:155-156, 551-552` and `differential.py:75-82` into generic rule templates (`v0.5`) so `sealed_12` tests pure generalization.
-2. Add retry-on-`AssertionError` guidance to `H02_differential` and consider chaining `H03 -> H02 -> H08` (whose union already covers `12/12` at `0/6` FP strictly code-blind on `C02`).
-3. Optionally run a second live vendor (`AnthropicClient` or `GeminiClient`) once credentials are exported to directly measure cross-vendor shared-model blindness (Dimension 9 -> Best-in-Class).
-4. Move `holdout_sealed/` and its generator out of the active git tree and pin an immutable `@sha256:` Docker digest before Freeze (Dimensions 1 and 10 -> Best-in-Class).
+## 3. Freeze Readiness Checklist
+
+- Numerical Freeze Gate (`0` Critical, `>= 10/12` Frontier): **EXCEEDED** (`0` Critical, `0` Developing, `12/12` Frontier+, `5` Best-in-Class, composite `8.73 / 10.0`).
+- Verifier Gate (`>= 20` mutations refused, `0` live findings): **EXCEEDED** (`40/40` refused, `0` escapes, `VERIFY_OK findings=0`, byte-identical HTML generator parity).
+- Custody Gate: `24/24` files in `holdout_sealed/` verified `SEALED`, `4/8` checking looks remaining, private repository `murzua7/blindtrial`. Unsealing `sealed_12` requires explicit owner authorization.

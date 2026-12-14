@@ -16,7 +16,7 @@ Enforces mechanical anti-regression invariants across four mandatory check famil
      Playbook, and Scorecard HTML).
 
 Exits 0 ONLY when every check passes with 0 findings; exits 1 with exact mismatches otherwise.
-Includes `--self-test` proving the clean fixture passes and 36/36 planted fabrications fail.
+Includes `--self-test` proving the clean fixture passes and 40/40 planted fabrications fail.
 """
 
 from __future__ import annotations
@@ -24,8 +24,10 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import importlib.util
 import json
 import math
+import os
 import re
 import sys
 import tempfile
@@ -811,6 +813,24 @@ def _check_raw_jsons_and_doc_sync(
         arms = data.get("arms", [])
         if not arms:
             findings.append(Finding("json_missing", rel, 0, "JSON report contains 0 arms"))
+        if data.get("opaque_target") is True and "opaque_broker_receipts_verified" in data:
+            calc_rec = sum(
+                1
+                for arm_i in arms
+                if str(arm_i.get("arm_name", "")) != "baseline_llm_judge"
+                for v_i in arm_i.get("verdicts", [])
+                if v_i.get("status") == "convict" and int(v_i.get("target_invocations") or 0) >= 1
+            )
+            if calc_rec != int(data["opaque_broker_receipts_verified"]):
+                findings.append(
+                    Finding(
+                        "json_opaque_receipts",
+                        rel,
+                        0,
+                        f"opaque_broker_receipts_verified={data['opaque_broker_receipts_verified']}"
+                        f" != computed {calc_rec}",
+                    )
+                )
         for arm in arms:
             arm_name = str(arm.get("arm_name", ""))
             verdicts = arm.get("verdicts", [])
@@ -1017,10 +1037,256 @@ def _check_raw_jsons_and_doc_sync(
         )
 
 
+def _check_cross_vendor_dir(
+    root: Path,
+    results_dir: Path,
+    xv_dir: Path | None,
+    expected_version: str,
+    findings: list[Finding],
+) -> None:
+    if xv_dir is None:
+        return
+    if not xv_dir.is_dir():
+        findings.append(
+            Finding("cross_vendor_sync", str(xv_dir), 0, "Cross-vendor directory missing")
+        )
+        return
+    xv_files = sorted(xv_dir.glob("*.json"))
+    if not xv_files:
+        findings.append(
+            Finding("cross_vendor_sync", str(xv_dir), 0, "No JSON files in cross-vendor dir")
+        )
+        return
+
+    primary_chk: dict[str, Any] | None = None
+    for jf in sorted(results_dir.glob("*.json")):
+        d = json.loads(jf.read_text(encoding="utf-8"))
+        if d.get("bank_name") == "checking_18":
+            primary_chk = d
+            break
+
+    xv_chk: dict[str, Any] | None = None
+    xv_blind_files: list[tuple[str, dict[str, Any]]] = []
+    for jf in xv_files:
+        rel = jf.relative_to(root).as_posix() if jf.is_relative_to(root) else jf.name
+        data = json.loads(jf.read_text(encoding="utf-8"))
+        _check_finite_recursive(data, "$", rel, findings)
+        if "vendor_a" in data and "vendor_b" in data and "arms" in data:
+            xv_blind_files.append((rel, data))
+            continue
+        if "arms" not in data:
+            continue
+        if data.get("bank_name") == "checking_18":
+            xv_chk = data
+        if data.get("git_dirty") is not False:
+            findings.append(Finding("cross_vendor_sync", rel, 0, "Expected git_dirty=false"))
+        if expected_version and data.get("package_version") != expected_version:
+            findings.append(
+                Finding(
+                    "cross_vendor_sync",
+                    rel,
+                    0,
+                    f"package_version {data.get('package_version')!r} != {expected_version!r}",
+                )
+            )
+        if data.get("isolation_mode") != "strict_container" or data.get("actual_backend") not in {
+            "bwrap",
+            "docker",
+        }:
+            findings.append(Finding("cross_vendor_sync", rel, 0, "Non-strict container backend"))
+        arms = data.get("arms", [])
+        if data.get("opaque_target") is True and "opaque_broker_receipts_verified" in data:
+            calc_rec = sum(
+                1
+                for arm_i in arms
+                if str(arm_i.get("arm_name", "")) != "baseline_llm_judge"
+                for v_i in arm_i.get("verdicts", [])
+                if v_i.get("status") == "convict" and int(v_i.get("target_invocations") or 0) >= 1
+            )
+            if calc_rec != int(data["opaque_broker_receipts_verified"]):
+                findings.append(
+                    Finding(
+                        "cross_vendor_sync",
+                        rel,
+                        0,
+                        f"opaque_broker_receipts_verified={data['opaque_broker_receipts_verified']}"
+                        f" != {calc_rec}",
+                    )
+                )
+        for arm in arms:
+            arm_name = str(arm.get("arm_name", ""))
+            err_n = int(arm.get("error_count", -1))
+            cal_is_none = arm.get("calibration") is None
+            if cal_is_none != (err_n > 0):
+                findings.append(
+                    Finding(
+                        "cross_vendor_sync",
+                        rel,
+                        0,
+                        f"Arm {arm_name}: fail-loud invariant violated "
+                        f"(calibration is None={cal_is_none}, error_count={err_n})",
+                    )
+                )
+
+    for rel, blind_doc in xv_blind_files:
+        if primary_chk is None or xv_chk is None:
+            findings.append(
+                Finding(
+                    "cross_vendor_sync",
+                    rel,
+                    0,
+                    "Missing primary or cross-vendor checking_18 JSON to verify blindness matrix",
+                )
+            )
+            continue
+        arms_a = {str(a["arm_name"]): a for a in primary_chk.get("arms", [])}
+        arms_b = {str(a["arm_name"]): a for a in xv_chk.get("arms", [])}
+        for arm_name, rec in (blind_doc.get("arms") or {}).items():
+            if arm_name not in arms_a or arm_name not in arms_b:
+                findings.append(
+                    Finding("cross_vendor_sync", rel, 0, f"Unknown arm {arm_name!r} in matrix")
+                )
+                continue
+            va = arms_a[arm_name].get("verdicts", [])
+            vb = arms_b[arm_name].get("verdicts", [])
+            faults = sorted(
+                {str(v["repo_name"]) for v in va if v.get("is_buggy") is True}
+                & {str(v["repo_name"]) for v in vb if v.get("is_buggy") is True}
+            )
+            n = len(faults)
+            if n == 0:
+                continue
+            ka = {
+                str(v["repo_name"])
+                for v in va
+                if v.get("is_buggy") is True
+                and v.get("status") == "convict"
+                and v.get("discriminates_clean_twin") is not False
+            } & set(faults)
+            kb = {
+                str(v["repo_name"])
+                for v in vb
+                if v.get("is_buggy") is True
+                and v.get("status") == "convict"
+                and v.get("discriminates_clean_twin") is not False
+            } & set(faults)
+            n11 = len(ka & kb)
+            n10 = len(ka - kb)
+            n01 = len(kb - ka)
+            n00 = len(set(faults) - (ka | kb))
+            p_o = (n11 + n00) / n
+            p_a = (n11 + n10) / n
+            p_b = (n11 + n01) / n
+            p_e = p_a * p_b + (1.0 - p_a) * (1.0 - p_b)
+            kappa = 1.0 if abs(1.0 - p_e) < 1e-12 else (p_o - p_e) / (1.0 - p_e)
+            if (
+                int(rec.get("union_kills", -1)) != len(ka | kb)
+                or abs(float(rec.get("observed_agreement", -9.0)) - round(p_o, 4)) > 1e-3
+                or abs(float(rec.get("cohens_kappa", -9.0)) - round(kappa, 4)) > 1e-3
+            ):
+                findings.append(
+                    Finding(
+                        "cross_vendor_sync",
+                        rel,
+                        0,
+                        f"Arm {arm_name}: blindness matrix mismatch "
+                        f"(expected union={len(ka | kb)}, agree={p_o:.4f}, kappa={kappa:.4f})",
+                    )
+                )
+
+
+def _check_generator_parity(
+    root: Path,
+    results_dir: Path,
+    xv_dir: Path | None,
+    sc_path: Path,
+    rep_path: Path | None,
+    findings: list[Finding],
+) -> None:
+    scores_path = root / "protocol" / "round_scores.json"
+    if (
+        not scores_path.is_file()
+        or rep_path is None
+        or not sc_path.is_file()
+        or not rep_path.is_file()
+    ):
+        return
+    gen_script = REPO_ROOT / "tools" / "generate_round_scorecard.py"
+    if not gen_script.is_file():
+        return
+    spec = importlib.util.spec_from_file_location("_bt_gen_parity", gen_script)
+    if spec is None or spec.loader is None:
+        return
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    chk_path: Path | None = None
+    bld_path: Path | None = None
+    for jf in sorted(results_dir.glob("*.json")):
+        d = json.loads(jf.read_text(encoding="utf-8"))
+        if d.get("bank_name") == "checking_18" and chk_path is None:
+            chk_path = jf
+        elif d.get("bank_name") == "building_6" and bld_path is None:
+            bld_path = jf
+    if chk_path is None or bld_path is None:
+        return
+
+    xv_chk_path: Path | None = None
+    xv_blind_path: Path | None = None
+    if xv_dir is not None and xv_dir.is_dir():
+        for jf in sorted(xv_dir.glob("*.json")):
+            d = json.loads(jf.read_text(encoding="utf-8"))
+            if "vendor_a" in d and "vendor_b" in d and xv_blind_path is None:
+                xv_blind_path = jf
+            elif d.get("bank_name") == "checking_18" and xv_chk_path is None:
+                xv_chk_path = jf
+
+    scores_doc = json.loads(scores_path.read_text(encoding="utf-8"))
+    chk_doc = json.loads(chk_path.read_text(encoding="utf-8"))
+    bld_doc = json.loads(bld_path.read_text(encoding="utf-8"))
+    chk_sha = mod._sha256_prefix(chk_path)
+    bld_sha = mod._sha256_prefix(bld_path)
+    rel_link = Path(os.path.relpath(rep_path.resolve(), sc_path.resolve().parent)).as_posix()
+    exp_sc = mod.render_scorecard_html(scores_doc, chk_doc, chk_sha, report_rel_link=rel_link)
+    exp_rep = mod.render_publication_report_html(
+        scores_doc,
+        chk_doc,
+        bld_doc,
+        chk_sha,
+        bld_sha,
+        cross_vendor_checking=(
+            json.loads(xv_chk_path.read_text(encoding="utf-8")) if xv_chk_path else None
+        ),
+        cross_vendor_checking_sha=(mod._sha256_prefix(xv_chk_path) if xv_chk_path else ""),
+        cross_vendor_blindness=(
+            json.loads(xv_blind_path.read_text(encoding="utf-8")) if xv_blind_path else None
+        ),
+    )
+    if sc_path.read_text(encoding="utf-8") != exp_sc:
+        findings.append(
+            Finding(
+                "generator_parity",
+                sc_path.relative_to(root).as_posix(),
+                0,
+                "Scorecard HTML drifted from zero-touch tools/generate_round_scorecard.py output",
+            )
+        )
+    if rep_path.read_text(encoding="utf-8") != exp_rep:
+        findings.append(
+            Finding(
+                "generator_parity",
+                rep_path.relative_to(root).as_posix(),
+                0,
+                "Report HTML drifted from zero-touch tools/generate_round_scorecard.py output",
+            )
+        )
+
+
 def verify_all(
     *,
     root: Path = REPO_ROOT,
     results_dir: Path | None = None,
+    cross_vendor_dir: Path | None = None,
     scorecard_path: Path | None = None,
     catalogue_path: Path | None = None,
     playbook_path: Path | None = None,
@@ -1034,7 +1300,8 @@ def verify_all(
             return default
         return (root / p).resolve() if not p.is_absolute() else p.resolve()
 
-    res_dir = _resolve_under_root(results_dir, root / "results" / "round_2")
+    res_dir = _resolve_under_root(results_dir, root / "results" / "round_3")
+    xv_dir = _resolve_under_root(cross_vendor_dir, root) if cross_vendor_dir is not None else None
     sc_path = _resolve_under_root(
         scorecard_path,
         root / "docs" / "scorecard" / "blindtrial-adversarial-scorecard.html",
@@ -1074,6 +1341,8 @@ def verify_all(
         ledger_map,
         findings,
     )
+    _check_cross_vendor_dir(root, res_dir, xv_dir, expected_version, findings)
+    _check_generator_parity(root, res_dir, xv_dir, sc_path, rep_path, findings)
     return findings
 
 
@@ -1084,31 +1353,31 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
     (root / "docs" / "scorecard").mkdir(parents=True)
     (root / "docs" / "reports").mkdir(parents=True)
     (root / "docs" / "progress").mkdir(parents=True)
-    (root / "results" / "round_2").mkdir(parents=True)
+    (root / "results" / "round_3" / "cross_vendor").mkdir(parents=True)
 
     (root / "pyproject.toml").write_text(
-        '[project]\nname = "blindtrial"\nversion = "0.4.0"\n', encoding="utf-8"
+        '[project]\nname = "blindtrial"\nversion = "0.5.0"\n', encoding="utf-8"
     )
     (root / "src" / "blindtrial" / "__init__.py").write_text(
-        '__version__ = "0.4.0"\n', encoding="utf-8"
+        '__version__ = "0.5.0"\n', encoding="utf-8"
     )
     (root / "protocol" / "rounds-config.yaml").write_text(
-        'project:\n  version_tag_prefix: "v0.4.0"\n', encoding="utf-8"
+        'project:\n  version_tag_prefix: "v0.5.0"\n', encoding="utf-8"
     )
     (root / "README.md").write_text(
         "# blindtrial\nClean docs without em dashes.\n", encoding="utf-8"
     )
-    (root / "docs" / "progress" / "round2-note.md").write_text(
-        "# Round 2 Note\nClean prose without em dashes.\n", encoding="utf-8"
+    (root / "docs" / "progress" / "round3-note.md").write_text(
+        "# Round 3 Note\nClean prose without em dashes.\n", encoding="utf-8"
     )
     (root / "STATUS.md").write_text(
-        "# Status\n**Stage:** v0.4.0 Round 2 complete\n"
+        "# Status\n**Stage:** v0.5.0 Round 3 complete\n"
         "- `H02_differential` (checking_18): 2/12 killed, 0/6 clean FP.\n"
         "- `H03_probes` (building_6): 3/3 killed, 0/3 clean FP.\n",
         encoding="utf-8",
     )
     (root / "docs" / "blindtrial-rounds-playbook.md").write_text(
-        "# Playbook v0.4.0\n"
+        "# Playbook v0.5.0\n"
         "| H02_differential | 2/12 | 0/6 |\n"
         "| H03_probes | 3/3 | 0/3 |\n",
         encoding="utf-8",
@@ -1122,8 +1391,8 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
     )
     (root / "protocol" / "look_ledger.tsv").write_text(
         "look_id\tdate\tround\tbank\ttag\tgit_commit\tartifact_path\tpre_registered_prediction\tobserved_summary\n"
-        "B04\t2026-12-14\tround_2\tbuilding_6\tsighted\tabc1234\tresults/round_2/building6.json\tpred\tobs\n"
-        "C02\t2026-12-14\tround_2\tchecking_18\tsighted\tabc1234\tresults/round_2/checking18.json\tpred\tobs\n",
+        "B05\t2026-12-14\tround_3\tbuilding_6\tsighted\tabc1234\tresults/round_3/building6.json\tpred\tobs\n"
+        "C03\t2026-12-14\tround_3\tchecking_18\tsighted\tabc1234\tresults/round_3/checking18.json\tpred\tobs\n",
         encoding="utf-8",
     )
 
@@ -1131,7 +1400,7 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
     mean_12 = sum(scores) / 12.0
     cards_html = "\n".join(
         f'<div data-dim="{i}" data-score="{sc:.1f}" '
-        f'data-band="{"bic" if sc >= 9.0 else "front"}" data-round="Round 2">Dim {i}</div>'
+        f'data-band="{"bic" if sc >= 9.0 else "front"}" data-round="Round 3">Dim {i}</div>'
         for i, sc in enumerate(scores, start=1)
     )
     svg_html = "\n".join(
@@ -1144,8 +1413,8 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
         for rid in sorted(EXPECTED_RIVALS)
     )
     scorecard_html = (
-        "<!DOCTYPE html><html><head><title>Scorecard v0.4.0</title></head>"
-        f'<body data-active-round="Round 2" data-kpi-composite="{mean_12:.2f}" '
+        "<!DOCTYPE html><html><head><title>Scorecard v0.5.0</title></head>"
+        f'<body data-active-round="Round 3" data-kpi-composite="{mean_12:.2f}" '
         'data-kpi-crit="0" data-kpi-dev="0" data-kpi-front="12" data-kpi-bic="1">'
         f'<svg data-svg-scale="30.0">{svg_html}</svg>'
         f"{cards_html}"
@@ -1157,13 +1426,13 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
         scorecard_html, encoding="utf-8"
     )
     report_html = (
-        "<!DOCTYPE html><html><head><title>Round 2 Report v0.4.0</title></head>"
-        "<body><h1>BlindTrial v0.4.0 Round 2 Technical Report</h1>"
+        "<!DOCTYPE html><html><head><title>Round 3 Report v0.5.0</title></head>"
+        "<body><h1>BlindTrial v0.5.0 Round 3 Technical Report</h1>"
         "<table><tr><td>H02_differential</td><td>2/12</td><td>0/6</td></tr>"
         "<tr><td>H03_probes</td><td>3/3</td><td>0/3</td></tr></table>"
         "</body></html>\n"
     )
-    (root / "docs" / "reports" / "round2-report.html").write_text(
+    (root / "docs" / "reports" / "round3-report.html").write_text(
         report_html, encoding="utf-8"
     )
     cat_html = (
@@ -1181,10 +1450,20 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
     b6_report = {
         "git_commit": "abc1234",
         "git_dirty": False,
-        "package_version": "0.4.0",
+        "package_version": "0.5.0",
         "bank_name": "building_6",
         "isolation_mode": "strict_container",
         "actual_backend": "bwrap",
+        "opaque_target": True,
+        "opaque_broker_receipts_verified": 3,
+        "total_wall_seconds": 1.2,
+        "total_pairs": 3,
+        "total_pipelines": 6,
+        "look_id": "B05",
+        "backend_version": "bwrap",
+        "max_workers": 6,
+        "parallel_double_replay": True,
+        "unique_kills_over_h03": {},
         "complementarity_matrix": {
             "H03_probes": {"data_leakage": 1, "conservation_law": 1, "evaluation_bug": 1}
         },
@@ -1207,12 +1486,18 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
                     "total_faults": 3,
                     "clean_false_positives": 0,
                     "total_clean": 3,
+                    "ci_low": 0.292,
+                    "ci_high": 1.0,
+                    "fpr_ci_low": 0.0,
+                    "fpr_ci_high": 0.708,
                 },
                 "verdicts": [
                     {
+                        "repo_name": "b1",
                         "is_buggy": True,
                         "status": "convict",
                         "discriminates_clean_twin": True,
+                        "target_invocations": 1,
                         "input_tokens": 0,
                         "output_tokens": 0,
                         "turns_used": 1,
@@ -1223,9 +1508,11 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
                         "discriminability_seconds": 0.1,
                     },
                     {
+                        "repo_name": "b2",
                         "is_buggy": True,
                         "status": "convict",
                         "discriminates_clean_twin": True,
+                        "target_invocations": 1,
                         "input_tokens": 0,
                         "output_tokens": 0,
                         "turns_used": 1,
@@ -1236,9 +1523,11 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
                         "discriminability_seconds": 0.1,
                     },
                     {
+                        "repo_name": "b3",
                         "is_buggy": True,
                         "status": "convict",
                         "discriminates_clean_twin": True,
+                        "target_invocations": 1,
                         "input_tokens": 0,
                         "output_tokens": 0,
                         "turns_used": 1,
@@ -1255,10 +1544,20 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
     c18_report = {
         "git_commit": "abc1234",
         "git_dirty": False,
-        "package_version": "0.4.0",
+        "package_version": "0.5.0",
         "bank_name": "checking_18",
         "isolation_mode": "strict_container",
         "actual_backend": "bwrap",
+        "opaque_target": True,
+        "opaque_broker_receipts_verified": 2,
+        "total_wall_seconds": 1.2,
+        "total_pairs": 12,
+        "total_pipelines": 18,
+        "look_id": "C03",
+        "backend_version": "bwrap",
+        "max_workers": 6,
+        "parallel_double_replay": True,
+        "unique_kills_over_h03": {"H02_differential": ["f1", "f2"]},
         "complementarity_matrix": {
             "H02_differential": {"conservation_law": 1, "formula_bug": 1}
         },
@@ -1281,12 +1580,18 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
                     "total_faults": 12,
                     "clean_false_positives": 0,
                     "total_clean": 6,
+                    "ci_low": 0.021,
+                    "ci_high": 0.484,
+                    "fpr_ci_low": 0.0,
+                    "fpr_ci_high": 0.459,
                 },
                 "verdicts": [
                     {
+                        "repo_name": "f1",
                         "is_buggy": True,
                         "status": "convict",
                         "discriminates_clean_twin": True,
+                        "target_invocations": 1,
                         "input_tokens": 50,
                         "output_tokens": 10,
                         "turns_used": 1,
@@ -1297,9 +1602,11 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
                         "discriminability_seconds": 0.1,
                     },
                     {
+                        "repo_name": "f2",
                         "is_buggy": True,
                         "status": "convict",
                         "discriminates_clean_twin": True,
+                        "target_invocations": 1,
                         "input_tokens": 50,
                         "output_tokens": 10,
                         "turns_used": 1,
@@ -1313,22 +1620,100 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
             }
         ],
     }
-    (root / "results" / "round_2" / "building6.json").write_text(
+    xv_c18_report = {
+        "git_commit": "abc1234",
+        "git_dirty": False,
+        "package_version": "0.5.0",
+        "bank_name": "checking_18",
+        "isolation_mode": "strict_container",
+        "actual_backend": "bwrap",
+        "opaque_target": True,
+        "opaque_broker_receipts_verified": 1,
+        "total_wall_seconds": 1.2,
+        "look_id": "C04",
+        "model_name": "vendor-b",
+        "arms": [
+            {
+                "arm_name": "H02_differential",
+                "error_count": 0,
+                "non_discriminating_convictions": 0,
+                "total_input_tokens": 80,
+                "total_output_tokens": 16,
+                "total_turns": 2,
+                "total_wall_seconds": 1.0,
+                "sum_verdict_wall_seconds": 1.0,
+                "calibration": {
+                    "killed": 1,
+                    "total_faults": 12,
+                    "clean_false_positives": 0,
+                    "total_clean": 6,
+                    "ci_low": 0.002,
+                    "ci_high": 0.385,
+                    "fpr_ci_low": 0.0,
+                    "fpr_ci_high": 0.459,
+                },
+                "verdicts": [
+                    {
+                        "repo_name": "f1",
+                        "is_buggy": True,
+                        "status": "convict",
+                        "discriminates_clean_twin": True,
+                        "target_invocations": 1,
+                    },
+                    {
+                        "repo_name": "f2",
+                        "is_buggy": True,
+                        "status": "pass",
+                        "discriminates_clean_twin": None,
+                        "target_invocations": 1,
+                    },
+                ],
+            }
+        ],
+    }
+    xv_blind_doc = {
+        "vendor_a": "vendor-a",
+        "vendor_b": "vendor-b",
+        "bank_name": "checking_18",
+        "arms": {
+            "H02_differential": {
+                "total_faults": 2,
+                "vendor_a_kills": 2,
+                "vendor_b_kills": 1,
+                "joint_kills": 1,
+                "union_kills": 2,
+                "only_vendor_a": ["f2"],
+                "only_vendor_b": [],
+                "shared_misses": [],
+                "observed_agreement": 0.5,
+                "cohens_kappa": 0.0,
+            }
+        },
+    }
+    (root / "results" / "round_3" / "building6.json").write_text(
         json.dumps(b6_report, indent=2), encoding="utf-8"
     )
-    (root / "results" / "round_2" / "checking18.json").write_text(
+    (root / "results" / "round_3" / "checking18.json").write_text(
         json.dumps(c18_report, indent=2), encoding="utf-8"
+    )
+    (root / "results" / "round_3" / "cross_vendor" / "checking18_v2.json").write_text(
+        json.dumps(xv_c18_report, indent=2), encoding="utf-8"
+    )
+    (root / "results" / "round_3" / "cross_vendor" / "cross_vendor_blindness.json").write_text(
+        json.dumps(xv_blind_doc, indent=2), encoding="utf-8"
     )
 
 
 def run_self_test() -> int:
-    """Prove clean fixture passes with 0 findings and 36/36 planted mutations fail loudly."""
+    """Prove clean fixture passes with 0 findings and 40/40 planted mutations fail loudly."""
     with tempfile.TemporaryDirectory(prefix="bt_vtest_clean_") as td:
         root = Path(td)
         _build_clean_synthetic_workspace(root)
         clean_findings = verify_all(
             root=root,
-            report_path=root / "docs" / "reports" / "round2-report.html",
+            results_dir=Path("results/round_3"),
+            cross_vendor_dir=Path("results/round_3/cross_vendor"),
+            report_path=Path("docs/reports/round3-report.html"),
         )
         if clean_findings:
             for f in clean_findings:
@@ -1386,7 +1771,7 @@ def run_self_test() -> int:
                 .read_text(encoding="utf-8")
                 .replace(
                     '<div data-dim="12" data-score="8.5" '
-                    'data-band="front" data-round="Round 2">Dim 12</div>',
+                    'data-band="front" data-round="Round 3">Dim 12</div>',
                     "",
                 ),
                 encoding="utf-8",
@@ -1412,7 +1797,7 @@ def run_self_test() -> int:
                 (r / "docs/scorecard/blindtrial-adversarial-scorecard.html")
                 .read_text(encoding="utf-8")
                 .replace(
-                    'data-dim="3" data-score="7.5" data-band="front" data-round="Round 2"',
+                    'data-dim="3" data-score="7.5" data-band="front" data-round="Round 3"',
                     'data-dim="3" data-score="7.5" data-band="front" data-round="Round 0"',
                 ),
                 encoding="utf-8",
@@ -1493,10 +1878,10 @@ def run_self_test() -> int:
             "look_budget",
             lambda r: (r / "protocol/look_ledger.tsv").write_text(
                 (r / "protocol/look_ledger.tsv").read_text(encoding="utf-8")
-                + "C03\t2026-12-14\tround_2\tchecking_18\tsighted\tabc1234\t"
-                + "results/round_2/checking18.json\tp\to\n"
-                + "C04\t2026-12-14\tround_2\tchecking_18\tsighted\tabc1234\t"
-                + "results/round_2/checking18.json\tp\to\n",
+                + "C04\t2026-12-14\tround_3\tchecking_18\tsighted\tabc1234\t"
+                + "results/round_3/checking18.json\tp\to\n"
+                + "C05\t2026-12-14\tround_3\tchecking_18\tsighted\tabc1234\t"
+                + "results/round_3/checking18.json\tp\to\n",
                 encoding="utf-8",
             ),
         ),
@@ -1510,8 +1895,8 @@ def run_self_test() -> int:
         (
             "m18_json_missing_git_commit",
             "json_provenance",
-            lambda r: (r / "results/round_2/checking18.json").write_text(
-                (r / "results/round_2/checking18.json")
+            lambda r: (r / "results/round_3/checking18.json").write_text(
+                (r / "results/round_3/checking18.json")
                 .read_text(encoding="utf-8")
                 .replace('"git_commit": "abc1234"', '"git_commit": "unknown"'),
                 encoding="utf-8",
@@ -1520,8 +1905,8 @@ def run_self_test() -> int:
         (
             "m19_json_non_strict_backend_spoof",
             "json_strict_backend",
-            lambda r: (r / "results/round_2/checking18.json").write_text(
-                (r / "results/round_2/checking18.json")
+            lambda r: (r / "results/round_3/checking18.json").write_text(
+                (r / "results/round_3/checking18.json")
                 .read_text(encoding="utf-8")
                 .replace('"actual_backend": "bwrap"', '"actual_backend": "subprocess_clean"'),
                 encoding="utf-8",
@@ -1530,8 +1915,8 @@ def run_self_test() -> int:
         (
             "m20_json_token_sum_mismatch",
             "json_token_additivity",
-            lambda r: (r / "results/round_2/checking18.json").write_text(
-                (r / "results/round_2/checking18.json")
+            lambda r: (r / "results/round_3/checking18.json").write_text(
+                (r / "results/round_3/checking18.json")
                 .read_text(encoding="utf-8")
                 .replace('"total_input_tokens": 100', '"total_input_tokens": 999'),
                 encoding="utf-8",
@@ -1541,7 +1926,7 @@ def run_self_test() -> int:
             "m21_status_kill_count_drift",
             "status_json_sync",
             lambda r: (r / "STATUS.md").write_text(
-                "# Status\n**Stage:** v0.4.0\n"
+                "# Status\n**Stage:** v0.5.0\n"
                 "- `H02_differential`: 5/12, 0/6.\n- `H03_probes`: 3/3, 0/3.\n",
                 encoding="utf-8",
             ),
@@ -1550,7 +1935,7 @@ def run_self_test() -> int:
             "m22_playbook_kill_count_drift",
             "playbook_json_sync",
             lambda r: (r / "docs/blindtrial-rounds-playbook.md").write_text(
-                "# Playbook v0.4.0\n"
+                "# Playbook v0.5.0\n"
                 "| H02_differential | 5/12 | 0/6 |\n| H03_probes | 3/3 | 0/3 |\n",
                 encoding="utf-8",
             ),
@@ -1569,7 +1954,7 @@ def run_self_test() -> int:
             "m25_substring_12_vs_2_exploit",
             "status_json_sync",
             lambda r: (r / "STATUS.md").write_text(
-                "# Status\n**Stage:** v0.4.0\n"
+                "# Status\n**Stage:** v0.5.0\n"
                 "- `H02_differential`: 12/12, 0/6.\n- `H03_probes`: 3/3, 0/3.\n",
                 encoding="utf-8",
             ),
@@ -1577,8 +1962,8 @@ def run_self_test() -> int:
         (
             "m26_json_git_dirty_true",
             "json_provenance",
-            lambda r: (r / "results/round_2/checking18.json").write_text(
-                (r / "results/round_2/checking18.json")
+            lambda r: (r / "results/round_3/checking18.json").write_text(
+                (r / "results/round_3/checking18.json")
                 .read_text(encoding="utf-8")
                 .replace('"git_dirty": false', '"git_dirty": true'),
                 encoding="utf-8",
@@ -1587,8 +1972,8 @@ def run_self_test() -> int:
         (
             "m27_json_non_strict_mode_checking",
             "json_strict_backend",
-            lambda r: (r / "results/round_2/checking18.json").write_text(
-                (r / "results/round_2/checking18.json")
+            lambda r: (r / "results/round_3/checking18.json").write_text(
+                (r / "results/round_3/checking18.json")
                 .read_text(encoding="utf-8")
                 .replace(
                     '"isolation_mode": "strict_container"',
@@ -1601,8 +1986,8 @@ def run_self_test() -> int:
         (
             "m28_json_arm_error_nonzero",
             "json_arm_errors",
-            lambda r: (r / "results/round_2/checking18.json").write_text(
-                (r / "results/round_2/checking18.json")
+            lambda r: (r / "results/round_3/checking18.json").write_text(
+                (r / "results/round_3/checking18.json")
                 .read_text(encoding="utf-8")
                 .replace('"error_count": 0', '"error_count": 2'),
                 encoding="utf-8",
@@ -1646,20 +2031,20 @@ def run_self_test() -> int:
         (
             "m32_em_dash_progress_doc",
             "em_dash",
-            lambda r: (r / "docs/progress/round2-note.md").write_text(
-                "# Round 2 Note\nBad \u2014 em dash here.\n", encoding="utf-8"
+            lambda r: (r / "docs/progress/round3-note.md").write_text(
+                "# Round 3 Note\nBad \u2014 em dash here.\n", encoding="utf-8"
             ),
         ),
         (
             "m33_missing_round_report_html",
             "missing_deliverable",
-            lambda r: (r / "docs/reports/round2-report.html").unlink(),
+            lambda r: (r / "docs/reports/round3-report.html").unlink(),
         ),
         (
             "m34_json_discriminability_additivity",
             "json_discriminability_additivity",
-            lambda r: (r / "results/round_2/checking18.json").write_text(
-                (r / "results/round_2/checking18.json")
+            lambda r: (r / "results/round_3/checking18.json").write_text(
+                (r / "results/round_3/checking18.json")
                 .read_text(encoding="utf-8")
                 .replace(
                     '"total_discriminability_seconds": 0.2',
@@ -1671,8 +2056,8 @@ def run_self_test() -> int:
         (
             "m35_report_json_sync",
             "report_json_sync",
-            lambda r: (r / "docs/reports/round2-report.html").write_text(
-                (r / "docs/reports/round2-report.html")
+            lambda r: (r / "docs/reports/round3-report.html").write_text(
+                (r / "docs/reports/round3-report.html")
                 .read_text(encoding="utf-8")
                 .replace("<td>2/12</td>", "<td>9/12</td>"),
                 encoding="utf-8",
@@ -1681,13 +2066,46 @@ def run_self_test() -> int:
         (
             "m36_json_nondisc_mismatch",
             "json_calibration",
-            lambda r: (r / "results/round_2/checking18.json").write_text(
-                (r / "results/round_2/checking18.json")
+            lambda r: (r / "results/round_3/checking18.json").write_text(
+                (r / "results/round_3/checking18.json")
                 .read_text(encoding="utf-8")
                 .replace(
                     '"non_discriminating_convictions": 0',
                     '"non_discriminating_convictions": 3',
                 ),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m37_relative_report_path_sync",
+            "report_json_sync",
+            lambda r: (r / "docs/reports/round3-report.html").write_text(
+                (r / "docs/reports/round3-report.html")
+                .read_text(encoding="utf-8")
+                .replace("<td>3/3</td>", "<td>1/3</td>"),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m38_opaque_receipts_mismatch",
+            "json_opaque_receipts",
+            lambda r: (r / "results/round_3/checking18.json").write_text(
+                (r / "results/round_3/checking18.json")
+                .read_text(encoding="utf-8")
+                .replace(
+                    '"opaque_broker_receipts_verified": 2',
+                    '"opaque_broker_receipts_verified": 99',
+                ),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m39_cross_vendor_blindness_drift",
+            "cross_vendor_sync",
+            lambda r: (r / "results/round_3/cross_vendor/cross_vendor_blindness.json").write_text(
+                (r / "results/round_3/cross_vendor/cross_vendor_blindness.json")
+                .read_text(encoding="utf-8")
+                .replace('"cohens_kappa": 0.0', '"cohens_kappa": 0.99'),
                 encoding="utf-8",
             ),
         ),
@@ -1701,7 +2119,9 @@ def run_self_test() -> int:
             mutate_fn(root)
             got = verify_all(
                 root=root,
-                report_path=root / "docs" / "reports" / "round2-report.html",
+                results_dir=Path("results/round_3"),
+                cross_vendor_dir=Path("results/round_3/cross_vendor"),
+                report_path=Path("docs/reports/round3-report.html"),
             )
             ids = {f.check_id for f in got}
             if expected_id not in ids:
@@ -1709,18 +2129,131 @@ def run_self_test() -> int:
                 return 1
             refused += 1
 
-    print(f"SELF_TEST_OK refused={refused}/{len(mutations)} escapes=0")
+    # m40: verify zero-touch byte-identical generator parity (clean pass + 1-byte drift refusal)
+    gen_script = REPO_ROOT / "tools" / "generate_round_scorecard.py"
+    spec = importlib.util.spec_from_file_location("_bt_gen_self", gen_script)
+    assert spec is not None and spec.loader is not None
+    gen_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gen_mod)
+    with tempfile.TemporaryDirectory(prefix="bt_vtest_m40_generator_") as td:
+        root = Path(td)
+        _build_clean_synthetic_workspace(root)
+        scores_doc = {
+            "active_round": "Round 3",
+            "date": "2026-12-14",
+            "version_tag": "v0.5.0",
+            "release_status": "test",
+            "previous_composite": 8.0,
+            "checking_looks_spent": "4 / 8",
+            "verifier_summary": "40/40 self-test refused",
+            "dimensions": [
+                {
+                    "id": i,
+                    "short_label": f"D{i:02d}",
+                    "name": f"Dim {i}",
+                    "pillar": "isolation_and_speed",
+                    "seat": "Seat 1",
+                    "round0_score": 5.0,
+                    "prev_score": 8.0,
+                    "score": 9.0 if i == 11 else 8.0,
+                    "evidence": "Verified.",
+                }
+                for i in range(1, 13)
+            ],
+            "rivals": [
+                {"id": rid, "label": rid, "scores": [8.0] * 7}
+                for rid in sorted(EXPECTED_RIVALS)
+            ],
+            "history": [
+                {
+                    "round": "Round 3",
+                    "date": "2026-12-14",
+                    "commit": "abc1234",
+                    "looks": "C03",
+                    "composite": 8.08,
+                    "bands": "0/0/12/1",
+                    "milestone": "Clean",
+                    "active": True,
+                }
+            ],
+            "report_highlights": ["Verified."],
+        }
+        (root / "protocol" / "round_scores.json").write_text(
+            json.dumps(scores_doc, indent=2), encoding="utf-8"
+        )
+        chk_p = root / "results" / "round_3" / "checking18.json"
+        bld_p = root / "results" / "round_3" / "building6.json"
+        xv_chk_p = root / "results" / "round_3" / "cross_vendor" / "checking18_v2.json"
+        xv_bl_p = root / "results" / "round_3" / "cross_vendor" / "cross_vendor_blindness.json"
+        sc_p = root / "docs" / "scorecard" / "blindtrial-adversarial-scorecard.html"
+        rep_p = root / "docs" / "reports" / "round3-report.html"
+        rel_link = Path(os.path.relpath(rep_p.resolve(), sc_p.resolve().parent)).as_posix()
+        sc_p.write_text(
+            gen_mod.render_scorecard_html(
+                scores_doc,
+                json.loads(chk_p.read_text(encoding="utf-8")),
+                gen_mod._sha256_prefix(chk_p),
+                report_rel_link=rel_link,
+            ),
+            encoding="utf-8",
+        )
+        rep_p.write_text(
+            gen_mod.render_publication_report_html(
+                scores_doc,
+                json.loads(chk_p.read_text(encoding="utf-8")),
+                json.loads(bld_p.read_text(encoding="utf-8")),
+                gen_mod._sha256_prefix(chk_p),
+                gen_mod._sha256_prefix(bld_p),
+                cross_vendor_checking=json.loads(xv_chk_p.read_text(encoding="utf-8")),
+                cross_vendor_checking_sha=gen_mod._sha256_prefix(xv_chk_p),
+                cross_vendor_blindness=json.loads(xv_bl_p.read_text(encoding="utf-8")),
+            ),
+            encoding="utf-8",
+        )
+        clean_gen = verify_all(
+            root=root,
+            results_dir=Path("results/round_3"),
+            cross_vendor_dir=Path("results/round_3/cross_vendor"),
+            report_path=Path("docs/reports/round3-report.html"),
+        )
+        if clean_gen:
+            for f in clean_gen:
+                print(f.format())
+            print("SELF_TEST_FAIL [m40_clean]: generated workspace failed parity")
+            return 1
+        # Inject 1-character drift in generated Report HTML
+        rep_p.write_text(rep_p.read_text(encoding="utf-8") + " ", encoding="utf-8")
+        got_m40 = verify_all(
+            root=root,
+            results_dir=Path("results/round_3"),
+            cross_vendor_dir=Path("results/round_3/cross_vendor"),
+            report_path=Path("docs/reports/round3-report.html"),
+        )
+        ids_m40 = {f.check_id for f in got_m40}
+        if "generator_parity" not in ids_m40:
+            print(f"SELF_TEST_FAIL [m40_generator_zero_touch_parity]: got {sorted(ids_m40)}")
+            return 1
+        refused += 1
+
+    total_muts = len(mutations) + 1
+    print(f"SELF_TEST_OK refused={refused}/{total_muts} escapes=0")
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="BlindTrial deliverable verifier gate.")
-    parser.add_argument("--self-test", action="store_true", help="Run 36-mutation self-test suite.")
+    parser.add_argument("--self-test", action="store_true", help="Run 40-mutation self-test suite.")
     parser.add_argument(
         "--results-dir",
         type=Path,
-        default=REPO_ROOT / "results" / "round_2",
+        default=REPO_ROOT / "results" / "round_3",
         help="Path to harvested raw JSON directory.",
+    )
+    parser.add_argument(
+        "--cross-vendor-dir",
+        type=Path,
+        default=None,
+        help="Optional path to cross-vendor JSON directory.",
     )
     parser.add_argument(
         "--report-html",
@@ -1734,6 +2267,7 @@ def main(argv: list[str] | None = None) -> int:
     findings = verify_all(
         root=REPO_ROOT,
         results_dir=args.results_dir,
+        cross_vendor_dir=args.cross_vendor_dir,
         report_path=args.report_html,
     )
     if findings:
