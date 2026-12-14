@@ -19,9 +19,9 @@ To prevent prompt overfitting, cutoff tuning, or benchmark leakage across recurs
    - Rationed to at most `2` looks per round and `8` checking looks total before freeze.
    - Exact 95 percent Clopper-Pearson confidence interval at `12/12` kills narrows to `[0.735, 1.000]` (versus `[0.292, 1.000]` on `building_6`), giving real statistical separation while keeping runtime practical under strict network-isolated containers.
 
-3. **Sealed Holdout Bank (`sealed_12`, 12 pipelines: 4 clean + 8 silently buggy):**
-   - Freshly authored post-cutoff tasks stored separately and fingerprinted with Secure Hash Algorithm 256 in `protocol/sealed_holdout_manifest.tsv`.
-   - Remains strictly unopened and unscored across all recursive engineering rounds until the owner signs the Freeze Rule (all Frontier dimensions >= 7.0, verifier passing with 0 findings, and checking look budget respected).
+3. **Sealed Holdout Bank (`sealed_12`, 12 pipelines: 3 clean + 9 silently buggy):**
+   - Freshly authored post-cutoff tasks stored outside `src/` under `holdout_sealed/` (1 clean + 3 silently buggy per domain, bringing the combined 36-pipeline suite to exactly 12 clean + 24 silently buggy) and fingerprinted with Secure Hash Algorithm 256 in `protocol/sealed_holdout_manifest.tsv`.
+   - Remains strictly unopened and unscored across all recursive engineering rounds until the owner signs the Freeze Rule below.
    - Scored exactly once at Freeze with zero post-unseal prompt or code edits.
 
 ## 2. Custody and Contamination Rules

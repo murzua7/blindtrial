@@ -25,10 +25,10 @@ custody_and_rmi:
   max_checking_looks_per_round: 2
   max_checking_looks_total: 8
   sealed_holdout_description: >
-    Twelve freshly authored post-cutoff scientific pipelines (4 clean + 8 silently buggy
+    Twelve freshly authored post-cutoff scientific pipelines (3 clean + 9 silently buggy
     across machine learning, econometrics, and multi-agent accounting models, covering all
-    4 bug families) kept strictly unopened and unscored until an advance-fixed Freeze Rule
-    is signed by the owner.
+    4 bug families, bringing the 36-pipeline suite to exactly 12 clean + 24 buggy) kept
+    strictly unopened and unscored until an advance-fixed Freeze Rule is signed by the owner.
   forbidden_paths:
     - "~/Work/sealed/"
     - "~/Work/macronexus-truth/"
