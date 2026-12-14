@@ -9,6 +9,8 @@ import tempfile
 from dataclasses import asdict
 from pathlib import Path
 
+from blindtrial.auditors.client import ModelClient, build_model_client
+from blindtrial.auditors.runner import ALL_ARMS, compare_auditors
 from blindtrial.benchmark.starter import BenchmarkPair, materialize_starter_benchmark
 from blindtrial.sandbox import CONVICT_EXIT_CODE, IsolationMode, verify_witness
 from blindtrial.semantic_faults import calibrate_auditor
@@ -87,6 +89,49 @@ def _cmd_verify_witness(args: argparse.Namespace) -> int:
     return 1
 
 
+def _cmd_compare(args: argparse.Namespace) -> int:
+    preferred = IsolationMode.SUBPROCESS_CLEAN if args.allow_subprocess_clean else None
+    strict = not args.allow_subprocess_clean
+    arms = tuple(a.strip() for a in str(args.arms).split(",") if a.strip())
+    needs_client = any(a != "H03_probes" for a in arms)
+
+    client: ModelClient | None = None
+    provider_label = "none"
+    model_label = "deterministic"
+    if needs_client:
+        if not args.provider:
+            raise SystemExit("--provider is required whenever LLM-backed arms are selected")
+        client = build_model_client(
+            args.provider,
+            model=args.model,
+            base_url=args.base_url,
+            timeout_seconds=args.timeout,
+        )
+        provider_label = str(args.provider)
+        model_label = str(args.model or f"{args.provider}-default")
+
+    with tempfile.TemporaryDirectory(prefix="blindtrial_compare_") as td:
+        pairs = materialize_starter_benchmark(Path(td))
+        report = compare_auditors(
+            pairs,
+            client=client,
+            arms=arms,
+            max_turns=args.max_turns,
+            preferred_backend=preferred,
+            strict_isolation=strict,
+            provider_label=provider_label,
+            model_label=model_label,
+        )
+    payload = json.dumps(asdict(report), indent=2, sort_keys=True)
+    if args.out:
+        out_path = Path(args.out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(payload + "\n", encoding="utf-8")
+    print(payload)
+    all_clean = all(arm.error_count == 0 and arm.calibration is not None for arm in report.arms)
+    return 0 if all_clean else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="blindtrial",
@@ -113,6 +158,32 @@ def build_parser() -> argparse.ArgumentParser:
     vw.add_argument("--timeout", type=float, default=30.0)
     vw.add_argument("--allow-subprocess-clean", action="store_true")
     vw.set_defaults(func=_cmd_verify_witness)
+
+    cmp_p = sub.add_parser(
+        "compare",
+        help="Run head-to-head comparison of H03, H08, H10, and static LLM-as-a-judge.",
+    )
+    cmp_p.add_argument(
+        "--provider",
+        default=None,
+        help="Model provider: cli:claude, cli:gemini, cli:codex, anthropic, openai, or gemini.",
+    )
+    cmp_p.add_argument("--model", default=None, help="Optional model override for the provider.")
+    cmp_p.add_argument(
+        "--base-url",
+        default=None,
+        help="Optional base URL for OpenAI-compatible HTTP providers.",
+    )
+    cmp_p.add_argument(
+        "--arms",
+        default=",".join(ALL_ARMS),
+        help="Comma-separated list of auditor arms to run.",
+    )
+    cmp_p.add_argument("--max-turns", type=int, default=3)
+    cmp_p.add_argument("--timeout", type=float, default=180.0)
+    cmp_p.add_argument("--out", default=None, help="Optional path to save JSON comparison report.")
+    cmp_p.add_argument("--allow-subprocess-clean", action="store_true")
+    cmp_p.set_defaults(func=_cmd_compare)
     return parser
 
 

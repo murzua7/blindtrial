@@ -381,3 +381,37 @@ class CliModelClient:
             output_tokens=out_tok,
             wall_seconds=wall,
         )
+
+
+def build_model_client(
+    provider: str,
+    *,
+    model: str | None = None,
+    base_url: str | None = None,
+    timeout_seconds: float = 180.0,
+) -> ModelClient:
+    """Construct a swappable ModelClient from a CLI/API provider identifier."""
+    p = provider.strip().lower()
+    if p.startswith("cli:"):
+        tool = p.split(":", 1)[1]
+        return CliModelClient(tool, model=model, timeout_seconds=timeout_seconds)
+    if p == "anthropic":
+        return AnthropicClient(
+            model=model or "claude-sonnet-4-6",
+            timeout_seconds=timeout_seconds,
+        )
+    if p == "openai":
+        return OpenAICompatibleClient(
+            model=model or "gpt-4o-mini",
+            base_url=base_url or "https://api.openai.com/v1",
+            timeout_seconds=timeout_seconds,
+        )
+    if p == "gemini":
+        return GeminiClient(
+            model=model or "gemini-2.5-flash",
+            timeout_seconds=timeout_seconds,
+        )
+    raise ValueError(
+        f"Unsupported provider {provider!r}; expected cli:claude, cli:gemini, cli:codex, "
+        "anthropic, openai, or gemini"
+    )
