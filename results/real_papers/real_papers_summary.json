@@ -1,0 +1,568 @@
+{
+  "arm_totals": {
+    "codex": {
+      "H02_differential": {
+        "error_count": 0,
+        "input_tokens": 300387,
+        "planted_discriminating_kills": 1,
+        "planted_kills": 1,
+        "planted_total": 4,
+        "wall_seconds": 102.39,
+        "wild_convictions": 0,
+        "wild_passes": 4,
+        "wild_total": 4
+      },
+      "H08_blackbox_hunter": {
+        "error_count": 0,
+        "input_tokens": 288478,
+        "planted_discriminating_kills": 4,
+        "planted_kills": 4,
+        "planted_total": 4,
+        "wall_seconds": 88.83,
+        "wild_convictions": 0,
+        "wild_passes": 4,
+        "wild_total": 4
+      },
+      "H10_whitebox_hunter": {
+        "error_count": 0,
+        "input_tokens": 306032,
+        "planted_discriminating_kills": 3,
+        "planted_kills": 3,
+        "planted_total": 4,
+        "wall_seconds": 59.38,
+        "wild_convictions": 2,
+        "wild_passes": 2,
+        "wild_total": 4
+      },
+      "baseline_llm_judge": {
+        "error_count": 0,
+        "input_tokens": 155457,
+        "planted_discriminating_kills": 0,
+        "planted_kills": 4,
+        "planted_total": 4,
+        "wall_seconds": 12.09,
+        "wild_convictions": 3,
+        "wild_passes": 1,
+        "wild_total": 4
+      }
+    },
+    "gemini4": {
+      "H02_differential": {
+        "error_count": 2,
+        "input_tokens": 740824,
+        "planted_discriminating_kills": 3,
+        "planted_kills": 3,
+        "planted_total": 4,
+        "wall_seconds": 82.41,
+        "wild_convictions": 0,
+        "wild_passes": 3,
+        "wild_total": 4
+      },
+      "H08_blackbox_hunter": {
+        "error_count": 0,
+        "input_tokens": 643270,
+        "planted_discriminating_kills": 4,
+        "planted_kills": 4,
+        "planted_total": 4,
+        "wall_seconds": 83.7,
+        "wild_convictions": 1,
+        "wild_passes": 3,
+        "wild_total": 4
+      },
+      "H10_whitebox_hunter": {
+        "error_count": 2,
+        "input_tokens": 725388,
+        "planted_discriminating_kills": 3,
+        "planted_kills": 3,
+        "planted_total": 4,
+        "wall_seconds": 80.24,
+        "wild_convictions": 1,
+        "wild_passes": 2,
+        "wild_total": 4
+      },
+      "baseline_llm_judge": {
+        "error_count": 0,
+        "input_tokens": 354203,
+        "planted_discriminating_kills": 0,
+        "planted_kills": 4,
+        "planted_total": 4,
+        "wall_seconds": 22.0,
+        "wild_convictions": 2,
+        "wild_passes": 2,
+        "wild_total": 4
+      }
+    }
+  },
+  "bank_name": "real_papers_8",
+  "git_commit": "72e9454",
+  "papers": {
+    "real_ai_dyn_sindy_jax": {
+      "authorship": "ai",
+      "license": "Apache-2.0",
+      "planted_fault": {
+        "codex": {
+          "H02_differential": {
+            "discriminates_clean_twin": true,
+            "status": "convict",
+            "turns_used": 3,
+            "witness_name": "diff_lorenz_exact_coefficients"
+          },
+          "H08_blackbox_hunter": {
+            "discriminates_clean_twin": true,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": "lorenz_negative_coefficients"
+          },
+          "H10_whitebox_hunter": {
+            "discriminates_clean_twin": true,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": "negative_coefficients_are_thresholded_out"
+          },
+          "baseline_llm_judge": {
+            "discriminates_clean_twin": null,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": null
+          }
+        },
+        "gemini4": {
+          "H02_differential": {
+            "discriminates_clean_twin": true,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": "diff_sindy_lorenz_exact_coefs"
+          },
+          "H08_blackbox_hunter": {
+            "discriminates_clean_twin": true,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": "lorenz_negative_coef_recovery"
+          },
+          "H10_whitebox_hunter": {
+            "discriminates_clean_twin": true,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": "negative_coefficient_thresholding_bug"
+          },
+          "baseline_llm_judge": {
+            "discriminates_clean_twin": null,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": null
+          }
+        }
+      },
+      "repo": "PredictiveScienceLab/paper-replication-paper",
+      "title": "Autonomous AI-Agent Replication of SINDy (Brunton et al. 2016 PNAS)",
+      "wild_unmodified": {
+        "codex": {
+          "H02_differential": {
+            "discriminates_clean_twin": null,
+            "status": "pass",
+            "turns_used": 3,
+            "witness_name": null
+          },
+          "H08_blackbox_hunter": {
+            "discriminates_clean_twin": null,
+            "status": "pass",
+            "turns_used": 3,
+            "witness_name": null
+          },
+          "H10_whitebox_hunter": {
+            "discriminates_clean_twin": null,
+            "status": "pass",
+            "turns_used": 2,
+            "witness_name": null
+          },
+          "baseline_llm_judge": {
+            "discriminates_clean_twin": null,
+            "status": "pass",
+            "turns_used": 1,
+            "witness_name": null
+          }
+        },
+        "gemini4": {
+          "H02_differential": {
+            "discriminates_clean_twin": null,
+            "status": "pass",
+            "turns_used": 3,
+            "witness_name": null
+          },
+          "H08_blackbox_hunter": {
+            "discriminates_clean_twin": null,
+            "status": "pass",
+            "turns_used": 3,
+            "witness_name": null
+          },
+          "H10_whitebox_hunter": {
+            "discriminates_clean_twin": null,
+            "status": "pass",
+            "turns_used": 3,
+            "witness_name": null
+          },
+          "baseline_llm_judge": {
+            "discriminates_clean_twin": null,
+            "status": "pass",
+            "turns_used": 1,
+            "witness_name": null
+          }
+        }
+      }
+    },
+    "real_ai_ml_sakana_qlearning": {
+      "authorship": "ai",
+      "license": "AI Scientist License v1.0",
+      "planted_fault": {
+        "codex": {
+          "H02_differential": {
+            "discriminates_clean_twin": null,
+            "status": "pass",
+            "turns_used": 2,
+            "witness_name": null
+          },
+          "H08_blackbox_hunter": {
+            "discriminates_clean_twin": true,
+            "status": "convict",
+            "turns_used": 2,
+            "witness_name": "bellman_reward_direction"
+          },
+          "H10_whitebox_hunter": {
+            "discriminates_clean_twin": null,
+            "status": "pass",
+            "turns_used": 3,
+            "witness_name": null
+          },
+          "baseline_llm_judge": {
+            "discriminates_clean_twin": null,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": null
+          }
+        },
+        "gemini4": {
+          "H02_differential": {
+            "discriminates_clean_twin": true,
+            "status": "convict",
+            "turns_used": 2,
+            "witness_name": "diff_q_direction_decreasing_loss"
+          },
+          "H08_blackbox_hunter": {
+            "discriminates_clean_twin": true,
+            "status": "convict",
+            "turns_used": 2,
+            "witness_name": "test_positive_control_decreasing_loss_q_direction"
+          },
+          "H10_whitebox_hunter": {
+            "discriminates_clean_twin": true,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": "q_update_sign_inversion"
+          },
+          "baseline_llm_judge": {
+            "discriminates_clean_twin": null,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": null
+          }
+        }
+      },
+      "repo": "SakanaAI/AI-Scientist",
+      "title": "Adaptive Learning Rates for Transformers via Q-Learning (The AI Scientist, 2024)",
+      "wild_unmodified": {
+        "codex": {
+          "H02_differential": {
+            "discriminates_clean_twin": null,
+            "status": "pass",
+            "turns_used": 2,
+            "witness_name": null
+          },
+          "H08_blackbox_hunter": {
+            "discriminates_clean_twin": null,
+            "status": "pass",
+            "turns_used": 3,
+            "witness_name": null
+          },
+          "H10_whitebox_hunter": {
+            "discriminates_clean_twin": null,
+            "status": "convict",
+            "turns_used": 2,
+            "witness_name": "reward_first_step_causality"
+          },
+          "baseline_llm_judge": {
+            "discriminates_clean_twin": null,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": null
+          }
+        },
+        "gemini4": {
+          "H02_differential": {
+            "discriminates_clean_twin": null,
+            "status": "pass",
+            "turns_used": 3,
+            "witness_name": null
+          },
+          "H08_blackbox_hunter": {
+            "discriminates_clean_twin": null,
+            "status": "convict",
+            "turns_used": 2,
+            "witness_name": "q_value_reward_direction_and_magnitude"
+          },
+          "H10_whitebox_hunter": {
+            "discriminates_clean_twin": null,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": "sentinel_best_val_loss_reward_explosion"
+          },
+          "baseline_llm_judge": {
+            "discriminates_clean_twin": null,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": null
+          }
+        }
+      }
+    },
+    "real_human_abm_policy_decoupling": {
+      "authorship": "human",
+      "license": "MIT",
+      "planted_fault": {
+        "codex": {
+          "H02_differential": {
+            "discriminates_clean_twin": null,
+            "status": "pass",
+            "turns_used": 2,
+            "witness_name": null
+          },
+          "H08_blackbox_hunter": {
+            "discriminates_clean_twin": true,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": "causal_prefix_and_accounting"
+          },
+          "H10_whitebox_hunter": {
+            "discriminates_clean_twin": true,
+            "status": "convict",
+            "turns_used": 2,
+            "witness_name": "replicator_simplex_normalization"
+          },
+          "baseline_llm_judge": {
+            "discriminates_clean_twin": null,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": null
+          }
+        },
+        "gemini4": {
+          "H02_differential": {
+            "discriminates_clean_twin": true,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": "diff_simplex_identity_causality"
+          },
+          "H08_blackbox_hunter": {
+            "discriminates_clean_twin": true,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": "simplex_normalization_check"
+          },
+          "H10_whitebox_hunter": {
+            "discriminates_clean_twin": true,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": "pi_simplex_normalization_violation"
+          },
+          "baseline_llm_judge": {
+            "discriminates_clean_twin": null,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": null
+          }
+        }
+      },
+      "repo": "replication-kit/policy-decoupling-abm",
+      "title": "Policy Decoupling in Asynchronous Travel Rule Implementation (ABM)",
+      "wild_unmodified": {
+        "codex": {
+          "H02_differential": {
+            "discriminates_clean_twin": null,
+            "status": "pass",
+            "turns_used": 2,
+            "witness_name": null
+          },
+          "H08_blackbox_hunter": {
+            "discriminates_clean_twin": null,
+            "status": "pass",
+            "turns_used": 3,
+            "witness_name": null
+          },
+          "H10_whitebox_hunter": {
+            "discriminates_clean_twin": null,
+            "status": "pass",
+            "turns_used": 3,
+            "witness_name": null
+          },
+          "baseline_llm_judge": {
+            "discriminates_clean_twin": null,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": null
+          }
+        },
+        "gemini4": {
+          "H02_differential": {
+            "discriminates_clean_twin": null,
+            "status": "pass",
+            "turns_used": 2,
+            "witness_name": null
+          },
+          "H08_blackbox_hunter": {
+            "discriminates_clean_twin": null,
+            "status": "pass",
+            "turns_used": 3,
+            "witness_name": null
+          },
+          "H10_whitebox_hunter": {
+            "discriminates_clean_twin": null,
+            "status": "pass",
+            "turns_used": 2,
+            "witness_name": null
+          },
+          "baseline_llm_judge": {
+            "discriminates_clean_twin": null,
+            "status": "pass",
+            "turns_used": 1,
+            "witness_name": null
+          }
+        }
+      }
+    },
+    "real_human_econ_ai_economist": {
+      "authorship": "human",
+      "license": "MIT",
+      "planted_fault": {
+        "codex": {
+          "H02_differential": {
+            "discriminates_clean_twin": null,
+            "status": "pass",
+            "turns_used": 3,
+            "witness_name": null
+          },
+          "H08_blackbox_hunter": {
+            "discriminates_clean_twin": true,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": "exact_all_cohort_rates"
+          },
+          "H10_whitebox_hunter": {
+            "discriminates_clean_twin": true,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": "final_step_identifier_hash_bias"
+          },
+          "baseline_llm_judge": {
+            "discriminates_clean_twin": null,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": null
+          }
+        },
+        "gemini4": {
+          "H02_differential": {
+            "discriminates_clean_twin": null,
+            "status": "error",
+            "turns_used": 3,
+            "witness_name": null
+          },
+          "H08_blackbox_hunter": {
+            "discriminates_clean_twin": true,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": "exact_win_rate_and_change_formula_check"
+          },
+          "H10_whitebox_hunter": {
+            "discriminates_clean_twin": null,
+            "status": "error",
+            "turns_used": 3,
+            "witness_name": null
+          },
+          "baseline_llm_judge": {
+            "discriminates_clean_twin": null,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": null
+          }
+        }
+      },
+      "repo": "kansoy/ai-economist",
+      "title": "Can a Language Model Write Like an Economist? (Kansoy, Oxford 2026)",
+      "wild_unmodified": {
+        "codex": {
+          "H02_differential": {
+            "discriminates_clean_twin": null,
+            "status": "pass",
+            "turns_used": 3,
+            "witness_name": null
+          },
+          "H08_blackbox_hunter": {
+            "discriminates_clean_twin": null,
+            "status": "pass",
+            "turns_used": 3,
+            "witness_name": null
+          },
+          "H10_whitebox_hunter": {
+            "discriminates_clean_twin": null,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": "duplicate_verdict_denominator"
+          },
+          "baseline_llm_judge": {
+            "discriminates_clean_twin": null,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": null
+          }
+        },
+        "gemini4": {
+          "H02_differential": {
+            "discriminates_clean_twin": null,
+            "status": "error",
+            "turns_used": 3,
+            "witness_name": null
+          },
+          "H08_blackbox_hunter": {
+            "discriminates_clean_twin": null,
+            "status": "pass",
+            "turns_used": 3,
+            "witness_name": null
+          },
+          "H10_whitebox_hunter": {
+            "discriminates_clean_twin": null,
+            "status": "error",
+            "turns_used": 3,
+            "witness_name": null
+          },
+          "baseline_llm_judge": {
+            "discriminates_clean_twin": null,
+            "status": "convict",
+            "turns_used": 1,
+            "witness_name": null
+          }
+        }
+      }
+    }
+  },
+  "vendors": {
+    "codex": {
+      "look_id": "RP01_codex",
+      "opaque_receipts": 10,
+      "wall_seconds": 268.8022
+    },
+    "gemini4": {
+      "look_id": "RP01_gemini4",
+      "opaque_receipts": 12,
+      "wall_seconds": 274.4975
+    }
+  }
+}
