@@ -1,0 +1,148 @@
+[
+  {
+    "authorship": "human",
+    "commit_sha": "70b40a88a3ebeed6ed3ff46ea0466ed607d08f31",
+    "files": [
+      {
+        "bytes": 1069,
+        "git_blob_sha": "222fe67cb774f8b0f90ccfcc43274b1c49e9b9ae",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 552,
+        "git_blob_sha": "9d873bc7f8212c41c459e95ea7fe3ba37ea9441d",
+        "local_relpath": "upstream/CITATION.cff",
+        "upstream_path": "CITATION.cff"
+      },
+      {
+        "bytes": 13844,
+        "git_blob_sha": "a41e473b59ac3ab18711a2de8e72cbc6807fec57",
+        "local_relpath": "upstream/code/01_main_results.py",
+        "upstream_path": "code/01_main_results.py"
+      },
+      {
+        "bytes": 59290,
+        "git_blob_sha": "b11f564888ec3aac8714b92b14047143e8840cbb",
+        "local_relpath": "upstream/data/test_metadata.jsonl",
+        "upstream_path": "data/test_metadata.jsonl"
+      },
+      {
+        "bytes": 254872,
+        "git_blob_sha": "f4514bac0007b4b96621999ab32bbff497107d19",
+        "local_relpath": "upstream/data/run1_verdicts.jsonl",
+        "upstream_path": "data/run1_verdicts.jsonl"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "Can a Language Model Write Like an Economist? (Fatih Kansoy, University of Oxford, 2026)",
+    "repo": "kansoy/ai-economist",
+    "slug": "human_econ_ai_economist",
+    "url": "https://github.com/kansoy/ai-economist"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "62cf6652a7a31e42ee516dbc1db6c97a42889d56",
+    "files": [
+      {
+        "bytes": 1074,
+        "git_blob_sha": "6d5ad245c4a1e10631bc556d6f2e26781b720c5b",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 3402,
+        "git_blob_sha": "e6007fbb9a40db60fae5bb539c983fa6008b037f",
+        "local_relpath": "upstream/README.md",
+        "upstream_path": "README.md"
+      },
+      {
+        "bytes": 7766,
+        "git_blob_sha": "c083c78f80893cf6261614f2be318ce9057957fc",
+        "local_relpath": "upstream/src/abm.py",
+        "upstream_path": "src/abm.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "Policy Decoupling in Asynchronous Travel Rule Implementation (ABM)",
+    "repo": "replication-kit/policy-decoupling-abm",
+    "slug": "human_abm_policy_decoupling",
+    "url": "https://github.com/replication-kit/policy-decoupling-abm"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "22eb79b747d6df6cef821d495b5e99996c9771ee",
+    "files": [
+      {
+        "bytes": 4256,
+        "git_blob_sha": "edddbf153e9a4dd4204e309e824fdbf05c74c8e7",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 1255,
+        "git_blob_sha": "027c5ef438e415e6aa07d7331e7fd31385bd8310",
+        "local_relpath": "upstream/q_learning_agent.py",
+        "upstream_path": "example_papers/rl_lr_adaptation/q_learning_agent.py"
+      },
+      {
+        "bytes": 28841,
+        "git_blob_sha": "8c4643931459875b45c536207d066baf96067d10",
+        "local_relpath": "upstream/experiment.py",
+        "upstream_path": "example_papers/rl_lr_adaptation/experiment.py"
+      },
+      {
+        "bytes": 2524,
+        "git_blob_sha": "9ed750e7485a281d470a3fa44e90b7bf11b59cc6",
+        "local_relpath": "upstream/review.txt",
+        "upstream_path": "example_papers/rl_lr_adaptation/review.txt"
+      }
+    ],
+    "license": "The AI Scientist Source Code License v1.0",
+    "paper_title": "Adaptive Learning Rates for Transformers via Q-Learning (The AI Scientist, Sakana AI / Lu et al. 2024)",
+    "repo": "SakanaAI/AI-Scientist",
+    "slug": "ai_ml_sakana_qlearning",
+    "url": "https://github.com/SakanaAI/AI-Scientist"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "e030a7b5dc625acb7cfc1b9b5630161b7a4a1ed2",
+    "files": [
+      {
+        "bytes": 11361,
+        "git_blob_sha": "b8d4763d83b7a3383e89b6a7bdd72e630b8eaa92",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 340,
+        "git_blob_sha": "90142290dd8aa3cb793f920c769a04ff333a5d1b",
+        "local_relpath": "upstream/sindy_jax/__init__.py",
+        "upstream_path": "case_studies/run_1/sindy/src/sindy_jax/__init__.py"
+      },
+      {
+        "bytes": 2662,
+        "git_blob_sha": "70bd4eb2c7c26b78ee36f482a05cbc58e2b72456",
+        "local_relpath": "upstream/sindy_jax/core.py",
+        "upstream_path": "case_studies/run_1/sindy/src/sindy_jax/core.py"
+      },
+      {
+        "bytes": 1777,
+        "git_blob_sha": "618d87f9d60ede273a9f758fceaec7d96e77a14a",
+        "local_relpath": "upstream/sindy_jax/systems.py",
+        "upstream_path": "case_studies/run_1/sindy/src/sindy_jax/systems.py"
+      },
+      {
+        "bytes": 46729,
+        "git_blob_sha": "38565afa59e3d57373211e2420fa5ff94e6c304b",
+        "local_relpath": "upstream/sindy_jax/targets.py",
+        "upstream_path": "case_studies/run_1/sindy/src/sindy_jax/targets.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "Autonomous AI-Agent Replication of SINDy (Brunton, Proctor & Kutz 2016 PNAS; PredictiveScienceLab run_1/sindy)",
+    "repo": "PredictiveScienceLab/paper-replication-paper",
+    "slug": "ai_dyn_sindy_jax",
+    "url": "https://github.com/PredictiveScienceLab/paper-replication-paper"
+  }
+]

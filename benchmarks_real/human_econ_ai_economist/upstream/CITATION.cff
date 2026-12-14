@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+title: "Can a Language Model Write Like an Economist?"
+message: "If you use this replication package or code, please cite the working paper."
+type: software
+version: "2026.12.04"
+authors:
+  - family-names: Kansoy
+    given-names: Fatih
+    affiliation: University of Oxford
+date-released: 2026-12-04
+url: "https://fatih.ai/ai_economist.pdf"
+repository-code: "https://github.com/kansoy/ai-economist"
+keywords:
+  - large language models
+  - academic writing
+  - adversarial training
+  - peer review
+  - claim verification
+license: MIT
