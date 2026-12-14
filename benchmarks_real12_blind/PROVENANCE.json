@@ -1,0 +1,320 @@
+[
+  {
+    "authorship": "human",
+    "commit_sha": "ce1154ec7d5235eee046f28875c3dd8421f11d45",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 1069,
+        "git_blob_sha": "b92e2f58659b494d7949d4db904381e199a2e2f8",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 4984,
+        "git_blob_sha": "a6fffcdbe5344832fe96f0baca52c1ac0b707d2a",
+        "local_relpath": "upstream/temperature_scaling.py",
+        "upstream_path": "temperature_scaling.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "On Calibration of Modern Neural Networks (Guo et al., ICML 2017)",
+    "repo": "gpleiss/temperature_scaling",
+    "slug": "bh01_guo_ece",
+    "url": "https://github.com/gpleiss/temperature_scaling"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "3ccd9f4dea577a04d3d2b557f259aac08badbd81",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 11356,
+        "git_blob_sha": "f49a4e16e68b128803cc2dcea614603632b04eac",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 3335,
+        "git_blob_sha": "dc206a180c822eaf3bc8524a63b127aeb1e60fe7",
+        "local_relpath": "upstream/metrics.py",
+        "upstream_path": "rliable/metrics.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "Deep Reinforcement Learning at the Edge of the Statistical Precipice (Agarwal et al., NeurIPS 2021)",
+    "repo": "google-research/rliable",
+    "slug": "bh02_agarwal_rliable",
+    "url": "https://github.com/google-research/rliable"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "be331ddc96894854565cf657a70c959a5e75a8c2",
+    "domain": "econometrics",
+    "files": [
+      {
+        "bytes": 1120,
+        "git_blob_sha": "7aba9d0f5d0b8680ce6462e28c361fda30c0c2a2",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 3795,
+        "git_blob_sha": "3fdc97222090434ee9416cbc0b937983a151a5ea",
+        "local_relpath": "upstream/_inequality.py",
+        "upstream_path": "quantecon/_inequality.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "Quantitative Economics with Python: Inequality & Lorenz Curve (Sargent & Stachurski, QuantEcon)",
+    "repo": "QuantEcon/QuantEcon.py",
+    "slug": "bh03_quantecon_gini",
+    "url": "https://github.com/QuantEcon/QuantEcon.py"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "5df4e095fac07684a05c495bd72d3424f7c68c9c",
+    "domain": "econometrics",
+    "files": [
+      {
+        "bytes": 1084,
+        "git_blob_sha": "558870702fa539764c1efba5028240066b9c960e",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 58917,
+        "git_blob_sha": "50f65172a0ed980cebf17418acf54377f78101e8",
+        "local_relpath": "upstream/kalman_filter.py",
+        "upstream_path": "filterpy/kalman/kalman_filter.py"
+      },
+      {
+        "bytes": 14251,
+        "git_blob_sha": "108a3ae9fb5ff8b3d11588473f3d1d4f0318880c",
+        "local_relpath": "upstream/helpers.py",
+        "upstream_path": "filterpy/common/helpers.py"
+      },
+      {
+        "bytes": 32355,
+        "git_blob_sha": "e8274423ee390b4007d9785ccf5966378cfc95f0",
+        "local_relpath": "upstream/stats.py",
+        "upstream_path": "filterpy/stats/stats.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "Kalman and Bayesian Filters in Python (Labbe, FilterPy)",
+    "repo": "rlabbe/filterpy",
+    "slug": "bh04_labbe_kalman",
+    "url": "https://github.com/rlabbe/filterpy"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "7bc720e951fe422b8f8814aa5aa1b64121d26b4c",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 1081,
+        "git_blob_sha": "3d89960112452062baf36bb13d43a92028fc0f0e",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 2730,
+        "git_blob_sha": "afd82cc573777421cfec2437a402539a82b70203",
+        "local_relpath": "upstream/engine.py",
+        "upstream_path": "micrograd/engine.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "micrograd: Tiny Scalar-Valued Reverse-Mode Autograd Engine (Karpathy)",
+    "repo": "karpathy/micrograd",
+    "slug": "bh05_karpathy_micrograd",
+    "url": "https://github.com/karpathy/micrograd"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "c285edbf5f66c6a99758dda3e8a75513b6dd1cc5",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 11358,
+        "git_blob_sha": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 8756,
+        "git_blob_sha": "f659199dda0cbd0fd2f20e2f914b5f0e35d03a02",
+        "local_relpath": "upstream/_regression.py",
+        "upstream_path": "optax/losses/_regression.py"
+      },
+      {
+        "bytes": 7462,
+        "git_blob_sha": "6c64d3359229f237be2cf915aa8b761032b8e0fe",
+        "local_relpath": "upstream/utils.py",
+        "upstream_path": "optax/_src/utils.py"
+      },
+      {
+        "bytes": 12536,
+        "git_blob_sha": "5c32bb04b3042f08e9b5b5b3a6c437219becfb0d",
+        "local_relpath": "upstream/base.py",
+        "upstream_path": "optax/_src/base.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "Optax: Composable Gradient Processing and Losses in JAX (DeepMind)",
+    "repo": "google-deepmind/optax",
+    "slug": "bh06_deepmind_optax_huber",
+    "url": "https://github.com/google-deepmind/optax"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "ec2f40ff47d6f463cd0685c8e4484b1baa49010e",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 11357,
+        "git_blob_sha": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 7318,
+        "git_blob_sha": "17525e9ec04e9900f71cf7f9548aa31de80837bf",
+        "local_relpath": "upstream/best_program.py",
+        "upstream_path": "examples/algotune/psd_cone_projection/best_program.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "OpenEvolve AlgoTune: AI-Evolved PSD Cone Projection Solver (Apache-2.0)",
+    "repo": "algorithmicsuperintelligence/openevolve",
+    "slug": "ba01_openevolve_psd",
+    "url": "https://github.com/algorithmicsuperintelligence/openevolve"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "ec2f40ff47d6f463cd0685c8e4484b1baa49010e",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 11357,
+        "git_blob_sha": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 11236,
+        "git_blob_sha": "43d4ec2b546e510adb1202fc53fa80bed9f8fec5",
+        "local_relpath": "upstream/best_program.py",
+        "upstream_path": "examples/algotune/fft_convolution/best_program.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "OpenEvolve AlgoTune: AI-Evolved Linear FFT Convolution Solver (Apache-2.0)",
+    "repo": "algorithmicsuperintelligence/openevolve",
+    "slug": "ba02_openevolve_fftconv",
+    "url": "https://github.com/algorithmicsuperintelligence/openevolve"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "800d85a93d9ef1367baa84bef893cccdc086ee29",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 1570,
+        "git_blob_sha": "bd0e8e6ff5bba15436d7af4bd2deb07fc9b30e98",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 29317,
+        "git_blob_sha": "f51cad4fb6f2f2f309054eb47338a8acae7b7f5f",
+        "local_relpath": "upstream/solve.py",
+        "upstream_path": "examples/applications/alphaevolve_math_benchmark/circle_packing/results/best/solve.py"
+      }
+    ],
+    "license": "BSD-3-Clause",
+    "paper_title": "LLM4AD_Next: AI-Discovered Circle Packing Exact Primal Simplex LP Solver (BSD-3-Clause)",
+    "repo": "Optima-CityU/LLM4AD_Next",
+    "slug": "ba03_llm4ad_circle_lp",
+    "url": "https://github.com/Optima-CityU/LLM4AD_Next"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "a43fd88270e5a38f1e0dda1e7d834f7d7b58f85b",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 11357,
+        "git_blob_sha": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 4014,
+        "git_blob_sha": "19ee0eb2fef3e956a74da9cefaf1b989d83867e8",
+        "local_relpath": "upstream/evaluate.py",
+        "upstream_path": "problems/alphaevolve_math_problems/autocorrelation_problems/first_autocorr_ineq/input/evaluate.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "CodeEvolve / AlphaEvolve: First Autocorrelation Inequality C1 Evaluator (Apache-2.0)",
+    "repo": "inter-science/codeevolve",
+    "slug": "ba04_codeevolve_c1",
+    "url": "https://github.com/inter-science/codeevolve"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "a43fd88270e5a38f1e0dda1e7d834f7d7b58f85b",
+    "domain": "agent_based_model",
+    "files": [
+      {
+        "bytes": 11357,
+        "git_blob_sha": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 5751,
+        "git_blob_sha": "e12517753721cf8ba3d93e223d2f0b220e0018c1",
+        "local_relpath": "upstream/evaluate.py",
+        "upstream_path": "problems/eoh-problems/bp_online/input/evaluate.py"
+      },
+      {
+        "bytes": 888,
+        "git_blob_sha": "f2dc970cd4b959c9cb5fb0e99bdd658ce8936aa0",
+        "local_relpath": "upstream/init_program.py",
+        "upstream_path": "problems/eoh-problems/bp_online/input/src/init_program.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "CodeEvolve / EoH: Online Bin Packing Stream Evaluator and Best-Fit Heuristic (Apache-2.0)",
+    "repo": "inter-science/codeevolve",
+    "slug": "ba05_codeevolve_bponline",
+    "url": "https://github.com/inter-science/codeevolve"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "7c12898f5d7627af403e3aca643af76199fb5c20",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 11337,
+        "git_blob_sha": "456e53742c2559a96f834c77daafd58c895db5cb",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 12360,
+        "git_blob_sha": "a86c4419699e51e0a8d44afe041f9713725d7934",
+        "local_relpath": "upstream/StrongInit.py",
+        "upstream_path": "Results/SecondAutoCorrIneq/programs/StrongInit.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "ThetaEvolve: Test-Time RL Autoconvolution C2 Gradient Constructor (Apache-2.0)",
+    "repo": "ypwang61/ThetaEvolve",
+    "slug": "ba06_thetaevolve_c2",
+    "url": "https://github.com/ypwang61/ThetaEvolve"
+  }
+]
