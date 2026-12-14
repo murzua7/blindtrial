@@ -131,3 +131,6 @@ def test_calibrate_auditor_exposes_rubber_stamp_versus_real_auditor(tmp_path: Pa
     assert real.false_positive_rate == 0.0
     assert real.ci_high == 1.0
     assert real.ci_low < 0.25  # small n=2 properly exposes huge uncertainty!
+
+    with pytest.raises(RuntimeError, match="returned ERROR"):
+        calibrate_auditor("broken_runner", lambda _p: VerdictStatus.ERROR, cases)

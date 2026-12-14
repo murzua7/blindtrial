@@ -229,13 +229,23 @@ def calibrate_auditor(
         fam = case.family.value
         family_totals[fam] = family_totals.get(fam, 0) + 1
         verdict = auditor_fn(case.faulty_repo)
+        if verdict == VerdictStatus.ERROR:
+            raise RuntimeError(
+                f"Auditor {auditor_name!r} returned ERROR on fault case {case.name!r}; "
+                "refusing to silently score broken infrastructure as a missed bug"
+            )
         if verdict == VerdictStatus.CONVICT:
             killed += 1
             family_hits[fam] = family_hits.get(fam, 0) + 1
 
     clean_fp = 0
     for repo in clean_repos:
-        if auditor_fn(repo) == VerdictStatus.CONVICT:
+        clean_verdict = auditor_fn(repo)
+        if clean_verdict == VerdictStatus.ERROR:
+            raise RuntimeError(
+                f"Auditor {auditor_name!r} returned ERROR on clean repo {repo.name!r}"
+            )
+        if clean_verdict == VerdictStatus.CONVICT:
             clean_fp += 1
 
     total = len(fault_cases)
