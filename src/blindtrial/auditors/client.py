@@ -280,6 +280,56 @@ class GeminiClient:
         )
 
 
+def _parse_codex_jsonl(raw: str) -> tuple[str, int, int]:
+    """Parse `codex exec --json` JSONL events, failing loud if any tool was executed."""
+    last_message = ""
+    in_tok = 0
+    out_tok = 0
+    forbidden_items = {"command_execution", "file_change", "mcp_tool_call", "web_search"}
+    for line in raw.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(ev, dict):
+            continue
+        ev_type = ev.get("type")
+        if ev_type == "item.completed":
+            item = ev.get("item")
+            if isinstance(item, dict):
+                item_type = str(item.get("type", ""))
+                if item_type in forbidden_items:
+                    raise RuntimeError(
+                        f"Headless codex attempted forbidden tool {item_type!r} "
+                        "during zero-tool completion"
+                    )
+                if item_type == "agent_message":
+                    last_message = str(item.get("text", ""))
+        elif ev_type == "turn.completed":
+            usage = ev.get("usage")
+            if isinstance(usage, dict):
+                in_tok += int(usage.get("input_tokens", 0))
+                out_tok += int(usage.get("output_tokens", 0))
+    if not last_message:
+        raise RuntimeError("Headless codex emitted no agent_message in JSONL stream")
+    return last_message, in_tok, out_tok
+
+
+def _format_cli_error(tool: str, returncode: int, stdout: str, stderr: str) -> str:
+    raw = (stderr or stdout).strip()
+    if tool in {"claude", "gemini"} and stdout.strip().startswith("{"):
+        try:
+            parsed = json.loads(stdout.strip())
+        except json.JSONDecodeError:
+            parsed = None
+        if isinstance(parsed, dict) and parsed.get("result"):
+            raw = str(parsed["result"]).strip()
+    return f"CLI {tool} exited {returncode}: {raw[:320]}"
+
+
 class CliModelClient:
     """Headless subscription CLI client (`claude`, `gemini`, or `codex`) with zero file access."""
 
@@ -312,6 +362,7 @@ class CliModelClient:
         t0 = time.monotonic()
         # Run strictly in an EMPTY temp dir so no agentic CLI can peek at target files!
         with tempfile.TemporaryDirectory(prefix="bt_cli_empty_") as empty_dir:
+            env = dict(os.environ)
             if self.tool == "claude":
                 cmd = [
                     binary,
@@ -319,6 +370,8 @@ class CliModelClient:
                     "--no-session-persistence",
                     "--tools",
                     "",
+                    "--settings",
+                    '{"disableAllHooks": true}',
                     "--output-format",
                     "json",
                     "--system-prompt",
@@ -328,20 +381,39 @@ class CliModelClient:
                     cmd.extend(["--model", self.model])
                 stdin_text = user
             elif self.tool == "gemini":
+                env["GEMINI_CLI_TRUST_WORKSPACE"] = "true"
                 cmd = [binary, "-p", "", "-e", "", "--output-format", "json"]
                 if self.model:
                     cmd.extend(["-m", self.model])
                 stdin_text = f"SYSTEM INSTRUCTIONS:\n{system}\n\nUSER PROMPT:\n{user}"
             else:
-                cmd = [binary, "exec", "--skip-git-repo-check", "--sandbox", "read-only", "-"]
+                cmd = [
+                    binary,
+                    "exec",
+                    "--ephemeral",
+                    "--ignore-user-config",
+                    "--ignore-rules",
+                    "--skip-git-repo-check",
+                    "--sandbox",
+                    "read-only",
+                    "--cd",
+                    empty_dir,
+                    "--json",
+                    "-",
+                ]
                 if self.model:
                     cmd.extend(["-m", self.model])
-                stdin_text = f"SYSTEM INSTRUCTIONS:\n{system}\n\nUSER PROMPT:\n{user}"
+                stdin_text = (
+                    "TOOL POLICY: Do NOT invoke shell commands or file tools; "
+                    "reply directly with the requested JSON object.\n\n"
+                    f"SYSTEM INSTRUCTIONS:\n{system}\n\nUSER PROMPT:\n{user}"
+                )
 
             proc = subprocess.run(
                 cmd,
                 input=stdin_text,
                 cwd=empty_dir,
+                env=env,
                 capture_output=True,
                 text=True,
                 timeout=self.timeout_seconds,
@@ -350,15 +422,16 @@ class CliModelClient:
             wall = time.monotonic() - t0
             if proc.returncode != 0:
                 raise RuntimeError(
-                    f"CLI {self.tool} exited {proc.returncode}: "
-                    f"{(proc.stderr or proc.stdout).strip()[:280]}"
+                    _format_cli_error(self.tool, proc.returncode, proc.stdout, proc.stderr)
                 )
 
         raw = proc.stdout.strip()
         in_tok = 0
         out_tok = 0
         text = raw
-        if self.tool in {"claude", "gemini"}:
+        if self.tool == "codex":
+            text, in_tok, out_tok = _parse_codex_jsonl(raw)
+        elif self.tool in {"claude", "gemini"}:
             try:
                 parsed = json.loads(raw)
             except json.JSONDecodeError:
