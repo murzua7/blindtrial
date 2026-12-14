@@ -1,0 +1,176 @@
+"""Pure domain contracts, provenance hashing, and fail-loud numeric validation.
+
+Dependencies point strictly inward: this module imports only the Python standard library.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+from dataclasses import asdict, dataclass, field
+from enum import StrEnum
+from pathlib import Path
+from typing import Any
+
+
+class DomainKind(StrEnum):
+    MACHINE_LEARNING = "machine_learning"
+    ECONOMETRICS = "econometrics"
+    AGENT_BASED_MODEL = "agent_based_model"
+
+
+class FailureClass(StrEnum):
+    NULL_SURVIVAL = "null_survival"
+    SYMMETRY_VIOLATION = "symmetry_violation"
+    HOLDOUT_LEAKAGE = "holdout_leakage"
+    IDENTITY_VIOLATION = "identity_violation"
+    POSITIVE_CONTROL_FAILURE = "positive_control_failure"
+
+
+class VerdictStatus(StrEnum):
+    PASS = "pass"
+    CONVICT = "convict"
+    INCONCLUSIVE = "inconclusive"
+    ERROR = "error"
+
+
+def assert_finite_mapping(metrics: dict[str, Any], context: str = "metrics") -> dict[str, float]:
+    """Validate that every numeric metric is finite; fail loud on NaN, Inf, or non-numeric."""
+    if not isinstance(metrics, dict) or not metrics:
+        raise ValueError(f"{context} must be a non-empty mapping")
+    cleaned: dict[str, float] = {}
+    for key, value in metrics.items():
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError(f"{context}[{key!r}] must be a finite number, got {value!r}")
+        fval = float(value)
+        if not math.isfinite(fval):
+            raise ValueError(f"{context}[{key!r}] is non-finite ({fval!r}); silent NaN/Inf refused")
+        cleaned[str(key)] = fval
+    return cleaned
+
+
+def hash_text(text: str) -> str:
+    """Return canonical SHA-256 hex digest of UTF-8 text."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def hash_file(path: Path) -> str:
+    """Return SHA-256 hex digest of a file's raw bytes."""
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(65536), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def hash_directory(root: Path) -> str:
+    """Return deterministic SHA-256 digest over all relative file paths and contents under root."""
+    if not root.is_dir():
+        raise FileNotFoundError(f"Directory does not exist: {root}")
+    digest = hashlib.sha256()
+    ignore_parts = {"__pycache__", ".git", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
+    files = sorted(
+        p for p in root.rglob("*") if p.is_file() and not (set(p.parts) & ignore_parts)
+    )
+    for file_path in files:
+        rel = file_path.relative_to(root).as_posix()
+        digest.update(rel.encode("utf-8"))
+        digest.update(b"\x00")
+        digest.update(hash_file(file_path).encode("ascii"))
+        digest.update(b"\n")
+    return digest.hexdigest()
+
+
+@dataclass(frozen=True)
+class ExperimentContract:
+    """Short human-approved scientific contract approved without reading source code."""
+
+    name: str
+    domain: DomainKind
+    methods_summary: str
+    primary_metric: str
+    is_time_series: bool = False
+    is_scale_invariant: bool = False
+    disambiguated_rules: tuple[str, ...] = ()
+    leakage_tolerance: float = 0.0
+    numeric_tolerance: float = 1e-8
+    timeout_seconds: float = 30.0
+
+    def __post_init__(self) -> None:
+        if not self.name.strip():
+            raise ValueError("Contract name must be non-empty")
+        if not self.primary_metric.strip():
+            raise ValueError("primary_metric must be non-empty")
+        if len(self.disambiguated_rules) > 5:
+            raise ValueError(
+                "disambiguated_rules is capped at 5 choices to protect human review time"
+            )
+        if not math.isfinite(self.leakage_tolerance) or self.leakage_tolerance < 0.0:
+            raise ValueError("leakage_tolerance must be finite and >= 0")
+        if not math.isfinite(self.numeric_tolerance) or self.numeric_tolerance < 0.0:
+            raise ValueError("numeric_tolerance must be finite and >= 0")
+        if not math.isfinite(self.timeout_seconds) or self.timeout_seconds <= 0.0:
+            raise ValueError("timeout_seconds must be finite and > 0")
+
+    def content_hash(self) -> str:
+        payload = json.dumps(asdict(self), sort_keys=True, separators=(",", ":"))
+        return hash_text(payload)
+
+
+@dataclass(frozen=True)
+class WitnessScript:
+    """Minimal standalone falsification script claiming one concrete failure class."""
+
+    name: str
+    failure_class: FailureClass
+    code: str
+    description: str
+
+    def __post_init__(self) -> None:
+        if not self.name.strip():
+            raise ValueError("Witness name must be non-empty")
+        if not self.code.strip():
+            raise ValueError("Witness script code must be non-empty")
+
+    def content_hash(self) -> str:
+        return hash_text(f"{self.failure_class.value}\n{self.code}")
+
+
+@dataclass(frozen=True)
+class ReplayVerdict:
+    """Deterministic result of replaying a witness or probe inside an isolated environment."""
+
+    witness_name: str
+    failure_class: FailureClass
+    status: VerdictStatus
+    backend: str
+    network_isolated: bool
+    reproducible_double_replay: bool
+    exit_code: int
+    repo_hash: str
+    witness_hash: str
+    metrics: dict[str, float] = field(default_factory=dict)
+    detail: str = ""
+    wall_seconds: float = 0.0
+
+
+@dataclass(frozen=True)
+class AuditCertificate:
+    """Machine-readable audit record binding contract, repo hash, verdicts, and known limits."""
+
+    contract_name: str
+    contract_hash: str
+    repo_hash: str
+    overall_status: VerdictStatus
+    verdicts: tuple[ReplayVerdict, ...]
+    calibration_kill_rate: float | None = None
+    calibration_ci_low: float | None = None
+    calibration_ci_high: float | None = None
+    unverified_boundaries: tuple[str, ...] = (
+        "Does not prove scientific correctness of formulas approved in the contract.",
+        "Does not guarantee absence of finite statistical drift at untested production scales.",
+    )
+
+    def to_json(self) -> str:
+        return json.dumps(asdict(self), indent=2, sort_keys=True) + "\n"

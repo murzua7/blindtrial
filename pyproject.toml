@@ -1,0 +1,39 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "blindtrial"
+version = "0.1.0"
+description = "Auditing agent-written scientific code without reading code: deterministic isolated witnesses, causal-collapse probes, and pipeline-level semantic fault calibration."
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [{ name = "Matias Urzua" }]
+keywords = ["scientific-computing", "verification", "code-auditing", "reproducibility"]
+dependencies = []
+
+[project.optional-dependencies]
+benchmark = ["numpy>=1.26"]
+dev = ["pytest>=8.0", "ruff>=0.6", "mypy>=1.11", "numpy>=1.26"]
+
+[project.scripts]
+blindtrial = "blindtrial.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/blindtrial"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
