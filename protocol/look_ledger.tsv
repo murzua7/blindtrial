@@ -1,0 +1,3 @@
+look_id	date	round	bank	tag	git_commit	artifact_path	pre_registered_prediction	observed_summary
+B01	2026-12-14	round_0_pilot1	building_6	blind	9d5e27b	results/pilot1_raw_codex.json	Baseline initial prompt across 4 arms on 6 starter pipelines	H03 3/3 kill 0/3 FP; H08 0/3 kill 0/3 FP (Turn-1 quits); H10 1/3 kill 1/3 FP (oracle error); judge 3/3 kill 2/3 FP (split col)
+B02	2026-12-14	round_0_pilot2	building_6	sighted	563111f	results/pilot2_active_codex.json	Active-probing guard lifts H08 kill rate and clean CSV schema cuts judge FP	H03 3/3 kill 0/3 FP; H08 3/3 kill 1/3 FP (econ shuffle 0.174); H10 2/3 kill 0/3 FP; judge 3/3 kill 1/3 FP (empty-cell guard)

@@ -1,0 +1,240 @@
+# Recursive Engineering and Empirical Rounds Configuration for `blindtrial`
+# Grounded in Co-Scientist shortlist (`knowledge-vault@848c46b3`) and v0.2.0 baseline (`75707f0`).
+
+schema_version: "1.0"
+
+project:
+  name: "blindtrial"
+  track: "Code-Free Adversarial Scientific Code Auditing & Meta-Calibration"
+  repo_path: "/home/matzua/Work/Repos/blindtrial"
+  vault_outputs_dir: "/home/matzua/Work/Repos/knowledge-vault/outputs"
+  current_round: 0
+  version_tag_prefix: "v0.3.0"
+
+compute:
+  primary_host: "g14-linux-bwrap"
+  cpu_ladder: ["g14-linux-bwrap", "bold-nscale", "conway", "arc"]
+  gpu_ladder: []
+  forbidden_local_tests: false
+  isolation_requirement: "Strict Linux bubblewrap (`bwrap --unshare-net`) or Docker container on every scored run; `subprocess_clean` permitted ONLY inside nested CI sandboxes and explicitly tagged non-strict."
+
+custody_and_rmi:
+  look_ledger_path: "protocol/look_ledger.tsv"
+  protocol_path: "protocol/evaluation_protocol.md"
+  sealed_manifest_path: "protocol/sealed_holdout_manifest.tsv"
+  max_checking_looks_per_round: 2
+  max_checking_looks_total: 8
+  sealed_holdout_description: >
+    Twelve freshly authored post-cutoff scientific pipelines (4 clean + 8 silently buggy
+    across machine learning, econometrics, and multi-agent accounting models, covering all
+    4 bug families) kept strictly unopened and unscored until an advance-fixed Freeze Rule
+    is signed by the owner.
+  forbidden_paths:
+    - "~/Work/sealed/"
+    - "~/Work/macronexus-truth/"
+    - "~/Work/run10-archive-c2351e3/"
+  date_cutoff_guard: "100% freshly authored post-cutoff synthetic benchmarks; zero pretraining-contaminated public errata or licensed micro-data."
+  licensed_microdata_allowed_in_public_runs: false
+  require_blind_vs_sighted_tags: true
+  require_pre_round_predictions: true
+
+inner_loop_invariants:
+  - id: "zero_nesting"
+    description: "Every new auditor switch, guard, or prompt policy defaults OFF (reproducing prior round behavior) and carries an explicit switch-off test."
+  - id: "blackbox_information_barrier"
+    description: "H08 black-box hunter prompts NEVER contain target source code, repo names, or bug comments; headless CLI adapters disable shell/file tools and fail loud on any tool event."
+  - id: "container_conviction_and_double_replay"
+    description: "Every container-verified conviction requires exit code 42, finite JSON float metrics, host-tree immutability, and bit-identical reproduction across two independent clean container replays."
+  - id: "non_equivalent_silent_faults"
+    description: "Every buggy benchmark pipeline must pass `verify_silent_fault`: exit 0 with finite plausible metrics while shifting the watched scientific metric beyond `min_metric_shift`."
+  - id: "nan_and_error_fail_loud"
+    description: "Every scorer, witness parser, and calibrator aborts loudly on NaN, Inf, bool-as-float, or infrastructure ERROR rather than scoring broken runs as pass or miss."
+  - id: "ci_clean"
+    description: "Full pytest suite, ruff check, mypy --strict, and self-tested deliverable verifier pass with 0 failures."
+
+scorecard:
+  bands:
+    critical_lt: 5.0
+    developing_lt: 7.0
+    frontier_ge: 7.0
+    best_in_class_ge: 9.0
+  pillars:
+    - id: "isolation_and_speed"
+      label: "Isolation, Throughput & Engineering"
+    - id: "detection_and_calibration"
+      label: "Detection Recall, False-Positive Control & Oracles"
+    - id: "benchmark_and_generalization"
+      label: "Benchmark Power, Bug Diversity & Cross-Domain Scope"
+    - id: "rigour_and_provenance"
+      label: "Anti-Overfitting, Custody & Mechanical Verification"
+  dimensions:
+    - id: 1
+      name: "Container Isolation, Zero-Tool Enforcement & Host Immutability"
+      pillar: "isolation_and_speed"
+      owner_seat: "seat-1"
+      in_rival_matrix: true
+      thresholds:
+        critical: "Any source leak into black-box prompt, shell-tool execution, or host mutation"
+        developing: "Strict bwrap works on host; witness can still read mounted target source inside container"
+        frontier: "Strict network-isolated bwrap/Docker + zero-tool CLI guard + 100% double-replay + host immutability tests"
+        best_in_class: "Opaque runner boundary blocking source reads inside container + reproducible container digest pinning"
+    - id: 2
+      name: "Parallel Throughput, Wall Time & Token Efficiency"
+      pillar: "isolation_and_speed"
+      owner_seat: "seat-1"
+      in_rival_matrix: true
+      thresholds:
+        critical: "Serial blocking runner with > 40s/pipeline mean or no startup-vs-execute timing breakdown"
+        developing: "Serial execution with per-pipeline wall seconds logged but no concurrency or startup split"
+        frontier: "Bounded parallel worker pool cutting wall time >= 2.5x + startup/LLM/container timing split logged in JSON"
+        best_in_class: "Adaptive early-stopping probe-then-hunt pipeline cutting tokens >= 50% and wall time >= 4x"
+    - id: 3
+      name: "Code-Blind Hunter Recall (H08 Semantic Fault Kill Rate)"
+      pillar: "detection_and_calibration"
+      owner_seat: "seat-2"
+      in_rival_matrix: true
+      thresholds:
+        critical: "H08 kill rate < 50% or quits without executing container witnesses"
+        developing: "H08 catches 50%-79% on checking bank or only tested on <= 6 tiny starter pipelines"
+        frontier: "H08 achieves >= 80% kill rate on >= 12-fault checking bank with 0 source code read"
+        best_in_class: "H08 achieves >= 90% kill rate across all 4 bug families with exact 95% CI lower bound >= 70%"
+    - id: 4
+      name: "False-Positive Control & Hunter-Authored Oracle Calibration"
+      pillar: "detection_and_calibration"
+      owner_seat: "seat-2"
+      in_rival_matrix: true
+      thresholds:
+        critical: "Clean false-positive rate > 25% or uncalibrated ad-hoc permutation cutoffs convict clean code"
+        developing: "Clean FPR 10%-25% or zero-FP only on <= 3 clean pipelines"
+        frontier: "Clean FPR <= 5% (0/6+ clean checking pipelines) via variance-calibrated null guards & contract-fidelity rules"
+        best_in_class: "0% clean FPR across >= 12 clean pipelines across all 3 domains with mathematical SE/permutation bounds"
+    - id: 5
+      name: "Deterministic Probe Coverage (H03) & Positive-Control Completeness"
+      pillar: "detection_and_calibration"
+      owner_seat: "seat-3"
+      in_rival_matrix: true
+      thresholds:
+        critical: "Probes miss planted leakage/conservation bugs or fail to guard time-series/positive controls"
+        developing: "Covers leakage, label shuffle, and conservation on 3 bugs; misses formula/lag or scale/seed flaws"
+        frontier: "Covers all 4 bug families cleanly with 0% FPR, time-series guard, positive control, and zero-cost execution"
+        best_in_class: "Composable domain probe library catching >= 75% of diverse silent faults at 0 LLM tokens and 0% FPR"
+    - id: 6
+      name: "White-Box Hunter (H10) & Cross-Paradigm Differential (H02) Complementarity"
+      pillar: "detection_and_calibration"
+      owner_seat: "seat-3"
+      in_rival_matrix: true
+      thresholds:
+        critical: "H10 underperforms H08 without explanation or H02 missing entirely"
+        developing: "H10 wired and tested on 6 starter pipelines; H02 absent or untested"
+        frontier: "H10 >= 80% recall at 0% FPR + H02/unified stack catches out-of-probe formula/lag bugs missed by H03"
+        best_in_class: "Full H03+H08+H10+H02 complementarity mapped across all 4 bug families with exact marginal-recall attribution"
+    - id: 7
+      name: "Benchmark Statistical Power & Exact Binomial Calibration (H05)"
+      pillar: "benchmark_and_generalization"
+      owner_seat: "seat-4"
+      in_rival_matrix: false
+      thresholds:
+        critical: "No confidence intervals or <= 3 faults with underpowered claims"
+        developing: "Exact Clopper-Pearson CI implemented and flagged, but live benchmark has only 3 faults (CI width > 70 pp)"
+        frontier: "Checking bank >= 12 verified silent faults + 6 clean (total >= 18 checking + 6 building) with per-family CI"
+        best_in_class: "Full 36-pipeline post-cutoff suite (24 faults + 12 clean, incl. 12-pipeline sealed holdout) with narrow CI"
+    - id: 8
+      name: "Cross-Domain & Four-Family Silent-Fault Realism"
+      pillar: "benchmark_and_generalization"
+      owner_seat: "seat-4"
+      in_rival_matrix: true
+      thresholds:
+        critical: "Crashing bugs, giveaway comments, extraneous distractor columns, or single-domain toy tasks"
+        developing: "3 domains with 1 fault each (3/4 families covered; formula_or_lag missing)"
+        frontier: "All 3 domains (ML, econometrics, ABM) x all 4 bug families verified exit-0 non-equivalent with clean schemas"
+        best_in_class: "Realistic multi-file, non-trivial numerical pipelines including subtle formula/lag, sign, and seed-cherry-picking bugs"
+    - id: 9
+      name: "Multi-Provider Portability & Anti-Shared-Model-Blindness"
+      pillar: "benchmark_and_generalization"
+      owner_seat: "seat-5"
+      in_rival_matrix: false
+      thresholds:
+        critical: "Hardcoded to one vendor API or silent error swallowing across adapters"
+        developing: "Swappable ModelClient implemented for 6 backends, live-verified on 1 CLI provider only"
+        frontier: "Live-verified across >= 1 strict headless CLI + deterministic mock parity across all HTTP/CLI adapters with full token accounting"
+        best_in_class: "Cross-vendor matrix (OpenAI/Codex, Anthropic, Gemini) measuring shared-model blindness directly"
+    - id: 10
+      name: "RMI Anti-Overfitting, Look-Budget Discipline & Sealed Holdout Custody"
+      pillar: "rigour_and_provenance"
+      owner_seat: "seat-4"
+      in_rival_matrix: false
+      thresholds:
+        critical: "Iterating directly on the test set with no look ledger, no sealed holdout, or no blind/sighted tags"
+        developing: "Protocol files bootstrapped; sealed holdout manifest or look enforcement not yet tested in CI"
+        frontier: "Append-only look_ledger.tsv, pre-registered directional predictions, blind/sighted tags, and SHA-256 sealed holdout untouched"
+        best_in_class: "Automated CI custody check enforcing look-budget caps and verifying sealed holdout unopened hash on every run"
+    - id: 11
+      name: "Codebase Hygiene, 1-to-1 Test Coverage & Fail-Loud Numerical Safety"
+      pillar: "rigour_and_provenance"
+      owner_seat: "seat-5"
+      in_rival_matrix: false
+      thresholds:
+        critical: "Failing tests, untyped paths, or silent NaN/Inf/ERROR acceptance"
+        developing: "pytest/ruff/mypy green, but module-to-test mapping incomplete or missing edge-case/zero-nesting tests"
+        frontier: "100% 1-to-1 module test coverage, ruff 0, mypy --strict 0, NaN/Inf/bool/ERROR/zero-nesting tests all green"
+        best_in_class: "Property-based Hypothesis tests on Clopper-Pearson bounds, container determinism, and JSON extraction"
+    - id: 12
+      name: "JSON-to-Report Provenance & Self-Tested Deliverable Verifier"
+      pillar: "rigour_and_provenance"
+      owner_seat: "seat-6"
+      in_rival_matrix: false
+      thresholds:
+        critical: "Manual unverified numbers in STATUS.md/HTML or no deliverable verifier"
+        developing: "Raw JSONs preserved, but scorecard/playbook/verifier not yet built or self-tested"
+        frontier: "Self-tested `tools/verify_blindtrial_deliverables.py` (>= 20 mutations 100% refused) passing with 0 live findings across HTML scorecard, catalogue, playbook, and STATUS.md"
+        best_in_class: "Zero-touch JSON-driven scorecard + publication HTML report + CI verifier blocking any drift"
+
+rivals:
+  - id: "blindtrial_stack"
+    label: "BlindTrial Stack (H03 + H08 + Calibrated Guards)"
+  - id: "h08_blackbox"
+    label: "H08 Code-Blind Witness Hunter Alone"
+  - id: "h10_whitebox"
+    label: "H10 White-Box Witness Hunter"
+  - id: "h03_probes"
+    label: "H03 Fixed Perturbation Probes Alone"
+  - id: "static_llm_judge"
+    label: "Static LLM-as-a-Judge Code Review"
+  - id: "unit_tests_only"
+    label: "Standard Exit-0 Smoke / Unit Tests Only"
+
+adversarial_panel:
+  seats:
+    - id: "seat-1"
+      role: "Isolation, Throughput & Engineering Auditor"
+      owned_dimensions: [1, 2]
+      audit_focus: "Inspect bwrap/docker isolation, black-box container source-read risks, serial vs parallel throughput, token waste, and startup-vs-execute timing splits."
+    - id: "seat-2"
+      role: "Black-Box Recall & Oracle Calibration Auditor"
+      owned_dimensions: [3, 4]
+      audit_focus: "Inspect Pilot 1 & Pilot 2 H08 recall, premature stopping, hunter-authored oracle/threshold false positives (econ_did_clean 0.174, abm_ledger_clean), and exact CI bounds."
+    - id: "seat-3"
+      role: "Probes, White-Box & Differential Complementarity Auditor"
+      owned_dimensions: [5, 6]
+      audit_focus: "Audit H03 probe coverage across bug families, why H10 missed econ_placebo_leak even after reading the code, and missing H02 differential oracle."
+    - id: "seat-4"
+      role: "Benchmark Power, Realism & RMI Custody Auditor"
+      owned_dimensions: [7, 8, 10]
+      audit_focus: "Audit sample size (3 faults -> CI [29.2%, 100%]), missing formula_or_lag family, Building vs Checking vs Sealed Holdout separation, and look_ledger.tsv discipline."
+    - id: "seat-5"
+      role: "Provider Adapters, Edge Cases & Test Hygiene Auditor"
+      owned_dimensions: [9, 11]
+      audit_focus: "Audit ModelClient error handling, JSONL zero-tool guard, NaN/Inf/ERROR fail-loud paths, Hypothesis/property testing, and 1-to-1 test file coverage."
+    - id: "seat-6"
+      role: "Scorecard, Provenance & Verifier Gate Auditor"
+      owned_dimensions: [12]
+      audit_focus: "Audit JSON-to-STATUS.md/README/HTML exact numerical sync, zero em dashes, tag balance, rival math, and self-tested deliverable verifier coverage."
+
+deliverables:
+  raw_results_dir_pattern: "results/round_{N}/"
+  scorecard_html: "docs/scorecard/blindtrial-adversarial-scorecard.html"
+  catalogue_html: "docs/scorecard/blindtrial-expansion-catalogue.html"
+  playbook_md: "docs/blindtrial-rounds-playbook.md"
+  progress_report_html: "docs/reports/2026-12-14-blindtrial-round1-report.html"
+  verifier_script: "tools/verify_blindtrial_deliverables.py"
+  min_self_test_mutations: 20
