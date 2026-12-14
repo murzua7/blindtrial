@@ -127,6 +127,50 @@ def _bwrap_python_exec(python_bin: str) -> str:
     return str(p.resolve())
 
 
+_BWRAP_FORBIDDEN_RO_ROOTS: frozenset[str] = frozenset(
+    {
+        "/",
+        "/bin",
+        "/sbin",
+        "/lib",
+        "/lib64",
+        "/etc",
+        "/home",
+        "/root",
+        "/tmp",
+        "/var",
+        "/opt",
+        "/usr",
+        "/proc",
+        "/sys",
+        "/dev",
+        "/run",
+    }
+)
+
+
+def _is_safe_extra_ro_bind(cand: Path) -> bool:
+    """Reject broad system, temp, or user-home root directories from extra bwrap RO mounts."""
+    try:
+        resolved = cand.resolve()
+    except OSError:
+        return False
+    norm = str(resolved)
+    if norm in _BWRAP_FORBIDDEN_RO_ROOTS or norm.startswith("/usr"):
+        return False
+    if str(cand) in _BWRAP_FORBIDDEN_RO_ROOTS or str(cand).startswith("/usr"):
+        return False
+    try:
+        home = Path.home().resolve()
+        if resolved == home or resolved == home.parent or home.is_relative_to(resolved):
+            return False
+    except (OSError, RuntimeError):
+        pass
+    if len(resolved.parts) < 3:
+        return False
+    return cand.exists()
+
+
 def _bwrap_extra_ro_binds(python_bin: str) -> list[str]:
     """Mount non-/usr virtualenvs read-only inside bwrap when python_bin lives outside /usr."""
     binds: list[str] = []
@@ -142,7 +186,8 @@ def _bwrap_extra_ro_binds(python_bin: str) -> list[str]:
         raw_target = os.readlink(p_cur)
         nxt = Path(raw_target) if os.path.isabs(raw_target) else (p_cur.parent / raw_target)
         if nxt.parent.exists():
-            candidates.append(nxt.parent.parent if nxt.parent.name == "bin" else nxt.parent)
+            hop_root = nxt.parent.parent if nxt.parent.name == "bin" else nxt.parent
+            candidates.append(hop_root)
         p_cur = nxt
     for raw in (python_bin, sys.prefix, sys.base_prefix):
         resolved = Path(raw).resolve()
@@ -151,7 +196,7 @@ def _bwrap_extra_ro_binds(python_bin: str) -> list[str]:
         candidates.append(resolved)
     for cand in candidates:
         s = str(cand)
-        if not s.startswith("/usr") and cand.exists() and s not in seen:
+        if _is_safe_extra_ro_bind(cand) and s not in seen:
             seen.add(s)
             binds.extend(["--ro-bind", s, s])
     return binds

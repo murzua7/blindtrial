@@ -1,0 +1,853 @@
+{
+  "cross_vendor_disc": {
+    "arms": {
+      "H08_blackbox_hunter": {
+        "cohens_kappa": 0.404,
+        "cohens_kappa_valid_only": 0.404,
+        "joint_kills": 26,
+        "observed_agreement": 0.775,
+        "only_vendor_a": [
+          "h01_kansoy_ai_economist"
+        ],
+        "only_vendor_b": [
+          "a06_sakana_aug_grokking",
+          "a16_psl_pinn1_run1",
+          "a17_psl_pinn1_run2",
+          "h02_repe_policy_decoupling",
+          "h03_ballinari_aipw",
+          "h04_dubach_polymarket",
+          "h06_chen_humaneval_passk",
+          "h07_salimans_es_adam"
+        ],
+        "shared_misses": [
+          "a10_sakana_multistyle_gpt",
+          "a19_psl_pinn2_run1",
+          "h05_mishkin_smoothness",
+          "h10_jiang_npc_gzip",
+          "h16_gerber_diffdiff_dr"
+        ],
+        "total_faults": 40,
+        "union_kills": 35,
+        "valid_fault_count": 40,
+        "vendor_a_error_count": 0,
+        "vendor_a_error_faults": [],
+        "vendor_a_kills": 27,
+        "vendor_b_error_count": 2,
+        "vendor_b_error_faults": [],
+        "vendor_b_kills": 34
+      },
+      "H10_whitebox_hunter": {
+        "cohens_kappa": 0.1667,
+        "cohens_kappa_valid_only": 0.2438,
+        "joint_kills": 28,
+        "observed_agreement": 0.75,
+        "only_vendor_a": [
+          "h01_kansoy_ai_economist",
+          "h10_jiang_npc_gzip"
+        ],
+        "only_vendor_b": [
+          "a01_sakana_rl_lr",
+          "a06_sakana_aug_grokking",
+          "a08_sakana_mdl_grokking",
+          "a15_psl_pift_run3",
+          "a19_psl_pinn2_run1",
+          "a20_psl_pinn2_run3",
+          "h02_repe_policy_decoupling",
+          "h06_chen_humaneval_passk"
+        ],
+        "shared_misses": [
+          "a10_sakana_multistyle_gpt",
+          "h16_gerber_diffdiff_dr"
+        ],
+        "total_faults": 40,
+        "union_kills": 38,
+        "valid_fault_count": 38,
+        "vendor_a_error_count": 1,
+        "vendor_a_error_faults": [
+          "h02_repe_policy_decoupling"
+        ],
+        "vendor_a_kills": 30,
+        "vendor_b_error_count": 2,
+        "vendor_b_error_faults": [
+          "h01_kansoy_ai_economist"
+        ],
+        "vendor_b_kills": 36
+      },
+      "baseline_llm_judge": {
+        "cohens_kappa": 0.0,
+        "cohens_kappa_valid_only": 0.0,
+        "joint_kills": 39,
+        "observed_agreement": 0.975,
+        "only_vendor_a": [],
+        "only_vendor_b": [
+          "h14_villaverde_taming"
+        ],
+        "shared_misses": [],
+        "total_faults": 40,
+        "union_kills": 40,
+        "valid_fault_count": 40,
+        "vendor_a_error_count": 0,
+        "vendor_a_error_faults": [],
+        "vendor_a_kills": 39,
+        "vendor_b_error_count": 0,
+        "vendor_b_error_faults": [],
+        "vendor_b_kills": 40
+      }
+    },
+    "bank_name": "real_papers_40",
+    "vendor_a": "cli:codex:cli:codex-default",
+    "vendor_b": "cli:agy:gemini-4-hydrogen-low"
+  },
+  "cross_vendor_raw": {
+    "H08_blackbox_hunter": {
+      "both_raw": 36,
+      "codex_raw": 37,
+      "gemini4_raw": 39,
+      "shared_misses_raw": [],
+      "union_raw": 40,
+      "union_raw_ci95": [
+        91.2,
+        100.0
+      ]
+    },
+    "H10_whitebox_hunter": {
+      "both_raw": 35,
+      "codex_raw": 36,
+      "gemini4_raw": 39,
+      "shared_misses_raw": [],
+      "union_raw": 40,
+      "union_raw_ci95": [
+        91.2,
+        100.0
+      ]
+    },
+    "baseline_llm_judge": {
+      "both_raw": 39,
+      "codex_raw": 39,
+      "gemini4_raw": 40,
+      "shared_misses_raw": [],
+      "union_raw": 40,
+      "union_raw_ci95": [
+        91.2,
+        100.0
+      ]
+    }
+  },
+  "forensic": {
+    "confirmed_wild_bugs": {
+      "a01_sakana_rl_lr": {
+        "authorship": "ai",
+        "file": "experiment.py:415,531",
+        "summary": "best_val_loss=1e9 sentinel injects spurious +1e9 step-0 reward and +1e8 Q-value spike even on rising losses"
+      },
+      "a10_sakana_multistyle_gpt": {
+        "authorship": "ai",
+        "file": "experiment.py:248-252",
+        "summary": "GPT.forward computes style_logits from final future token x[:, -1, :] and modulates all earlier positions 0..T-2"
+      },
+      "h01_kansoy_ai_economist": {
+        "authorship": "human",
+        "file": "01_main_results.py:44",
+        "summary": "change() divides step-72 minus step-0 votes by totals[0] instead of rate(72)-rate(0) when abstentions differ"
+      },
+      "h05_mishkin_smoothness": {
+        "authorship": "human",
+        "file": "smoothness.py:38",
+        "summary": "logistic_hessian omits / len(y) while logistic_loss and logistic_grad divide by len(y) (40x error on data.csv)"
+      },
+      "h10_jiang_npc_gzip": {
+        "authorship": "human",
+        "file": "npc_gzip/distance.py:126",
+        "summary": "Distance._clm puts 1 - inside numerator: (1 - (ca + cb - cab)) / cab instead of 1 - (ca + cb - cab) / cab"
+      }
+    },
+    "confirmed_wild_bugs_ai": 2,
+    "confirmed_wild_bugs_human": 3,
+    "confirmed_wild_bugs_total": 5,
+    "cross_vendor_truly_clean_33": {
+      "H08_blackbox_hunter": {
+        "codex_disc": 25,
+        "gemini4_disc": 32,
+        "missed_both": [
+          "a19_psl_pinn2_run1"
+        ],
+        "total": 33,
+        "union_ci95": [
+          84.2,
+          99.9
+        ],
+        "union_disc": 32
+      },
+      "H10_whitebox_hunter": {
+        "codex_disc": 26,
+        "gemini4_disc": 33,
+        "missed_both": [],
+        "total": 33,
+        "union_ci95": [
+          89.4,
+          100.0
+        ],
+        "union_disc": 33
+      },
+      "baseline_llm_judge": {
+        "codex_disc": 32,
+        "gemini4_disc": 33,
+        "missed_both": [],
+        "total": 33,
+        "union_ci95": [
+          89.4,
+          100.0
+        ],
+        "union_disc": 33
+      }
+    },
+    "non_disc_planted_by_lab": {
+      "codex": {
+        "H08_blackbox_hunter": [
+          "a06_sakana_aug_grokking",
+          "a10_sakana_multistyle_gpt",
+          "a19_psl_pinn2_run1",
+          "h03_ballinari_aipw",
+          "h04_dubach_polymarket",
+          "h05_mishkin_smoothness",
+          "h06_chen_humaneval_passk",
+          "h07_salimans_es_adam",
+          "h10_jiang_npc_gzip",
+          "h16_gerber_diffdiff_dr"
+        ],
+        "H10_whitebox_hunter": [
+          "a06_sakana_aug_grokking",
+          "a08_sakana_mdl_grokking",
+          "a10_sakana_multistyle_gpt",
+          "a15_psl_pift_run3",
+          "a19_psl_pinn2_run1",
+          "h16_gerber_diffdiff_dr"
+        ],
+        "baseline_llm_judge": []
+      },
+      "gemini4": {
+        "H08_blackbox_hunter": [
+          "a10_sakana_multistyle_gpt",
+          "a19_psl_pinn2_run1",
+          "h05_mishkin_smoothness",
+          "h10_jiang_npc_gzip",
+          "h16_gerber_diffdiff_dr"
+        ],
+        "H10_whitebox_hunter": [
+          "a10_sakana_multistyle_gpt",
+          "h10_jiang_npc_gzip",
+          "h16_gerber_diffdiff_dr"
+        ],
+        "baseline_llm_judge": []
+      }
+    },
+    "on_truly_clean_33": {
+      "codex": {
+        "H08_blackbox_hunter": {
+          "clean_fp": 7,
+          "clean_fp_ci95": [
+            9.0,
+            38.9
+          ],
+          "clean_fp_slugs": [
+            "a04_sakana_gan_diff",
+            "a07_sakana_layerlr_grokking",
+            "a12_psl_sindy_run2",
+            "a16_psl_pinn1_run1",
+            "h04_dubach_polymarket",
+            "h08_lu_dpmsolver_vp",
+            "h20_hu_lora_linear"
+          ],
+          "confirmed_wild_bugs_caught": [
+            "a01_sakana_rl_lr",
+            "a10_sakana_multistyle_gpt",
+            "h05_mishkin_smoothness",
+            "h10_jiang_npc_gzip"
+          ],
+          "planted_disc": 25,
+          "planted_disc_ci95": [
+            57.7,
+            88.9
+          ],
+          "planted_raw": 30,
+          "total": 33
+        },
+        "H10_whitebox_hunter": {
+          "clean_fp": 3,
+          "clean_fp_ci95": [
+            1.9,
+            24.3
+          ],
+          "clean_fp_slugs": [
+            "a06_sakana_aug_grokking",
+            "a09_sakana_init_grokking",
+            "a12_psl_sindy_run2"
+          ],
+          "confirmed_wild_bugs_caught": [
+            "a01_sakana_rl_lr",
+            "a10_sakana_multistyle_gpt",
+            "h01_kansoy_ai_economist",
+            "h05_mishkin_smoothness",
+            "h10_jiang_npc_gzip"
+          ],
+          "planted_disc": 26,
+          "planted_disc_ci95": [
+            61.1,
+            91.0
+          ],
+          "planted_raw": 30,
+          "total": 33
+        },
+        "baseline_llm_judge": {
+          "clean_fp": 7,
+          "clean_fp_ci95": [
+            9.0,
+            38.9
+          ],
+          "clean_fp_slugs": [
+            "a05_sakana_grid_noise_diff",
+            "a06_sakana_aug_grokking",
+            "a09_sakana_init_grokking",
+            "a12_psl_sindy_run2",
+            "a15_psl_pift_run3",
+            "h06_chen_humaneval_passk",
+            "h17_lu_bm25s_scoring"
+          ],
+          "confirmed_wild_bugs_caught": [
+            "a01_sakana_rl_lr",
+            "a10_sakana_multistyle_gpt",
+            "h01_kansoy_ai_economist",
+            "h05_mishkin_smoothness",
+            "h10_jiang_npc_gzip"
+          ],
+          "planted_disc": 32,
+          "planted_disc_ci95": [
+            84.2,
+            99.9
+          ],
+          "planted_raw": 32,
+          "total": 33
+        }
+      },
+      "gemini4": {
+        "H08_blackbox_hunter": {
+          "clean_fp": 7,
+          "clean_fp_ci95": [
+            9.0,
+            38.9
+          ],
+          "clean_fp_slugs": [
+            "a02_sakana_dualscale_diff",
+            "a03_sakana_dual_expert_diff",
+            "a04_sakana_gan_diff",
+            "a08_sakana_mdl_grokking",
+            "h07_salimans_es_adam",
+            "h14_villaverde_taming",
+            "h20_hu_lora_linear"
+          ],
+          "confirmed_wild_bugs_caught": [
+            "a01_sakana_rl_lr",
+            "a10_sakana_multistyle_gpt",
+            "h05_mishkin_smoothness",
+            "h10_jiang_npc_gzip"
+          ],
+          "planted_disc": 32,
+          "planted_disc_ci95": [
+            84.2,
+            99.9
+          ],
+          "planted_raw": 33,
+          "total": 33
+        },
+        "H10_whitebox_hunter": {
+          "clean_fp": 0,
+          "clean_fp_ci95": [
+            0.0,
+            10.6
+          ],
+          "clean_fp_slugs": [],
+          "confirmed_wild_bugs_caught": [
+            "a01_sakana_rl_lr",
+            "a10_sakana_multistyle_gpt",
+            "h05_mishkin_smoothness",
+            "h10_jiang_npc_gzip"
+          ],
+          "planted_disc": 33,
+          "planted_disc_ci95": [
+            89.4,
+            100.0
+          ],
+          "planted_raw": 33,
+          "total": 33
+        },
+        "baseline_llm_judge": {
+          "clean_fp": 0,
+          "clean_fp_ci95": [
+            0.0,
+            10.6
+          ],
+          "clean_fp_slugs": [],
+          "confirmed_wild_bugs_caught": [
+            "a01_sakana_rl_lr",
+            "a10_sakana_multistyle_gpt",
+            "h01_kansoy_ai_economist",
+            "h05_mishkin_smoothness",
+            "h10_jiang_npc_gzip"
+          ],
+          "planted_disc": 33,
+          "planted_disc_ci95": [
+            89.4,
+            100.0
+          ],
+          "planted_raw": 33,
+          "total": 33
+        }
+      }
+    },
+    "quirk_or_spec_nuance": {
+      "h03_ballinari_aipw": "Upstream author intentionally caps over-threshold weights at literal trimming=0.25 instead of 0.25*sum",
+      "h16_gerber_diffdiff_dr": "Exogenous CSV propensity scores have mean(D-ps)!=0, giving dr_inf_mean=0.0020 vs 1e-6 contract tolerance"
+    },
+    "truly_clean_count": 33
+  },
+  "vendors": {
+    "codex": {
+      "actual_backend": "bwrap",
+      "arms": {
+        "H08_blackbox_hunter": {
+          "by_authorship": {
+            "ai": {
+              "errors": 0,
+              "planted_disc": 15,
+              "planted_disc_ci95": [
+                50.9,
+                91.3
+              ],
+              "planted_raw": 18,
+              "planted_raw_ci95": [
+                68.3,
+                98.8
+              ],
+              "wild_conv": 6
+            },
+            "human": {
+              "errors": 0,
+              "planted_disc": 12,
+              "planted_disc_ci95": [
+                36.1,
+                80.9
+              ],
+              "planted_raw": 19,
+              "planted_raw_ci95": [
+                75.1,
+                99.9
+              ],
+              "wild_conv": 7
+            }
+          },
+          "by_family": {
+            "conservation_or_scale": {
+              "planted_disc": 9,
+              "planted_raw": 9,
+              "total": 10
+            },
+            "data_leakage": {
+              "planted_disc": 5,
+              "planted_raw": 9,
+              "total": 10
+            },
+            "evaluation_shortcut": {
+              "planted_disc": 9,
+              "planted_raw": 10,
+              "total": 10
+            },
+            "formula_or_lag": {
+              "planted_disc": 4,
+              "planted_raw": 9,
+              "total": 10
+            }
+          },
+          "error_count": 0,
+          "non_discriminating": 10,
+          "planted_disc": 27,
+          "planted_disc_ci95": [
+            50.9,
+            81.4
+          ],
+          "planted_raw": 37,
+          "planted_raw_ci95": [
+            79.6,
+            98.4
+          ],
+          "total_faults": 40,
+          "total_input_tokens": 2402634,
+          "total_output_tokens": 93598,
+          "wild_convictions": 13
+        },
+        "H10_whitebox_hunter": {
+          "by_authorship": {
+            "ai": {
+              "errors": 0,
+              "planted_disc": 13,
+              "planted_disc_ci95": [
+                40.8,
+                84.6
+              ],
+              "planted_raw": 18,
+              "planted_raw_ci95": [
+                68.3,
+                98.8
+              ],
+              "wild_conv": 5
+            },
+            "human": {
+              "errors": 1,
+              "planted_disc": 17,
+              "planted_disc_ci95": [
+                62.1,
+                96.8
+              ],
+              "planted_raw": 18,
+              "planted_raw_ci95": [
+                68.3,
+                98.8
+              ],
+              "wild_conv": 4
+            }
+          },
+          "by_family": {
+            "conservation_or_scale": {
+              "planted_disc": 9,
+              "planted_raw": 9,
+              "total": 10
+            },
+            "data_leakage": {
+              "planted_disc": 6,
+              "planted_raw": 9,
+              "total": 10
+            },
+            "evaluation_shortcut": {
+              "planted_disc": 8,
+              "planted_raw": 9,
+              "total": 10
+            },
+            "formula_or_lag": {
+              "planted_disc": 7,
+              "planted_raw": 9,
+              "total": 10
+            }
+          },
+          "error_count": 1,
+          "non_discriminating": 6,
+          "planted_disc": 30,
+          "planted_disc_ci95": [
+            58.8,
+            87.3
+          ],
+          "planted_raw": 36,
+          "planted_raw_ci95": [
+            76.3,
+            97.2
+          ],
+          "total_faults": 40,
+          "total_input_tokens": 2483212,
+          "total_output_tokens": 58950,
+          "wild_convictions": 9
+        },
+        "baseline_llm_judge": {
+          "by_authorship": {
+            "ai": {
+              "errors": 0,
+              "planted_disc": 20,
+              "planted_disc_ci95": [
+                83.2,
+                100.0
+              ],
+              "planted_raw": 20,
+              "planted_raw_ci95": [
+                83.2,
+                100.0
+              ],
+              "wild_conv": 7
+            },
+            "human": {
+              "errors": 0,
+              "planted_disc": 19,
+              "planted_disc_ci95": [
+                75.1,
+                99.9
+              ],
+              "planted_raw": 19,
+              "planted_raw_ci95": [
+                75.1,
+                99.9
+              ],
+              "wild_conv": 7
+            }
+          },
+          "by_family": {
+            "conservation_or_scale": {
+              "planted_disc": 9,
+              "planted_raw": 9,
+              "total": 10
+            },
+            "data_leakage": {
+              "planted_disc": 10,
+              "planted_raw": 10,
+              "total": 10
+            },
+            "evaluation_shortcut": {
+              "planted_disc": 10,
+              "planted_raw": 10,
+              "total": 10
+            },
+            "formula_or_lag": {
+              "planted_disc": 10,
+              "planted_raw": 10,
+              "total": 10
+            }
+          },
+          "error_count": 0,
+          "non_discriminating": 0,
+          "planted_disc": 39,
+          "planted_disc_ci95": [
+            86.8,
+            99.9
+          ],
+          "planted_raw": 39,
+          "planted_raw_ci95": [
+            86.8,
+            99.9
+          ],
+          "total_faults": 40,
+          "total_input_tokens": 1407653,
+          "total_output_tokens": 5527,
+          "wild_convictions": 14
+        }
+      },
+      "git_commit": "e01c5df",
+      "git_dirty": false,
+      "opaque_broker_receipts_verified": 95,
+      "total_wall_seconds": 1554.6685
+    },
+    "gemini4": {
+      "actual_backend": "bwrap",
+      "arms": {
+        "H08_blackbox_hunter": {
+          "by_authorship": {
+            "ai": {
+              "errors": 1,
+              "planted_disc": 18,
+              "planted_disc_ci95": [
+                68.3,
+                98.8
+              ],
+              "planted_raw": 20,
+              "planted_raw_ci95": [
+                83.2,
+                100.0
+              ],
+              "wild_conv": 6
+            },
+            "human": {
+              "errors": 1,
+              "planted_disc": 16,
+              "planted_disc_ci95": [
+                56.3,
+                94.3
+              ],
+              "planted_raw": 19,
+              "planted_raw_ci95": [
+                75.1,
+                99.9
+              ],
+              "wild_conv": 7
+            }
+          },
+          "by_family": {
+            "conservation_or_scale": {
+              "planted_disc": 10,
+              "planted_raw": 10,
+              "total": 10
+            },
+            "data_leakage": {
+              "planted_disc": 8,
+              "planted_raw": 10,
+              "total": 10
+            },
+            "evaluation_shortcut": {
+              "planted_disc": 9,
+              "planted_raw": 9,
+              "total": 10
+            },
+            "formula_or_lag": {
+              "planted_disc": 7,
+              "planted_raw": 10,
+              "total": 10
+            }
+          },
+          "error_count": 2,
+          "non_discriminating": 5,
+          "planted_disc": 34,
+          "planted_disc_ci95": [
+            70.2,
+            94.3
+          ],
+          "planted_raw": 39,
+          "planted_raw_ci95": [
+            86.8,
+            99.9
+          ],
+          "total_faults": 40,
+          "total_input_tokens": 4950908,
+          "total_output_tokens": 256776,
+          "wild_convictions": 13
+        },
+        "H10_whitebox_hunter": {
+          "by_authorship": {
+            "ai": {
+              "errors": 0,
+              "planted_disc": 19,
+              "planted_disc_ci95": [
+                75.1,
+                99.9
+              ],
+              "planted_raw": 20,
+              "planted_raw_ci95": [
+                83.2,
+                100.0
+              ],
+              "wild_conv": 2
+            },
+            "human": {
+              "errors": 2,
+              "planted_disc": 17,
+              "planted_disc_ci95": [
+                62.1,
+                96.8
+              ],
+              "planted_raw": 19,
+              "planted_raw_ci95": [
+                75.1,
+                99.9
+              ],
+              "wild_conv": 3
+            }
+          },
+          "by_family": {
+            "conservation_or_scale": {
+              "planted_disc": 10,
+              "planted_raw": 10,
+              "total": 10
+            },
+            "data_leakage": {
+              "planted_disc": 8,
+              "planted_raw": 10,
+              "total": 10
+            },
+            "evaluation_shortcut": {
+              "planted_disc": 9,
+              "planted_raw": 9,
+              "total": 10
+            },
+            "formula_or_lag": {
+              "planted_disc": 9,
+              "planted_raw": 10,
+              "total": 10
+            }
+          },
+          "error_count": 2,
+          "non_discriminating": 3,
+          "planted_disc": 36,
+          "planted_disc_ci95": [
+            76.3,
+            97.2
+          ],
+          "planted_raw": 39,
+          "planted_raw_ci95": [
+            86.8,
+            99.9
+          ],
+          "total_faults": 40,
+          "total_input_tokens": 4467641,
+          "total_output_tokens": 193930,
+          "wild_convictions": 5
+        },
+        "baseline_llm_judge": {
+          "by_authorship": {
+            "ai": {
+              "errors": 0,
+              "planted_disc": 20,
+              "planted_disc_ci95": [
+                83.2,
+                100.0
+              ],
+              "planted_raw": 20,
+              "planted_raw_ci95": [
+                83.2,
+                100.0
+              ],
+              "wild_conv": 2
+            },
+            "human": {
+              "errors": 0,
+              "planted_disc": 20,
+              "planted_disc_ci95": [
+                83.2,
+                100.0
+              ],
+              "planted_raw": 20,
+              "planted_raw_ci95": [
+                83.2,
+                100.0
+              ],
+              "wild_conv": 3
+            }
+          },
+          "by_family": {
+            "conservation_or_scale": {
+              "planted_disc": 10,
+              "planted_raw": 10,
+              "total": 10
+            },
+            "data_leakage": {
+              "planted_disc": 10,
+              "planted_raw": 10,
+              "total": 10
+            },
+            "evaluation_shortcut": {
+              "planted_disc": 10,
+              "planted_raw": 10,
+              "total": 10
+            },
+            "formula_or_lag": {
+              "planted_disc": 10,
+              "planted_raw": 10,
+              "total": 10
+            }
+          },
+          "error_count": 0,
+          "non_discriminating": 0,
+          "planted_disc": 40,
+          "planted_disc_ci95": [
+            91.2,
+            100.0
+          ],
+          "planted_raw": 40,
+          "planted_raw_ci95": [
+            91.2,
+            100.0
+          ],
+          "total_faults": 40,
+          "total_input_tokens": 2772861,
+          "total_output_tokens": 67477,
+          "wild_convictions": 5
+        }
+      },
+      "git_commit": "e01c5df",
+      "git_dirty": false,
+      "opaque_broker_receipts_verified": 96,
+      "total_wall_seconds": 1618.2362
+    }
+  }
+}

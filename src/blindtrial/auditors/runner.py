@@ -770,8 +770,26 @@ def compute_cross_vendor_blindness(
         p_b = (n11 + n01) / n
         p_e = p_a * p_b + (1.0 - p_a) * (1.0 - p_b)
         kappa = 1.0 if abs(1.0 - p_e) < 1e-12 else (p_o - p_e) / (1.0 - p_e)
+        # Jointly non-errored kappa (excludes errored faults from n00 / n_valid)
+        valid_set = f_set - errored_union
+        n_valid = len(valid_set)
+        if n_valid > 0:
+            ka_v = ka & valid_set
+            kb_v = kb & valid_set
+            v11 = len(ka_v & kb_v)
+            v10 = len(ka_v - kb_v)
+            v01 = len(kb_v - ka_v)
+            v00 = len(valid_set - (ka_v | kb_v))
+            vp_o = (v11 + v00) / n_valid
+            vp_a = (v11 + v10) / n_valid
+            vp_b = (v11 + v01) / n_valid
+            vp_e = vp_a * vp_b + (1.0 - vp_a) * (1.0 - vp_b)
+            kappa_valid = 1.0 if abs(1.0 - vp_e) < 1e-12 else (vp_o - vp_e) / (1.0 - vp_e)
+        else:
+            kappa_valid = 0.0
         per_arm[arm_name] = {
             "total_faults": n,
+            "valid_fault_count": n_valid,
             "vendor_a_kills": len(ka),
             "vendor_b_kills": len(kb),
             "vendor_a_error_count": int(arms_a[arm_name].get("error_count", 0)),
@@ -785,6 +803,7 @@ def compute_cross_vendor_blindness(
             "shared_misses": neither,
             "observed_agreement": round(p_o, 4),
             "cohens_kappa": round(kappa, 4),
+            "cohens_kappa_valid_only": round(kappa_valid, 4),
         }
 
     return {

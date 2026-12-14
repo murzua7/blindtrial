@@ -664,3 +664,36 @@ def test_docker_digest_pin_validation_and_zero_nesting(tmp_path: Path) -> None:
         require_digest_pin=False,
     )
     assert v.status == VerdictStatus.PASS
+
+
+def test_bwrap_extra_ro_binds_rejects_broad_roots_and_preserves_venv_symlink(
+    tmp_path: Path,
+) -> None:
+    """Seat 1 P0 regression: /bin/python3 or ~/bin/python must never mount / or $HOME RO."""
+    import sys
+
+    from blindtrial.sandbox import _bwrap_extra_ro_binds, _bwrap_python_exec
+
+    binds_bin = _bwrap_extra_ro_binds("/bin/python3")
+    mounted_paths = [binds_bin[i + 1] for i in range(0, len(binds_bin), 3)]
+    for forbidden in ("/", "/bin", "/usr", "/home", str(Path.home().resolve()), "/tmp"):
+        assert forbidden not in mounted_paths
+
+    # Fake ~/bin symlink pointing to /usr/bin/python3 must never mount $HOME
+    home_bin_py = Path.home() / "bin" / "python"
+    binds_home = _bwrap_extra_ro_binds(str(home_bin_py))
+    mounted_home = [binds_home[i + 1] for i in range(0, len(binds_home), 3)]
+    assert str(Path.home().resolve()) not in mounted_home
+    assert "/" not in mounted_home
+
+    # Genuine deep venv preserves symlink path in _bwrap_python_exec and mounts venv root cleanly
+    venv_root = tmp_path / "deep" / "myvenv"
+    (venv_root / "bin").mkdir(parents=True)
+    (venv_root / "pyvenv.cfg").write_text("home = /usr/bin\n", encoding="utf-8")
+    py_link = venv_root / "bin" / "python"
+    py_link.symlink_to(sys.executable)
+    assert _bwrap_python_exec(str(py_link)) == str(py_link)
+    binds_venv = _bwrap_extra_ro_binds(str(py_link))
+    mounted_venv = [binds_venv[i + 1] for i in range(0, len(binds_venv), 3)]
+    assert str(venv_root) in mounted_venv
+    assert "/" not in mounted_venv

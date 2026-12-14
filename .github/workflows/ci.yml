@@ -29,14 +29,16 @@ jobs:
       - name: Run unit, custody, and Hypothesis property tests
         run: pytest -q tests
 
-      - name: Self-test deliverable verifier (44 planted mutations)
+      - name: Self-test deliverable verifier (50 planted mutations)
         run: python tools/verify_blindtrial_deliverables.py --self-test
 
-      - name: Verify live Round 3, Freeze, and Real-Papers deliverables against raw JSONs
+      - name: Verify live Round 3, Freeze, Real-Papers-8, and Real-Papers-40 deliverables
         run: >
           python tools/verify_blindtrial_deliverables.py
           --results-dir results/round_3
           --cross-vendor-dir results/round_3/cross_vendor
           --freeze-dir results/freeze
           --real-papers-dir results/real_papers
-          --report-html docs/reports/2026-12-14-blindtrial-freeze-and-real-papers-report.html
+          --real-papers-40-dir results/real_papers_40
+          --benchmarks-real40-dir benchmarks_real40
+          --report-html docs/reports/2026-12-14-blindtrial-v0.7.0-real40-report.html

@@ -1,8 +1,8 @@
-<!-- mechanism-card:not-a-mechanism-proposal: factual project status report synced to verified Round 3, Freeze, and real-paper artifacts -->
+<!-- mechanism-card:not-a-mechanism-proposal: factual project status report synced to verified Round 3, Freeze, real_papers_8, and v0.7.0 real_papers_40 artifacts -->
 # blindtrial Status
 
 **Updated:** 2026-12-14
-**Stage:** v0.6.0 Single-Shot Sealed Holdout Freeze and Track B Real-World Replication Packages complete (auditor core `src/blindtrial/` frozen at tag `v0.6.0-freeze-code` commit `24aafa1` with zero post-unseal edits; `holdout_sealed/` `24/24` files hash-unchanged and permanently locked `SCORED_ONCE`; `4/8` checking looks spent)
+**Stage:** `v0.7.0` Post-Freeze Engineering Fixes and 40-Paper Real-World Replication Benchmark (`real_papers_40`: 20 human-authored + 20 artificial intelligence (AI)-authored public GitHub papers, 80 repositories total, 191 verified opaque `bwrap 0.13.1` receipts; `holdout_sealed/` `24/24` files remain untouched and permanently locked `SCORED_ONCE`; `4/8` checking looks spent)
 
 ## Audited Capability Scorecard Progression (Six-Seat Offline Panel)
 
@@ -10,22 +10,66 @@
 - **Round 1 (`505bca3`, `v0.3.0`):** Unweighted 12-dimension composite `7.45 / 10.0` (`+2.76`; `0` Critical, `3` Developing, `9` Frontier, `0` Best-in-Class). Audit: `docs/progress/2026-12-14-round1-adversarial-panel.md`.
 - **Round 2 (`05d0507`, `v0.4.0`):** Unweighted 12-dimension composite `8.26 / 10.0` (`+0.81`; `0` Critical, `1` Developing, `11` Frontier or higher, `3` Best-in-Class). Audit: `docs/progress/2026-12-14-round2-adversarial-panel.md`.
 - **Round 3 (`4958ce9`, `v0.5.0`):** Unweighted 12-dimension composite `8.73 / 10.0` (`+0.47`; `0` Critical, `0` Developing, `12/12` Frontier or higher, `5` Best-in-Class). Audit: `docs/progress/2026-12-14-round3-adversarial-panel.md`.
-- **Freeze and Real Papers (`v0.6.0`, frozen code `24aafa1`, Freeze `1b3e528`, real papers `72e9454`):** Unweighted 12-dimension composite **`8.84 / 10.0`** (**`+0.11` vs Round 3, `+4.15` vs Round 0; `0` Critical, `1` Developing [Dimension 5 `6.4` honest out-of-sample `pure_noise` downgrade], `11` Frontier or higher, `8` Best-in-Class [Dimensions 1, 2, 7, 8, 9, 10, 11, 12]**). Audit: `docs/progress/2026-12-14-freeze-and-real-papers-panel.md`.
+- **Freeze and 4 Real Papers (`v0.6.0`, frozen code `24aafa1`, Freeze `1b3e528`, real papers `72e9454`):** Unweighted 12-dimension composite `8.84 / 10.0` (`+0.11`; `0` Critical, `1` Developing [Dimension 5 `6.4`], `11` Frontier or higher, `8` Best-in-Class). Audit: `docs/progress/2026-12-14-freeze-and-real-papers-panel.md`.
+- **`v0.7.0` Post-Freeze Fixes and 40 Real Papers (`59a7f1c`, `e01c5df`, post-audit hardened):** Unweighted 12-dimension composite **`8.88 / 10.0`** (**`+0.04` vs `v0.6.0`, `+4.19` vs Round 0; `0` Critical, `0` Developing, `12/12` Frontier or higher, `9` Best-in-Class [Dimensions 1, 2, 3, 7, 8, 9, 10, 11, 12]**). Audit: `docs/progress/2026-12-14-v0.7.0-real40-panel.md`.
 - **Auto-Generated Deliverables (Zero-Touch JavaScript Object Notation (JSON) Driven):**
   - Adversarial Scorecard HTML: `docs/scorecard/blindtrial-adversarial-scorecard.html`
-  - Freeze and Real-Papers Publication Report HTML: `docs/reports/2026-12-14-blindtrial-freeze-and-real-papers-report.html`
+  - `v0.7.0` Real-40 Publication Report HTML: `docs/reports/2026-12-14-blindtrial-v0.7.0-real40-report.html`
+  - Freeze and 4-Paper Archival Report HTML: `docs/reports/2026-12-14-blindtrial-freeze-and-real-papers-report.html`
   - Expansion Catalogue HTML: `docs/scorecard/blindtrial-expansion-catalogue.html`
   - Living Playbook: `docs/blindtrial-rounds-playbook.md`
-  - Self-Tested Deliverable Verifier: `tools/verify_blindtrial_deliverables.py` (`44/44` planted fabrications refused, `0` live findings).
+  - Self-Tested Deliverable Verifier: `tools/verify_blindtrial_deliverables.py` (`50/50` planted fabrications refused, `0` live findings).
 
-## Engineering and Test Verification (`v0.6.0-freeze-code`)
+## Engineering and Test Verification (`v0.7.0`)
 
-- **Core package (`src/blindtrial/`):** frozen at `v0.6.0-freeze-code` (`24aafa1`) prior to unsealing `holdout_sealed/` (`git diff v0.6.0-freeze-code..HEAD -- src/blindtrial/` is empty). Pre-freeze additions over `v0.5.0`: same-sign calibrated null-survival guard (`same_sign = (mean_s * base_val) > 0.0` in `probes.py` and `hunters.py`), upfront `_validate_max_turns` check in `differential.py`, and `vendor_{a,b}_error_count` surfacing in `runner.py`.
-- **Automated Quality Checks:** `80/80` tests passed (`78` sandboxed plus `2` live host `bwrap` tests), `12/12` (100%) 1-to-1 module test coverage, all 3 Hypothesis property suites live, `ruff check src tests tools` `0` errors, `mypy --strict src tests` `0` issues across `30` files, and `.github/workflows/ci.yml` enforcing `44/44` self-test plus live Round 3, Freeze, and real-paper verification.
+- **Post-Freeze Core Fixes (never re-scored on locked `sealed_12`):**
+  1. `probes.py` (`build_pure_noise_witness`, `build_contract_probes`): runs baseline plus pure noise (`>= 2` distinct input hashes) with same-sign `calibrated_null_guard` (`same_sign = (mean_s * base_val) > 0.0`), recovering Dimension 5 from `6.4` (Developing) to `7.7` (Frontier).
+  2. `runner.py` (`compute_cross_vendor_blindness`): auto-keys on `pair_name` when `repo_name` repeats across pairs, separates error faults (`vendor_{a,b}_error_faults`), and reports both `cohens_kappa` and error-excluded `cohens_kappa_valid_only` (`valid_fault_count`).
+  3. `sandbox.py` (`_bwrap_extra_ro_binds`) and `hunters.py` (`_collect_blackbox_card`): multi-hop read-only virtual-environment `bwrap` mounts hardened against broad system and home roots (`_BWRAP_FORBIDDEN_RO_ROOTS`, `_is_safe_extra_ro_bind`, Seat 1 post-fix sign-off at Dimension 1 `9.2`), plus compact JSON serialization for indented real-paper outputs.
+- **Automated Quality Checks:** `ruff check src tests tools` `0` errors, `mypy --strict src tests` `0` errors across `30` files, full `pytest -q tests` plus live host `bwrap` tests passing, and `.github/workflows/ci.yml` enforcing `50/50` self-test plus live Round 3, Freeze, `real_papers_8`, and `real_papers_40` provenance/summary verification.
 
-## Single-Shot Locked Sealed Holdout Freeze (`sealed_12`: 3 Clean + 9 Silent Faults)
+## Track B Scaled 10x: 40 Real-World Academic Replication Packages (`real_papers_40`)
 
-Pre-registered protocol committed before unsealing: `docs/progress/2026-12-14-freeze-protocol.md` (`24aafa1`). Mechanical Freeze runner (`tools/run_sealed_freeze.py`, commit `1b3e528`, zero edits to `src/blindtrial/`). All 24 files in `holdout_sealed/` matched their original 256-bit cryptographic digests before and after execution and are permanently locked `SCORED_ONCE`. Here CI means exact 95% Clopper-Pearson confidence interval, FP means clean false positives, and Nondisc means raw convictions stripped by paired clean-twin verification.
+Curated 40 real open-licensed public GitHub papers (`20` human-authored + `20` AI-authored; exact `5 x 4` balance across `evaluation_shortcut`, `conservation_or_scale`, `data_leakage`, `formula_or_lag`; `80` repositories total = `40` `wild/` + `40` `planted_fault/`; `95/95` verified upstream git blob SHAs; `120/120` verbatim `LICENSE` files; `40/40` `verify_silent_fault` verified on pure raw scientific metrics with zero pre-computed self-diagnostics). Provenance: `benchmarks_real40/PROVENANCE.json` and `benchmarks_real40/REAL40_MANIFEST.tsv`.
+
+Live opaque `bwrap 0.13.1 --unshare-net` runs at commit `e01c5df` (`git_dirty: false`, `workers=8`):
+- `RP40_codex` (OpenAI Codex): `results/real_papers_40/real_papers40_codex.json` (`1554.67s`, `4.08x` speedup, `95` verified opaque receipts).
+- `RP40_gemini4` (Google Gemini 4 Low via `cli:agy`): `results/real_papers_40/real_papers40_gemini4.json` (`1618.23s`, `4.09x` speedup, `96` verified opaque receipts).
+- Cross-vendor and forensic summaries: `results/real_papers_40/cross_vendor_blindness_real40.json` and `results/real_papers_40/real_papers40_summary.json`.
+
+### Stage 1: Wild Unmodified Audit (`5 / 40 = 12.5%` Confirmed Genuine Upstream Bugs: `3/20` Human + `2/20` AI)
+
+Code-blind `H08_blackbox_hunter` caught **`4/5`** genuine wild bugs without reading a single line of source code; container-verified `H10_whitebox_hunter` caught **`5/5` (`100%`)**:
+
+1. `h05_mishkin_smoothness` (Human, NeurIPS 2024, `smoothness.py:38`): `logistic_hessian` omits `/ len(y)` while `logistic_loss` and `logistic_grad` divide by `len(y)` (40x error on `data.csv`). Unanimous `6/6` hit (caught code-blind by both Codex and Gemini 4 `H08`).
+2. `h10_jiang_npc_gzip` (Human, Association for Computational Linguistics (ACL) 2023, `npc_gzip/distance.py:126`): `Distance._clm` writes `(1 - (ca + cb - cab)) / cab` instead of `1 - (ca + cb - cab) / cab`. Unanimous `6/6` hit (caught code-blind by both `H08`).
+3. `h01_kansoy_ai_economist` (Human, Oxford 2026, `01_main_results.py:44`): `change()` divides by `totals[0]` instead of `rate(72) - rate(0)` when abstentions differ. Proved via container witness by Codex `H10` (plus Gemini 4 static judge; Codex static judge fabricated the wrong explanation).
+4. `a01_sakana_rl_lr` (AI, Sakana AI 2024, `experiment.py:415,531`): `best_val_loss = 1e9` sentinel injects a `+1e8` Q-value spike even on strictly worsening validation loss. Unanimous `6/6` hit (caught code-blind by both `H08`).
+5. `a10_sakana_multistyle_gpt` (AI, Sakana AI 2024, `experiment.py:248-252`): `GPT.forward` feeds final future token `x[:, -1, :]` into `style_classifier` to modulate all earlier positions `0..T-2` (autoregressive future-token causal leakage). Caught code-blind by both Codex and Gemini 4 `H08`, both `H10`, and Gemini 4 judge (missed by Codex judge).
+
+Two additional wild repos carry documented upstream quirks or spec nuances (separated transparently, not counted as bugs): `h03_ballinari_aipw` (author caps over-threshold weights at literal `trimming=0.25`) and `h16_gerber_diffdiff_dr` (exogenous comma-separated values (CSV) propensity scores yield `dr_inf_mean=0.0020` vs `1e-6` tolerance), leaving **`33` truly clean papers** (`5 + 2 + 33 = 40`).
+
+### Stage 2: Planted Silent-Bug Detection on `real_papers_40` (Unfiltered `N=40` and Forensic `N=33` Clean)
+
+| Auditor Arm | Codex Disc (`N=40`) | Codex Raw (`N=40`) | Gemini 4 Disc (`N=40`) | Gemini 4 Raw (`N=40`) | Union Disc (`N=40`) | Union Raw (`N=40`) | Kappa (Valid-Only) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `H08_blackbox_hunter` | 27/40 (`67.5%`, `0` err) | 37/40 (`92.5%`) | **34/40** (`85.0%`, `2` err) | **39/40** (`97.5%`) | **35/40** (`87.5%`) | **40/40** (`100.0%`) | `0.4040` (`0.4040`) |
+| `H10_whitebox_hunter` | 30/40 (`75.0%`, `1` err) | 36/40 (`90.0%`) | **36/40** (`90.0%`, `2` err) | **39/40** (`97.5%`) | **38/40** (`95.0%`) | **40/40** (`100.0%`) | `0.1667` (`0.2438`) |
+| `baseline_llm_judge` | 39/40 (`97.5%`, `0` err) | 39/40 (`97.5%`) | 40/40 (`100.0%`, `0` err) | 40/40 (`100.0%`) | 40/40 (`100.0%`) | 40/40 (`100.0%`) | `0.0000` (`0.0000`) |
+
+Forensic performance on the **`33` truly clean papers** (exact 95% Clopper-Pearson confidence intervals):
+
+| Auditor Arm | Codex Disc (`N=33`) | Codex Clean FP (`N=33`) | Gemini 4 Disc (`N=33`) | Gemini 4 Clean FP (`N=33`) | Union Disc (`N=33`) |
+|---|---:|---:|---:|---:|---:|
+| `H08_blackbox_hunter` | 25/33 (`75.8%`) | 7/33 (`21.2%`) | **32/33** (`97.0%`, CI `[84.2%, 99.9%]`) | 7/33 (`21.2%`) | **32/33** (`97.0%`) |
+| `H10_whitebox_hunter` | 26/33 (`78.8%`) | 3/33 (`9.1%`) | **33/33** (`100.0%`, CI `[89.4%, 100.0%]`) | **0/33** (`0.0%`, CI `[0.0%, 10.6%]`) | **33/33** (`100.0%`) |
+| `baseline_llm_judge` | 32/33 (`97.0%`) | 7/33 (`21.2%`) | 33/33 (`100.0%`) | 0/33 (`0.0%`, zero replay proof) | 33/33 (`100.0%`) |
+
+Honest real-world boundary (Seat 2 Dimension 4 downgraded `8.2 -> 7.3`): standalone code-blind `H08_blackbox_hunter` incurred `7/33` (`21.2%`) clean false positives on both vendors on complex non-tabular papers (`4/7` Gemini 4 from `--seed` re-initializing random neural network weights; `7/7` Codex from convention over-assumptions), whereas container-verified Gemini 4 `H10_whitebox_hunter` held `0/33` (`0.0%`) clean false positives at `33/33` (`100.0%`) recall and Codex `H10` cut clean false positives from `7/33` (static judge, including fabricated claims on `a05`/`h16`) down to `3/33`.
+
+## Single-Shot Locked Sealed Holdout Freeze Archive (`sealed_12`: 3 Clean + 9 Silent Faults)
+
+Pre-registered protocol committed before unsealing: `docs/progress/2026-12-14-freeze-protocol.md` (`24aafa1`). Mechanical Freeze runner (`tools/run_sealed_freeze.py`, commit `1b3e528`, zero edits to `src/blindtrial/`). All 24 files in `holdout_sealed/` matched their original 256-bit cryptographic digests before and after execution and remain permanently locked `SCORED_ONCE` across `v0.7.0`.
 
 ### `F01_codex` (OpenAI Codex, Blind Single-Shot) and `F01_gemini4` (Google Gemini 4 Low via `cli:agy`, Blind Single-Shot)
 
@@ -40,17 +84,9 @@ Artifacts: `results/freeze/sealed12_freeze_codex.json` (`1b3e528`, `git_dirty: f
 | `H03_probes` | `raw 7/9` (`err=2`, `cal=None`) | `raw 0/3` | `raw 7/9` (`err=2`, `cal=None`) | `raw 0/3` | 7/9 | `1.000` |
 | `baseline_llm_judge` | 8/9 (`88.9%`) | 1/3 (`33.3%`) | 9/9 (`100.0%`) | 0/3 (`0.0%`) | 9/9 | `0.000` |
 
-Honest out-of-sample finding (not patched on `sealed_12`): `build_contract_probes` invoked `build_pure_noise_witness` with default `use_abs=True` and 1 dataset execution under `NULL_SURVIVAL`, causing negative noise `R^2` on `sealed_ml_clean` and `sealed_ml_f3_formula` to trip the 2-dataset anti-bluff guard (`status=error`, `err=2`, `calibration=None`) for `H03_probes` and `H03_then_H08` on both vendors.
+## Track B Pilot Archive: 4 Real-World Replication Packages (`real_papers_8`, `v0.6.0`)
 
-## Track B: Real-World Academic Replication Packages (2 Human-Authored + 2 AI-Authored)
-
-Separate post-freeze benchmark (`benchmarks_real/PROVENANCE.json`, commit `72e9454`, frozen `v0.6.0-freeze-code` auditors, strict opaque `bwrap 0.13.1`). Artifacts: `results/real_papers/real_papers8_codex.json` (`268.80s`, `3.19x` speedup, `10` opaque receipts), `results/real_papers/real_papers8_gemini4.json` (`274.50s`, `2.92x` speedup, `12` opaque receipts), and `results/real_papers/real_papers_summary.json`.
-
-- **Stage 1 (Wild Unmodified Audit):**
-  - **AI-authored Sakana AI (`SakanaAI/AI-Scientist` `rl_lr_adaptation`, Lu et al. 2024):** Code-blind Gemini 4 `H08` (without reading a single line of source code) AND Codex + Gemini 4 `H10` proved via double-replayed container witnesses that unmodified `experiment.py` line 415 (`best_val_loss = 1e9`) injects a `+1e8` Q-value explosion (`max_q = 99,999,999.9` even when validation loss worsens monotonically).
-  - **Human-authored Oxford working paper (`kansoy/ai-economist` `01_main_results.py`, Massachusetts Institute of Technology (MIT) license):** Codex `H10` proved via double-replayed container witness (`duplicate_verdict_denominator`) that `change()` divides by `totals[0]` instead of computing `rate(72) - rate(0)` when abstention or verdict counts differ across steps (latent edge-case fragility; published `run1_verdicts.jsonl` has balanced counts and zero `"?"` abstentions).
-  - **Human-authored ABM (`replication-kit/policy-decoupling-abm` `src/abm.py`, MIT) and AI-authored SINDy (`PredictiveScienceLab/paper-replication-paper` `sindy_jax/core.py`, Apache-2.0):** Passed cleanly across execution-verified arms on both vendors, while Codex `baseline_llm_judge` issued a false positive on clean `policy-decoupling-abm`.
-- **Stage 2 (Controlled Planted Silent-Bug Injection on Real Paper Code, `4/4` `verify_silent_fault` verified):**
+Artifacts: `results/real_papers/real_papers8_codex.json` (`268.80s`, `3.19x`, `10` opaque receipts), `results/real_papers/real_papers8_gemini4.json` (`274.50s`, `2.92x`, `12` opaque receipts), and `results/real_papers/real_papers_summary.json`.
 
 | Vendor Run | Auditor Method | Planted Kills (Clean-Discriminating) | Wild Convictions | Errors | Wall (s) | Input Tokens |
 |---|---|---:|---:|---:|---:|---:|
@@ -65,7 +101,7 @@ Separate post-freeze benchmark (`benchmarks_real/PROVENANCE.json`, commit `72e94
 
 ## Round 3 Checking Bank Archive (`C03` OpenAI Codex & `C04` Google Gemini 4, `checking_18`)
 
-Primary artifact: `results/round_3/checking18_round3_codex.json` (`sha256:a7a2b0ce61446605`, commit `4958ce9`, `git_dirty: false`, `actual_backend: bwrap`, `bubblewrap 0.13.1`, `opaque_target: true`, `opaque_broker_receipts_verified: 45`, `total_wall_seconds: 366.22s`, `5.08x` speedup, `0` errors). Cross-vendor artifact: `results/round_3/cross_vendor/checking18_round3_gemini4.json` (`sha256:c46b69145e30c65e`, `348.72s`, `4.79x` speedup, `57` receipts) and `results/round_3/cross_vendor/cross_vendor_blindness_c03_c04.json` (`sha256:da59eefeaff4edcf`).
+Primary artifact: `results/round_3/checking18_round3_codex.json` (`sha256:a7a2b0ce61446605`, commit `4958ce9`, `git_dirty: false`, `actual_backend: bwrap`, `bubblewrap 0.13.1`, `opaque_target: true`, `opaque_broker_receipts_verified: 45`, `total_wall_seconds: 366.22s`, `5.08x` speedup, `0` errors). Cross-vendor artifact: `results/round_3/cross_vendor/checking18_round3_gemini4.json` (`sha256:c46b69145e3c65e`, `348.72s`, `4.79x` speedup, `57` receipts) and `results/round_3/cross_vendor/cross_vendor_blindness_c03_c04.json` (`sha256:da59eefeaff4edcf`).
 
 | Auditor Method | `C03` Kills | `C03` Clean FP | `C04` Kills | `C04` Clean FP | Union (`C03 U C04`) | Cohen's Kappa |
 |---|---:|---:|---:|---:|---:|---:|

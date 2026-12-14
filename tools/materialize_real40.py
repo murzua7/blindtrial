@@ -37,7 +37,6 @@ sys.path.insert(0, str(ROOT / "src"))
 from blindtrial.semantic_faults import FaultFamily, SilentFaultCase, verify_silent_fault  # noqa: E402
 
 REAL40_ROOT = ROOT / "benchmarks_real40"
-DEFAULT_PYTHON = "/home/matzua/Work/Repos/macronexus/.venv/bin/python"
 
 
 @dataclass(frozen=True)
@@ -3336,7 +3335,7 @@ def _ensure_init_files(root_dir: Path, rel_dst: str) -> None:
             init_py.write_text("", encoding="utf-8")
 
 
-def materialize_one(spec: PaperBuildSpec, python_bin: str) -> dict[str, object]:
+def materialize_one(spec: PaperBuildSpec) -> dict[str, object]:
     pdir = REAL40_ROOT / spec.slug
     up_dir = pdir / "upstream"
     wild_dir = pdir / "wild"
@@ -3416,7 +3415,6 @@ def materialize_one(spec: PaperBuildSpec, python_bin: str) -> dict[str, object]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Materialize and verify all 40 real-paper pairs.")
-    ap.add_argument("--python", default=DEFAULT_PYTHON)
     ap.add_argument("--workers", type=int, default=8)
     args = ap.parse_args()
 
@@ -3433,7 +3431,7 @@ def main() -> int:
     rows: list[dict[str, object]] = []
     errors: list[str] = []
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        futs = {pool.submit(materialize_one, sp, args.python): sp.slug for sp in PAPER_SPECS}
+        futs = {pool.submit(materialize_one, sp): sp.slug for sp in PAPER_SPECS}
         for fut in as_completed(futs):
             slug = futs[fut]
             try:

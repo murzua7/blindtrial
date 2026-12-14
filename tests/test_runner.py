@@ -417,3 +417,6 @@ def test_cross_vendor_blindness_uses_pair_name_on_shared_repo_basenames_and_spli
     assert out["only_vendor_b"] == ["p3"]
     assert out["vendor_b_error_faults"] == ["p2"]
     assert out["shared_misses"] == ["p4"]
+    assert out["valid_fault_count"] == 3
+    # On valid subset {p1, p3, p4}: ka={p1}, kb={p1, p3} -> v11=1, v10=0, v01=1, v00=1
+    assert out["cohens_kappa_valid_only"] == pytest.approx(0.4, abs=1e-3)
