@@ -297,3 +297,47 @@ def test_parallel_workers_speedup_h03_then_h08_token_savings_and_discriminabilit
     assert r_disc.arms[0].non_discriminating_convictions == 1
     assert r_disc.arms[0].calibration is not None
     assert r_disc.arms[0].calibration.killed == 0
+    assert r_disc.arms[0].total_discriminability_seconds >= 0.0
+
+
+def test_pass_h03_context_handoff_zero_nesting_and_unique_kills_over_h03(tmp_path: Path) -> None:
+    pairs = materialize_starter_benchmark(tmp_path / "bench")
+    pass_w = json.dumps(
+        {
+            "action": "witness",
+            "name": "noop",
+            "failure_class": "identity_violation",
+            "description": "Pass.",
+            "code": 'import json, sys\nprint(json.dumps({"ok": 1.0}))\nsys.exit(0)\n',
+        }
+    )
+    stop_r = json.dumps({"action": "stop", "reason": "clean"})
+
+    # Default OFF (zero-nesting): H08 prompt does NOT include cleared H03 block
+    c_off = ScriptedModelClient([pass_w, stop_r])
+    compare_auditors(
+        (pairs[0],),
+        client=c_off,
+        arms=("H03_then_H08",),
+        max_turns=2,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        pass_h03_context_to_h08=False,
+    )
+    assert "ALREADY CLEARED BY DETERMINISTIC H03 PROBES" not in c_off.prompts[0][1]
+
+    # Opt-in ON: H08 prompt receives cleared H03 probe names and unique_kills_over_h03 is logged
+    c_on = ScriptedModelClient([pass_w, stop_r])
+    rep = compare_auditors(
+        (pairs[0],),
+        client=c_on,
+        arms=("H03_probes", "H03_then_H08"),
+        max_turns=2,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        pass_h03_context_to_h08=True,
+        prompt_version="v0.4",
+    )
+    assert "ALREADY CLEARED BY DETERMINISTIC H03 PROBES" in c_on.prompts[0][1]
+    assert rep.pass_h03_context_to_h08 is True
+    assert "H03_then_H08" in rep.unique_kills_over_h03

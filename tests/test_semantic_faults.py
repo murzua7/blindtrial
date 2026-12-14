@@ -214,3 +214,13 @@ def test_hypothesis_clopper_pearson_invariants(n: int, frac: float, alpha: float
     lo_r, hi_r = clopper_pearson_ci(n - k, n, alpha=alpha)
     assert lo_r == pytest.approx(1.0 - hi, abs=1e-6)
     assert hi_r == pytest.approx(1.0 - lo, abs=1e-6)
+    # Monotonicity in k: incrementing k never lowers either bound
+    if k < n:
+        lo_next, hi_next = clopper_pearson_ci(k + 1, n, alpha=alpha)
+        assert lo_next >= lo - 1e-9
+        assert hi_next >= hi - 1e-9
+    # Monotonicity in alpha: smaller alpha yields strictly wider or equal interval
+    if alpha > 0.01:
+        lo_wide, hi_wide = clopper_pearson_ci(k, n, alpha=0.01)
+        assert lo_wide <= lo + 1e-9
+        assert hi_wide >= hi - 1e-9

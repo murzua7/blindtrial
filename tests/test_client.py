@@ -21,6 +21,8 @@ from blindtrial.auditors.client import (
     _parse_claude_json,
     _parse_codex_jsonl,
     _parse_gemini_cli_json,
+    _sanitize_url,
+    _scrubbed_cli_env,
     extract_json_object,
 )
 
@@ -247,3 +249,41 @@ def test_cli_model_client_timeout_normalizes_to_runtime_error(
     cli = CliModelClient("codex", timeout_seconds=1.0)
     with pytest.raises(RuntimeError, match="timed out"):
         cli.complete("sys", "usr")
+
+
+def test_round2_client_security_url_userinfo_env_scrub_and_strict_parsers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert _sanitize_url("https://user:secret@api.example.com:8443/v1?key=abc#frag") == (
+        "https://api.example.com:8443/v1"
+    )
+    monkeypatch.setenv("TOP_SECRET_CREDENTIAL", "do-not-leak")
+    monkeypatch.setenv("PWD", "/secret/path")
+    scrubbed = _scrubbed_cli_env("codex")
+    assert "TOP_SECRET_CREDENTIAL" not in scrubbed
+    assert "PWD" not in scrubbed
+
+    with pytest.raises(RuntimeError, match="failure event"):
+        _parse_codex_jsonl('{"type":"turn.failed","error":{"message":"rate limit"}}')
+    with pytest.raises(RuntimeError, match="forbidden item"):
+        _parse_codex_jsonl('{"type":"item.completed","item":{"text":"no type"}}')
+    with pytest.raises(RuntimeError, match="reported error"):
+        _parse_gemini_cli_json(json.dumps({"error": "quota exceeded", "stats": {}}))
+    with pytest.raises(RuntimeError, match="missing required 'stats'"):
+        _parse_gemini_cli_json(json.dumps({"response": '{"ok": 1}'}))
+
+    monkeypatch.setattr("shutil.which", lambda tool: f"/usr/bin/{tool}")
+
+    class _FakeProc:
+        returncode = 0
+        stdout = (
+            '{"type":"item.completed","item":{"type":"agent_message","text":"{\\"ok\\": 7}"}}\n'
+            '{"type":"turn.completed","usage":{"input_tokens":40,"output_tokens":5}}\n'
+        )
+        stderr = ""
+
+    monkeypatch.setattr("subprocess.run", lambda *a, **kw: _FakeProc())
+    resp = CliModelClient("codex", timeout_seconds=5.0).complete("sys", "usr")
+    assert resp.text == '{"ok": 7}'
+    assert resp.input_tokens == 40
+    assert resp.output_tokens == 5

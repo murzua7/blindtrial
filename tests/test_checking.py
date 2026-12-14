@@ -98,3 +98,14 @@ def test_checking_18_h03_zero_fp_kills_nine_and_misses_all_three_formula_or_lag(
 
     assert killed_other == 9
     assert killed_formula == 0
+
+
+def test_checking_18_clean_abm_no_self_lending_and_seed_tolerance_declared(tmp_path: Path) -> None:
+    pairs = materialize_checking_18(tmp_path / "chk18", calibrated_null_guard=True)
+    abm_credit = next(p for p in pairs if p.clean_repo.name == "chk_abm_clean_credit")
+    assert abm_credit.contract.seed_stability_tolerance == 0.25
+    src_credit = (abm_credit.clean_repo / "run.py").read_text(encoding="utf-8")
+    assert "(lender + 1 + (idx % (n_banks - 1))) % n_banks" in src_credit
+    abm_exch = next(p for p in pairs if p.clean_repo.name == "chk_abm_clean_exchange")
+    src_exch = (abm_exch.clean_repo / "run.py").read_text(encoding="utf-8")
+    assert "(buyer + 1 + (step % (n_agents - 1))) % n_agents" in src_exch

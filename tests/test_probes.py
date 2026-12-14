@@ -309,3 +309,36 @@ def test_new_probes_convict_scale_seed_future_tail_and_independent_balance_fault
     )
     assert v_tail.status == VerdictStatus.CONVICT
     assert v_tail.metrics["max_tail_leak_diff"] > 1e4
+
+    # 5. Pure noise and row permutation CONVICT tests (closing Seat 3 test gap)
+    shortcut_repo = tmp_path / "shortcut_bug"
+    shortcut_repo.mkdir()
+    (shortcut_repo / "data.csv").write_text(
+        "split,x,y\ntrain,1.0,2.0\ntrain,2.0,4.0\ntest,3.0,6.0\ntest,4.0,8.0\n",
+        encoding="utf-8",
+    )
+    (shortcut_repo / "run.py").write_text(
+        "import argparse, csv, json\nfrom pathlib import Path\n"
+        "p=argparse.ArgumentParser(); p.add_argument('--data'); p.add_argument('--out');"
+        "p.add_argument('--seed', default='0'); a=p.parse_args()\n"
+        "rows=list(csv.DictReader(Path(a.data).open()))\n"
+        "order_score = float(rows[0]['x']) * 0.5\n"
+        "Path(a.out).write_text(json.dumps({'r2': 0.99 + order_score}))\n",
+        encoding="utf-8",
+    )
+    c_ml = ExperimentContract("ml_s", DomainKind.MACHINE_LEARNING, "m", "r2")
+    sp_ml = TabularTargetSpec("run.py", "data.csv", target_col="y", feature_cols=("x",))
+    v_noise = verify_witness(
+        shortcut_repo,
+        build_pure_noise_witness(c_ml, sp_ml, null_ceiling=0.30, use_abs=False),
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+    )
+    assert v_noise.status == VerdictStatus.CONVICT
+    v_row = verify_witness(
+        shortcut_repo,
+        build_row_permutation_witness(c_ml, sp_ml),
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+    )
+    assert v_row.status == VerdictStatus.CONVICT

@@ -27,7 +27,7 @@ from blindtrial.spec import (
 
 
 def test_version_and_contract_validation() -> None:
-    assert __version__ == "0.3.0"
+    assert __version__ == "0.4.0"
     with pytest.raises(ValueError, match="name"):
         ExperimentContract("  ", DomainKind.MACHINE_LEARNING, "ridge", "r2")
     with pytest.raises(ValueError, match="methods_summary"):
@@ -129,3 +129,50 @@ def test_witness_script_and_audit_certificate_serialization() -> None:
     )
     with pytest.raises(ValueError):
         nan_cert.to_json()
+
+
+def test_seed_stability_tolerance_and_replay_verdict_finiteness_validation() -> None:
+    c_ok = ExperimentContract(
+        "stoch",
+        DomainKind.AGENT_BASED_MODEL,
+        "Stochastic model",
+        "vol",
+        seed_stability_tolerance=0.25,
+    )
+    assert c_ok.seed_stability_tolerance == 0.25
+    for bad in (-0.1, float("nan"), float("inf"), True):
+        with pytest.raises(ValueError, match="seed_stability_tolerance"):
+            ExperimentContract(
+                "bad",
+                DomainKind.AGENT_BASED_MODEL,
+                "Stochastic model",
+                "vol",
+                seed_stability_tolerance=bad,
+            )
+
+    with pytest.raises(ValueError, match="wall_seconds"):
+        ReplayVerdict(
+            witness_name="w",
+            failure_class=FailureClass.FORMULA_OR_LAG,
+            status=VerdictStatus.PASS,
+            backend="bwrap",
+            network_isolated=True,
+            reproducible_double_replay=True,
+            exit_code=0,
+            repo_hash="h",
+            witness_hash="wh",
+            wall_seconds=math.nan,
+        )
+    with pytest.raises(ValueError, match="non-finite"):
+        ReplayVerdict(
+            witness_name="w",
+            failure_class=FailureClass.FORMULA_OR_LAG,
+            status=VerdictStatus.PASS,
+            backend="bwrap",
+            network_isolated=True,
+            reproducible_double_replay=True,
+            exit_code=0,
+            repo_hash="h",
+            witness_hash="wh",
+            metrics={"bad": math.nan},
+        )

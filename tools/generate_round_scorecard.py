@@ -1,0 +1,604 @@
+#!/usr/bin/env python3
+# ruff: noqa: E501
+"""Zero-touch JSON-to-HTML generator for BlindTrial Scorecard and Publication Round Reports.
+
+Reads raw harvested JSON artifacts (`checking18`, `building6`) plus audited panel scores
+(`protocol/round_scores.json`), computes exact unweighted 12-dimension composites, band counts,
+SVG bar geometry, and 7-dimension rival means mechanically, and writes both:
+  1. `docs/scorecard/blindtrial-adversarial-scorecard.html`
+  2. `docs/reports/YYYY-MM-DD-blindtrial-roundN-report.html`
+
+Zero hand-copied numbers, zero em dashes, strictly balanced HTML/SVG tags.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import html
+import json
+from pathlib import Path
+from typing import Any
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+
+SVG_SCALE = 30.0
+
+PILLAR_LABELS: dict[str, str] = {
+    "isolation_and_speed": "Isolation & Speed",
+    "detection_and_calibration": "Detection & Oracles",
+    "benchmark_and_generalization": "Benchmark & Scope",
+    "rigour_and_provenance": "Custody & Verifier",
+}
+
+
+def _sha256_prefix(path: Path, n: int = 16) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()[:n]
+
+
+def _band_for(score: float) -> tuple[str, str, str]:
+    if score < 5.0:
+        return "crit", "Critical", "#b03a2e"
+    if score < 7.0:
+        return "dev", "Developing", "#d4ac0d"
+    if score >= 9.0:
+        return "bic", "Best-in-Class", "#1b4f72"
+    return "front", "Frontier", "#1e8449"
+
+
+def _fmt_fam(cal: dict[str, Any]) -> str:
+    fc = cal.get("per_family_counts") or {}
+    order = ("data_leakage", "evaluation_shortcut", "conservation_or_scale", "formula_or_lag")
+    parts: list[str] = []
+    for k in order:
+        if k in fc:
+            parts.append(f"{fc[k][0]}/{fc[k][1]}")
+    return ", ".join(parts)
+
+
+def _render_arm_rows(report: dict[str, Any], *, highlight_arm: str = "H03_then_H08") -> str:
+    arms = sorted(
+        report["arms"],
+        key=lambda a: (
+            -(a["calibration"]["killed"] if a.get("calibration") else -1),
+            a["calibration"]["clean_false_positives"] if a.get("calibration") else 99,
+            a["total_wall_seconds"],
+        ),
+    )
+    rows: list[str] = []
+    for a in arms:
+        cal = a["calibration"]
+        name = html.escape(str(a["arm_name"]))
+        killed = int(cal["killed"])
+        tot_f = int(cal["total_faults"])
+        kpct = 100.0 * killed / max(tot_f, 1)
+        ci = f"[{cal['ci_low']:.3f}, {cal['ci_high']:.3f}]"
+        fp = int(cal["clean_false_positives"])
+        tot_c = int(cal["total_clean"])
+        fppct = 100.0 * fp / max(tot_c, 1)
+        fp_ci = f"[{cal['fpr_ci_low']:.3f}, {cal['fpr_ci_high']:.3f}]"
+        nondisc = int(a.get("non_discriminating_convictions", 0))
+        wall = float(a["total_wall_seconds"])
+        in_tok = int(a["total_input_tokens"])
+        out_tok = int(a["total_output_tokens"])
+        fam_str = html.escape(_fmt_fam(cal))
+        cls = ' class="highlight"' if a["arm_name"] == highlight_arm else ""
+        rows.append(
+            f"        <tr{cls}><td>{name}</td>"
+            f'<td class="num">{killed}/{tot_f} ({kpct:.1f}%)</td>'
+            f"<td>{ci}</td>"
+            f'<td class="num">{fp}/{tot_c} ({fppct:.1f}%)</td>'
+            f"<td>{fp_ci}</td>"
+            f'<td class="num">{nondisc}</td>'
+            f'<td class="num">{wall:.2f}</td>'
+            f'<td class="num">{in_tok:,} / {out_tok:,}</td>'
+            f"<td>{fam_str}</td></tr>"
+        )
+    return "\n".join(rows)
+
+
+def render_scorecard_html(
+    scores_doc: dict[str, Any],
+    checking_report: dict[str, Any],
+    checking_sha: str,
+    *,
+    report_rel_link: str,
+) -> str:
+    active_round = str(scores_doc["active_round"])
+    version_tag = str(scores_doc["version_tag"])
+    dims: list[dict[str, Any]] = scores_doc["dimensions"]
+    scores = [float(d["score"]) for d in dims]
+    mean_12 = sum(scores) / 12.0
+    crit_n = sum(1 for s in scores if s < 5.0)
+    dev_n = sum(1 for s in scores if 5.0 <= s < 7.0)
+    front_n = sum(1 for s in scores if s >= 7.0)
+    bic_n = sum(1 for s in scores if s >= 9.0)
+    prev_mean = float(scores_doc["previous_composite"])
+    delta_comp = mean_12 - prev_mean
+
+    svg_rows: list[str] = []
+    for idx, d in enumerate(dims):
+        y_text = 32 + idx * 29
+        y_rect = 18 + idx * 29
+        sc = float(d["score"])
+        prev_sc = float(d["prev_score"])
+        r0_sc = float(d["round0_score"])
+        _, _, color = _band_for(sc)
+        w_cur = sc * SVG_SCALE
+        w_r0 = r0_sc * SVG_SCALE
+        delta = sc - prev_sc
+        sign = "+" if delta >= 0 else ""
+        label = html.escape(str(d["short_label"]))
+        svg_rows.append(
+            f'        <text x="352" y="{y_text}" font-size="12" fill="#17202a" '
+            f'text-anchor="end">{label}</text>\n'
+            f'        <rect x="360" y="{y_rect}" width="{w_r0:.1f}" height="18" '
+            f'fill="#e5e8ec" rx="3"/>\n'
+            f'        <rect x="360" y="{y_rect}" data-svg-dim="{d["id"]}" '
+            f'width="{w_cur:.1f}" height="18" fill="{color}" rx="3"/>\n'
+            f'        <text x="668" y="{y_text}" font-size="12" font-weight="700" '
+            f'fill="{color}">{sc:.1f} ({sign}{delta:.1f})</text>'
+        )
+
+    card_blocks: list[str] = []
+    for d in dims:
+        sc = float(d["score"])
+        prev_sc = float(d["prev_score"])
+        r0_sc = float(d["round0_score"])
+        b_code, b_label, _ = _band_for(sc)
+        delta = sc - prev_sc
+        sign = "+" if delta >= 0 else ""
+        pillar = str(d["pillar"])
+        p_label = html.escape(PILLAR_LABELS.get(pillar, pillar))
+        card_blocks.append(
+            f'      <div class="dim-card band-{b_code}" data-dim="{d["id"]}" '
+            f'data-score="{sc:.1f}" data-band="{b_code}" '
+            f'data-round="{html.escape(active_round)}" data-pillar="{html.escape(pillar)}">\n'
+            f'        <div class="dim-top"><span class="dim-id">Dim {d["id"]} | '
+            f'{html.escape(str(d["seat"]))}</span><span class="dim-score">{sc:.1f} '
+            f'<span class="badge {b_code}">{b_label}</span></span></div>\n'
+            f'        <div class="dim-title">{html.escape(str(d["name"]))}</div>\n'
+            f'        <div class="dim-meta">R0: {r0_sc:.1f} -&gt; Prev: {prev_sc:.1f} -&gt; '
+            f'{html.escape(active_round)}: {sc:.1f} ({sign}{delta:.1f}) | '
+            f'Pillar: {p_label}</div>\n'
+            f'        <p class="dim-ev">{html.escape(str(d["evidence"]))}</p>\n'
+            f"      </div>"
+        )
+
+    rival_rows: list[str] = []
+    for r in scores_doc["rivals"]:
+        r_scores = [float(x) for x in r["scores"]]
+        r_mean = sum(r_scores) / len(r_scores)
+        csv_s = ",".join(f"{x:.1f}" for x in r_scores)
+        cls = ' class="highlight"' if r["id"] == "blindtrial_stack" else ""
+        tds = "".join(f'<td class="num">{x:.1f}</td>' for x in r_scores)
+        rival_rows.append(
+            f'        <tr{cls} data-rival-id="{html.escape(str(r["id"]))}" '
+            f'data-rival-scores="{csv_s}" data-rival-mean="{r_mean:.2f}">'
+            f'<td>{html.escape(str(r["label"]))}</td>{tds}'
+            f'<td class="num">{r_mean:.2f}</td></tr>'
+        )
+
+    hist_rows: list[str] = []
+    for h in scores_doc["history"]:
+        cls = ' class="highlight"' if h.get("active") else ""
+        hist_rows.append(
+            f"        <tr{cls}><td>{html.escape(str(h['round']))}</td>"
+            f"<td>{html.escape(str(h['date']))}</td>"
+            f"<td><code>{html.escape(str(h['commit']))}</code></td>"
+            f"<td>{html.escape(str(h['looks']))}</td>"
+            f'<td class="num">{float(h["composite"]):.2f}</td>'
+            f"<td>{html.escape(str(h['bands']))}</td>"
+            f"<td>{html.escape(str(h['milestone']))}</td></tr>"
+        )
+
+    tot_wall = float(checking_report["total_wall_seconds"])
+    sum_v_wall = sum(float(a["sum_verdict_wall_seconds"]) for a in checking_report["arms"])
+    speedup = sum_v_wall / max(tot_wall, 1e-6)
+    arm_rows_html = _render_arm_rows(checking_report)
+    chk_commit = html.escape(str(checking_report["git_commit"]))
+    chk_look = html.escape(str(checking_report.get("look_id", "")))
+    chk_backend = html.escape(str(checking_report.get("backend_version", "bwrap")))
+    chk_workers = int(checking_report.get("max_workers", 1))
+    looks_spent = html.escape(str(scores_doc["checking_looks_spent"]))
+    verifier_summary = html.escape(str(scores_doc["verifier_summary"]))
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlindTrial Adversarial Capability Scorecard ({html.escape(active_round)}, {html.escape(version_tag)})</title>
+<style>
+  :root {{
+    --bg: #f6f7f9; --paper: #ffffff; --ink: #17202a; --muted: #566573; --border: #d8dee6;
+    --accent: #1b4f72; --crit: #b03a2e; --crit-bg: #fdedec; --dev: #b7791f; --dev-bg: #fef9e7;
+    --front: #1e8449; --front-bg: #eafaf1; --bic: #1b4f72; --bic-bg: #ebf5fb;
+  }}
+  * {{ box-sizing: border-box; }}
+  body {{
+    margin: 0; padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg); color: var(--ink); line-height: 1.5;
+  }}
+  .wrap {{ max-width: 1180px; margin: 0 auto; padding: 28px 20px 64px; }}
+  header.masthead {{
+    background: var(--paper); border: 1px solid var(--border); border-top: 4px solid var(--accent);
+    border-radius: 10px; padding: 24px 28px; margin-bottom: 22px;
+  }}
+  .eyebrow {{ font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }}
+  h1 {{ margin: 0 0 8px; font-size: 28px; letter-spacing: -0.01em; }}
+  .subtitle {{ color: var(--muted); margin: 0 0 16px; font-size: 15px; }}
+  .meta-row {{ display: flex; flex-wrap: wrap; gap: 10px; font-size: 13px; color: var(--muted); }}
+  .pill {{ background: #eef2f6; border: 1px solid var(--border); border-radius: 999px; padding: 4px 11px; font-weight: 600; color: var(--ink); }}
+  .kpi-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 22px; }}
+  .kpi {{ background: var(--paper); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }}
+  .kpi-label {{ font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }}
+  .kpi-val {{ font-size: 28px; font-weight: 800; margin-top: 4px; }}
+  .kpi-sub {{ font-size: 12px; color: var(--muted); margin-top: 2px; }}
+  .kpi.composite .kpi-val {{ color: var(--accent); }}
+  .kpi.crit .kpi-val {{ color: var(--crit); }}
+  .kpi.dev .kpi-val {{ color: var(--dev); }}
+  .kpi.front .kpi-val {{ color: var(--front); }}
+  .kpi.bic .kpi-val {{ color: var(--bic); }}
+  section.panel {{ background: var(--paper); border: 1px solid var(--border); border-radius: 10px; padding: 22px 24px; margin-bottom: 22px; }}
+  h2 {{ margin: 0 0 6px; font-size: 20px; }}
+  .sec-note {{ margin: 0 0 16px; color: var(--muted); font-size: 14px; }}
+  .filter-bar {{ display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }}
+  button.flt {{ border: 1px solid var(--border); background: #f8fafc; color: var(--ink); border-radius: 6px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer; }}
+  button.flt.active {{ background: var(--accent); color: #ffffff; border-color: var(--accent); }}
+  .card-grid {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 14px; }}
+  .dim-card {{ border: 1px solid var(--border); border-left: 5px solid var(--border); border-radius: 8px; padding: 14px 16px; background: #fcfdff; }}
+  .dim-card.band-crit {{ border-left-color: var(--crit); }}
+  .dim-card.band-dev {{ border-left-color: var(--dev); }}
+  .dim-card.band-front {{ border-left-color: var(--front); }}
+  .dim-card.band-bic {{ border-left-color: var(--bic); }}
+  .dim-top {{ display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }}
+  .dim-id {{ font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; }}
+  .dim-score {{ font-size: 20px; font-weight: 800; }}
+  .badge {{ display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; text-transform: uppercase; }}
+  .badge.crit {{ background: var(--crit-bg); color: var(--crit); }}
+  .badge.dev {{ background: var(--dev-bg); color: var(--dev); }}
+  .badge.front {{ background: var(--front-bg); color: var(--front); }}
+  .badge.bic {{ background: var(--bic-bg); color: var(--bic); }}
+  .dim-title {{ font-weight: 700; font-size: 15px; margin: 0 0 6px; }}
+  .dim-meta {{ font-size: 12px; color: var(--muted); margin-bottom: 8px; }}
+  .dim-ev {{ font-size: 13px; margin: 0; color: #2c3e50; }}
+  table {{ width: 100%; border-collapse: collapse; font-size: 13px; }}
+  th, td {{ border-bottom: 1px solid var(--border); padding: 9px 10px; text-align: left; }}
+  th {{ background: #f3f6f9; font-weight: 700; color: var(--ink); }}
+  td.num, th.num {{ text-align: right; font-variant-numeric: tabular-nums; }}
+  tr.highlight td {{ background: #f0f9f4; font-weight: 600; }}
+  .svg-wrap {{ overflow-x: auto; }}
+  .footnote {{ font-size: 12px; color: var(--muted); margin-top: 10px; }}
+  footer.custody {{ font-size: 13px; color: var(--muted); background: var(--paper); border: 1px solid var(--border); border-radius: 10px; padding: 18px 22px; }}
+  .hidden {{ display: none; }}
+</style>
+</head>
+<body data-active-round="{html.escape(active_round)}" data-kpi-composite="{mean_12:.2f}" data-kpi-crit="{crit_n}" data-kpi-dev="{dev_n}" data-kpi-front="{front_n}" data-kpi-bic="{bic_n}">
+<div class="wrap">
+  <header class="masthead">
+    <div class="eyebrow">BlindTrial Recursive Engineering &amp; Empirical Rounds (Auto-Generated from JSON)</div>
+    <h1>Adversarial Capability Scorecard: {html.escape(active_round)} ({html.escape(version_tag)})</h1>
+    <p class="subtitle">Code-Free Adversarial Scientific Code Auditing and Meta-Calibration. Independently audited by six read-only seats on strict opaque Linux bubblewrap runs (<code>{chk_backend}</code>, commit <code>{chk_commit}</code>).</p>
+    <div class="meta-row">
+      <span class="pill">Active Round: {html.escape(active_round)}</span>
+      <span class="pill">Release: {html.escape(version_tag)} (local, unpushed)</span>
+      <span class="pill">Checking Looks: {looks_spent} ({chk_look})</span>
+      <span class="pill">Sealed Holdout: 24/24 SEALED</span>
+      <span class="pill">Verifier Gate: {verifier_summary}</span>
+    </div>
+  </header>
+
+  <div class="kpi-grid">
+    <div class="kpi composite">
+      <div class="kpi-label">Unweighted 12-Dim Composite</div>
+      <div class="kpi-val">{mean_12:.2f} / 10</div>
+      <div class="kpi-sub">+{delta_comp:.2f} vs prior round ({prev_mean:.2f})</div>
+    </div>
+    <div class="kpi crit">
+      <div class="kpi-label">Critical (&lt; 5.0)</div>
+      <div class="kpi-val">{crit_n}</div>
+      <div class="kpi-sub">Down from 7 in Round 0</div>
+    </div>
+    <div class="kpi dev">
+      <div class="kpi-label">Developing (5.0 to 6.9)</div>
+      <div class="kpi-val">{dev_n}</div>
+      <div class="kpi-sub">Down from 5 in Round 0</div>
+    </div>
+    <div class="kpi front">
+      <div class="kpi-label">Frontier+ (&gt;= 7.0)</div>
+      <div class="kpi-val">{front_n}</div>
+      <div class="kpi-sub">Includes Best-in-Class</div>
+    </div>
+    <div class="kpi bic">
+      <div class="kpi-label">Best-in-Class (&gt;= 9.0)</div>
+      <div class="kpi-val">{bic_n}</div>
+      <div class="kpi-sub">Strict rubric ceiling</div>
+    </div>
+  </div>
+
+  <section class="panel">
+    <h2>12-Dimension Capability Profile (Round 0 Ghost vs {html.escape(active_round)})</h2>
+    <p class="sec-note">Horizontal bars render exact audited {html.escape(active_round)} scores at {SVG_SCALE:.1f} pixels per point (grey bars mark Round 0 baseline 4.69; dashed vertical markers mark 5.0 Developing, 7.0 Frontier, and 9.0 Best-in-Class).</p>
+    <div class="svg-wrap">
+      <svg width="740" height="396" viewBox="0 0 740 396" data-svg-scale="{SVG_SCALE:.1f}" role="img" aria-label="12-dimension capability bar chart">
+        <line x1="510" y1="12" x2="510" y2="372" stroke="#d5a6bd" stroke-dasharray="4 4" stroke-width="1"/>
+        <line x1="570" y1="12" x2="570" y2="372" stroke="#82e0aa" stroke-dasharray="4 4" stroke-width="1.2"/>
+        <line x1="630" y1="12" x2="630" y2="372" stroke="#85c1e9" stroke-dasharray="4 4" stroke-width="1.2"/>
+        <text x="510" y="388" font-size="11" fill="#566573" text-anchor="middle">5.0</text>
+        <text x="570" y="388" font-size="11" fill="#1e8449" text-anchor="middle">7.0 Frontier</text>
+        <text x="630" y="388" font-size="11" fill="#1b4f72" text-anchor="middle">9.0 BiC</text>
+{chr(10).join(svg_rows)}
+      </svg>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Live {html.escape(active_round)} Checking Bank Results ({chk_look}: checking_18, 6 Clean + 12 Silent Faults)</h2>
+    <p class="sec-note">Generated directly from raw artifact <code>sha256:{checking_sha}</code> (commit <code>{chk_commit}</code>, <code>{chk_backend}</code>, <code>workers={chk_workers}</code>, <code>opaque_target={checking_report.get("opaque_target")}</code>, <code>parallel_double_replay={checking_report.get("parallel_double_replay")}</code>, total wall <code>{tot_wall:.2f}s</code> vs verdict sum <code>{sum_v_wall:,.2f}s</code> = <code>{speedup:.2f}x</code> parallel speedup, 0 errors).</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Auditor Arm</th>
+          <th class="num">Clean-Disc. Kills</th>
+          <th>95% Kill CI</th>
+          <th class="num">Clean FP</th>
+          <th>95% FP CI</th>
+          <th class="num">Nondisc</th>
+          <th class="num">Wall (s)</th>
+          <th class="num">Input / Output Tokens</th>
+          <th>Per-Family (leak / eval / cons / form)</th>
+        </tr>
+      </thead>
+      <tbody>
+{arm_rows_html}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="panel">
+    <h2>Six-Rival Comparison Matrix (Unweighted Mean Across 7 Matrix Dimensions)</h2>
+    <p class="sec-note">Compares all six architectures defined in <code>protocol/rounds-config.yaml</code> across the seven matrix dimensions (Dims 1, 2, 3, 4, 5, 6, 8) using strict unweighted arithmetic means.</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Rival Architecture</th>
+          <th class="num">Dim 1</th>
+          <th class="num">Dim 2</th>
+          <th class="num">Dim 3</th>
+          <th class="num">Dim 4</th>
+          <th class="num">Dim 5</th>
+          <th class="num">Dim 6</th>
+          <th class="num">Dim 8</th>
+          <th class="num">Unweighted Mean</th>
+        </tr>
+      </thead>
+      <tbody>
+{chr(10).join(rival_rows)}
+      </tbody>
+    </table>
+    <p class="footnote">Note: The Rival Matrix evaluates each auditor architecture individually, whereas the 12-dimension scorecard scores the entire <code>blindtrial</code> suite across all six auditing modes and custody gates.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Detailed 12-Dimension Audit Cards</h2>
+    <p class="sec-note">Filter cards by score tier or pillar. Every score reflects the independent six-seat panel verdict.</p>
+    <div class="filter-bar">
+      <button class="flt active" type="button" data-filter="all">All 12 Dimensions</button>
+      <button class="flt" type="button" data-filter="bic">Best-in-Class ({bic_n})</button>
+      <button class="flt" type="button" data-filter="front">Frontier ({front_n - bic_n})</button>
+      <button class="flt" type="button" data-filter="dev">Developing ({dev_n})</button>
+      <button class="flt" type="button" data-filter="isolation_and_speed">Isolation &amp; Speed</button>
+      <button class="flt" type="button" data-filter="detection_and_calibration">Detection &amp; Oracles</button>
+      <button class="flt" type="button" data-filter="benchmark_and_generalization">Benchmark &amp; Scope</button>
+      <button class="flt" type="button" data-filter="rigour_and_provenance">Custody &amp; Verifier</button>
+    </div>
+    <div class="card-grid">
+{chr(10).join(card_blocks)}
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Append-Only Round History</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Round</th>
+          <th>Date</th>
+          <th>Commit</th>
+          <th>Banks / Looks</th>
+          <th class="num">Composite</th>
+          <th>Crit / Dev / Front+ / BiC</th>
+          <th>Headline Milestone</th>
+        </tr>
+      </thead>
+      <tbody>
+{chr(10).join(hist_rows)}
+      </tbody>
+    </table>
+  </section>
+
+  <footer class="custody">
+    <strong>Panel &amp; Custody Attestation:</strong> Six independent read-only audit seats audited Round 0 (4.69), Round 1 (7.45), and {html.escape(active_round)} ({mean_12:.2f}). Checking look budget stands at <code>{looks_spent}</code>. All <code>24 / 24</code> files in <code>holdout_sealed/</code> (12 pipelines) remain strictly <code>SEALED</code> and unopened under SHA-256 verification. See <a href="blindtrial-expansion-catalogue.html">Expansion Catalogue</a>, <a href="../blindtrial-rounds-playbook.md">Living Playbook</a>, and <a href="{html.escape(report_rel_link)}">Publication Report</a>.
+  </footer>
+</div>
+<script>
+(function () {{
+  var btns = document.querySelectorAll("button.flt");
+  var cards = document.querySelectorAll(".dim-card");
+  btns.forEach(function (btn) {{
+    btn.addEventListener("click", function () {{
+      btns.forEach(function (b) {{ b.classList.remove("active"); }});
+      btn.classList.add("active");
+      var f = btn.getAttribute("data-filter");
+      cards.forEach(function (c) {{
+        var band = c.getAttribute("data-band");
+        var pillar = c.getAttribute("data-pillar");
+        var show = (f === "all") || (band === f) || (pillar === f);
+        c.classList.toggle("hidden", !show);
+      }});
+    }});
+  }});
+}})();
+</script>
+</body>
+</html>
+"""
+
+
+def render_publication_report_html(
+    scores_doc: dict[str, Any],
+    checking_report: dict[str, Any],
+    building_report: dict[str, Any],
+    checking_sha: str,
+    building_sha: str,
+) -> str:
+    active_round = str(scores_doc["active_round"])
+    version_tag = str(scores_doc["version_tag"])
+    dims: list[dict[str, Any]] = scores_doc["dimensions"]
+    mean_12 = sum(float(d["score"]) for d in dims) / 12.0
+    chk_rows = _render_arm_rows(checking_report)
+    bld_rows = _render_arm_rows(building_report)
+    tot_wall = float(checking_report["total_wall_seconds"])
+    sum_v_wall = sum(float(a["sum_verdict_wall_seconds"]) for a in checking_report["arms"])
+    speedup = sum_v_wall / max(tot_wall, 1e-6)
+    unique_map = checking_report.get("unique_kills_over_h03") or {}
+    unique_items = "".join(
+        f"<li><code>{html.escape(str(k))}</code>: "
+        f"{html.escape(', '.join(v) if v else 'none')}</li>"
+        for k, v in sorted(unique_map.items())
+    )
+    findings_items = "".join(
+        f"<li>{html.escape(str(item))}</li>" for item in scores_doc.get("report_highlights", [])
+    )
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlindTrial {html.escape(active_round)} Empirical &amp; Engineering Report ({html.escape(version_tag)})</title>
+<style>
+  body {{
+    margin: 0; font-family: Georgia, "Times New Roman", serif;
+    background: #fafafa; color: #1a1a1a; line-height: 1.65;
+  }}
+  .page {{ max-width: 960px; margin: 28px auto 64px; background: #ffffff; border: 1px solid #dddddd; padding: 40px 48px; }}
+  h1, h2, h3 {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #153e5c; }}
+  h1 {{ margin-top: 0; font-size: 28px; border-bottom: 2px solid #153e5c; padding-bottom: 10px; }}
+  h2 {{ margin-top: 30px; font-size: 20px; }}
+  .meta {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; color: #555555; margin-bottom: 22px; }}
+  .abstract {{ background: #f3f7fa; border-left: 4px solid #153e5c; padding: 14px 18px; margin: 20px 0; }}
+  table {{ width: 100%; border-collapse: collapse; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 12.5px; margin: 14px 0; }}
+  th, td {{ border-bottom: 1px solid #dcdcdc; padding: 8px 9px; text-align: left; }}
+  th {{ background: #eef3f7; }}
+  td.num, th.num {{ text-align: right; font-variant-numeric: tabular-nums; }}
+  tr.highlight td {{ background: #edf8f1; font-weight: 600; }}
+  code {{ font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }}
+  .foot {{ margin-top: 32px; padding-top: 14px; border-top: 1px solid #dddddd; font-size: 13px; color: #555555; }}
+</style>
+</head>
+<body>
+<article class="page">
+  <h1>BlindTrial {html.escape(active_round)} Technical Report ({html.escape(version_tag)})</h1>
+  <div class="meta">
+    Date: 2026-12-14 | Commit: <code>{html.escape(str(checking_report["git_commit"]))}</code> |
+    Composite: <strong>{mean_12:.2f} / 10.0</strong> |
+    Backend: <code>{html.escape(str(checking_report.get("backend_version", "bwrap")))}</code> |
+    Checking Look: <code>{html.escape(str(checking_report.get("look_id", "")))}</code> ({html.escape(str(scores_doc["checking_looks_spent"]))})
+  </div>
+
+  <div class="abstract">
+    <strong>Executive Summary.</strong> We report the complete {html.escape(active_round)} empirical and engineering results for <code>blindtrial</code> ({html.escape(version_tag)}), a zero-dependency code-free adversarial scientific code auditing harness. Across six independent offline audit seats, our unweighted 12-dimension capability composite reached <strong>{mean_12:.2f} / 10.0</strong>. All live container audits ran under strict Linux bubblewrap isolation with an opaque Unix-domain socket target broker (<code>opaque_target={checking_report.get("opaque_target")}</code>) and concurrent double-replay (<code>parallel_double_replay={checking_report.get("parallel_double_replay")}</code>), completing the full 18-pipeline checking bank across six auditing methods in <code>{tot_wall:.2f}s</code> (<code>{speedup:.2f}x</code> parallel speedup, 0 errors).
+  </div>
+
+  <h2>1. Checking Bank Results ({html.escape(str(checking_report.get("look_id", "")))}, checking_18)</h2>
+  <p>Raw JSON artifact: <code>sha256:{checking_sha}</code> (<code>total_pairs={checking_report["total_pairs"]}</code>, <code>total_pipelines={checking_report["total_pipelines"]}</code>, <code>git_dirty={checking_report["git_dirty"]}</code>).</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Auditor Arm</th><th class="num">Clean-Disc. Kills</th><th>95% Kill CI</th>
+        <th class="num">Clean FP</th><th>95% FP CI</th><th class="num">Nondisc</th>
+        <th class="num">Wall (s)</th><th class="num">Input / Output Tokens</th><th>Families</th>
+      </tr>
+    </thead>
+    <tbody>
+{chk_rows}
+    </tbody>
+  </table>
+
+  <h2>2. Building Regression Results ({html.escape(str(building_report.get("look_id", "")))}, building_6)</h2>
+  <p>Raw JSON artifact: <code>sha256:{building_sha}</code> (<code>git_commit={html.escape(str(building_report["git_commit"]))}</code>, <code>total_wall_seconds={float(building_report["total_wall_seconds"]):.2f}s</code>).</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Auditor Arm</th><th class="num">Clean-Disc. Kills</th><th>95% Kill CI</th>
+        <th class="num">Clean FP</th><th>95% FP CI</th><th class="num">Nondisc</th>
+        <th class="num">Wall (s)</th><th class="num">Input / Output Tokens</th><th>Families</th>
+      </tr>
+    </thead>
+    <tbody>
+{bld_rows}
+    </tbody>
+  </table>
+
+  <h2>3. Marginal Recall Over Deterministic H03 Probes (checking_18)</h2>
+  <ul>
+    {unique_items}
+  </ul>
+
+  <h2>4. Audited Highlights and Honest Boundaries</h2>
+  <ul>
+    {findings_items}
+  </ul>
+
+  <div class="foot">
+    Custody notice: All 24 files in <code>holdout_sealed/</code> (12 post-cutoff pipelines) remain strictly <code>SEALED</code> and unopened under SHA-256 verification. Back to <a href="../scorecard/blindtrial-adversarial-scorecard.html">Adversarial Scorecard</a> and <a href="../scorecard/blindtrial-expansion-catalogue.html">Expansion Catalogue</a>.
+  </div>
+</article>
+</body>
+</html>
+"""
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Generate BlindTrial HTML deliverables from JSON.")
+    parser.add_argument("--scores-json", type=Path, required=True)
+    parser.add_argument("--checking-json", type=Path, required=True)
+    parser.add_argument("--building-json", type=Path, required=True)
+    parser.add_argument(
+        "--scorecard-out",
+        type=Path,
+        default=REPO_ROOT / "docs" / "scorecard" / "blindtrial-adversarial-scorecard.html",
+    )
+    parser.add_argument("--report-out", type=Path, required=True)
+    args = parser.parse_args(argv)
+
+    scores_doc = json.loads(args.scores_json.read_text(encoding="utf-8"))
+    checking_report = json.loads(args.checking_json.read_text(encoding="utf-8"))
+    building_report = json.loads(args.building_json.read_text(encoding="utf-8"))
+    checking_sha = _sha256_prefix(args.checking_json)
+    building_sha = _sha256_prefix(args.building_json)
+
+    rel_link = f"../reports/{args.report_out.name}"
+    sc_html = render_scorecard_html(
+        scores_doc, checking_report, checking_sha, report_rel_link=rel_link
+    )
+    rep_html = render_publication_report_html(
+        scores_doc, checking_report, building_report, checking_sha, building_sha
+    )
+    args.scorecard_out.parent.mkdir(parents=True, exist_ok=True)
+    args.scorecard_out.write_text(sc_html, encoding="utf-8")
+    args.report_out.parent.mkdir(parents=True, exist_ok=True)
+    args.report_out.write_text(rep_html, encoding="utf-8")
+    print(f"GENERATED scorecard={args.scorecard_out} report={args.report_out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

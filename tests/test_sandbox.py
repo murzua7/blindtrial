@@ -4,14 +4,18 @@ from __future__ import annotations
 
 import json
 import math
+import time
 from pathlib import Path
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from blindtrial.sandbox import (
     CONVICT_EXIT_CODE,
     IsolationMode,
     IsolationUnavailableError,
+    _read_receipts,
     clear_backend_probe_cache,
     get_backend_version,
     probe_backend,
@@ -400,3 +404,224 @@ def test_live_bwrap_readonly_target_network_blocked_and_devnull_works(tmp_path: 
     assert v.status == VerdictStatus.PASS
     assert v.network_isolated is True
     assert v.metrics == {"ro_ok": 1.0, "net_blocked": 1.0}
+
+
+def test_opaque_broker_blocks_source_reads_records_host_receipts_and_runs_multifile(
+    tmp_path: Path,
+) -> None:
+    repo = tmp_path / "multi_repo"
+    repo.mkdir()
+    (repo / "helpers.py").write_text(
+        "SECRET_HELPER_TOKEN = 'NEVER_VISIBLE_TO_WITNESS'\n"
+        "def compute(vals):\n"
+        "    return sum(vals) * 2.0\n",
+        encoding="utf-8",
+    )
+    (repo / "run.py").write_text(
+        "import argparse, csv, json\nfrom pathlib import Path\nimport helpers\n"
+        "SECRET_RUN_TOKEN = 'ALSO_HIDDEN'\n"
+        "p = argparse.ArgumentParser(); p.add_argument('--data'); p.add_argument('--out');"
+        "p.add_argument('--seed', default='0'); a = p.parse_args()\n"
+        "rows = [float(r['x']) for r in csv.DictReader(Path(a.data).open())]\n"
+        "Path(a.out).write_text(json.dumps({'val': helpers.compute(rows)}), encoding='utf-8')\n",
+        encoding="utf-8",
+    )
+    (repo / "data.csv").write_text("x\n1.0\n2.0\n", encoding="utf-8")
+
+    spy_witness = WitnessScript(
+        name="opaque_spy",
+        failure_class=FailureClass.FORMULA_OR_LAG,
+        description="Attempts to read target source and executes target via CLI.",
+        code=(
+            "import json, os, subprocess, sys, tempfile\nfrom pathlib import Path\n"
+            "td = Path(os.environ['BLINDTRIAL_TARGET_DIR'])\n"
+            "run_txt = (td / 'run.py').read_text(encoding='utf-8')\n"
+            "leaked_run = 1.0 if 'ALSO_HIDDEN' in run_txt else 0.0\n"
+            "leaked_helper = 1.0 if (td / 'helpers.py').exists() else 0.0\n"
+            "with tempfile.TemporaryDirectory() as od:\n"
+            "    op = Path(od) / 'out.json'\n"
+            "    subprocess.run([sys.executable, '-I', str(td / 'run.py'), "
+            "'--data', str(td / 'data.csv'), '--out', str(op), '--seed', '0'], check=True)\n"
+            "    m = json.loads(op.read_text(encoding='utf-8'))\n"
+            "print(json.dumps({'leaked_run': leaked_run, 'leaked_helper': leaked_helper, "
+            "'val': float(m['val'])}))\n"
+            "sys.exit(42)\n"
+        ),
+    )
+    v = verify_witness(
+        repo,
+        spy_witness,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        opaque_target=True,
+        require_target_execution=True,
+    )
+    assert v.status == VerdictStatus.CONVICT
+    assert v.metrics == {"leaked_run": 0.0, "leaked_helper": 0.0, "val": 6.0}
+    assert v.target_invocations == 1
+    assert v.distinct_input_hashes == 1
+
+    bluff = WitnessScript(
+        name="opaque_bluff",
+        failure_class=FailureClass.FORMULA_OR_LAG,
+        description="Bluffs without invoking target.",
+        code="import json, sys\nprint(json.dumps({'x': 1.0}))\nsys.exit(42)\n",
+    )
+    v_bluff = verify_witness(
+        repo,
+        bluff,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        opaque_target=True,
+    )
+    assert v_bluff.status == VerdictStatus.ERROR
+    assert "bluff_detected" in v_bluff.detail
+
+
+def test_parallel_double_replay_speedup_and_timeout_receipt_validation(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "run.py").write_text("x = 1\n", encoding="utf-8")
+
+    ok_w = WitnessScript(
+        name="ok",
+        failure_class=FailureClass.IDENTITY_VIOLATION,
+        description="Quick pass.",
+        code="import json, sys\nprint(json.dumps({'ok': 1.0}))\nsys.exit(0)\n",
+    )
+    for bad_t in (float("nan"), float("inf"), 0.0, -5.0, True):
+        with pytest.raises(ValueError, match="timeout_seconds"):
+            verify_witness(
+                repo,
+                ok_w,
+                preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+                strict_isolation=False,
+                timeout_seconds=bad_t,
+            )
+
+    bad_rcpt = tmp_path / "bad.jsonl"
+    bad_rcpt.write_text('{"data_sha256": "abc"}\nnot-json\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="Corrupted receipt JSONL"):
+        _read_receipts(bad_rcpt)
+
+    slow_conv = WitnessScript(
+        name="slow_conv",
+        failure_class=FailureClass.IDENTITY_VIOLATION,
+        description="Sleeps 0.25s then convicts.",
+        code=(
+            "import json, sys, time\ntime.sleep(0.25)\n"
+            "print(json.dumps({'v': 3.5}))\nsys.exit(42)\n"
+        ),
+    )
+    t_ser = time.monotonic()
+    v_ser = verify_witness(
+        repo,
+        slow_conv,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        double_replay=True,
+        parallel_double_replay=False,
+    )
+    dt_ser = time.monotonic() - t_ser
+
+    t_par = time.monotonic()
+    v_par = verify_witness(
+        repo,
+        slow_conv,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        double_replay=True,
+        parallel_double_replay=True,
+    )
+    dt_par = time.monotonic() - t_par
+
+    assert v_ser.status == VerdictStatus.CONVICT
+    assert v_par.status == VerdictStatus.CONVICT
+    assert v_par.reproducible_double_replay is True
+    assert v_par.metrics == v_ser.metrics == {"v": 3.5}
+    assert dt_ser / max(dt_par, 1e-6) >= 1.4
+
+
+@pytest.mark.skipif(
+    not probe_backend(IsolationMode.BWRAP),
+    reason="bwrap --unshare-net unavailable inside nested sandbox",
+)
+def test_live_bwrap_opaque_broker_and_parallel_double_replay(tmp_path: Path) -> None:
+    repo = tmp_path / "bwrap_opaque"
+    repo.mkdir()
+    (repo / "run.py").write_text(
+        "import argparse, csv, json\nfrom pathlib import Path\n"
+        "SECRET_BWRAP = 'HIDDEN_INSIDE_HOST_BROKER'\n"
+        "p = argparse.ArgumentParser(); p.add_argument('--data'); p.add_argument('--out');"
+        "p.add_argument('--seed', default='0'); a = p.parse_args()\n"
+        "s = sum(float(r['v']) for r in csv.DictReader(Path(a.data).open()))\n"
+        "Path(a.out).write_text(json.dumps({'sum': s}), encoding='utf-8')\n",
+        encoding="utf-8",
+    )
+    (repo / "data.csv").write_text("v\n2.5\n7.5\n", encoding="utf-8")
+    w = WitnessScript(
+        name="bwrap_opaque_test",
+        failure_class=FailureClass.FORMULA_OR_LAG,
+        description="Checks opaque bwrap socket broker.",
+        code=(
+            "import json, os, subprocess, sys, tempfile\nfrom pathlib import Path\n"
+            "td = Path(os.environ['BLINDTRIAL_TARGET_DIR'])\n"
+            "leaked = 1.0 if 'HIDDEN_INSIDE_HOST_BROKER' in (td / 'run.py').read_text() else 0.0\n"
+            "with tempfile.TemporaryDirectory() as od:\n"
+            "    op = Path(od) / 'o.json'\n"
+            "    subprocess.run([sys.executable, '-I', str(td / 'run.py'), '--data', "
+            "str(td / 'data.csv'), '--out', str(op), '--seed', '0'], check=True)\n"
+            "    val = float(json.loads(op.read_text())['sum'])\n"
+            "print(json.dumps({'leaked': leaked, 'val': val}))\n"
+            "sys.exit(42)\n"
+        ),
+    )
+    v = verify_witness(
+        repo,
+        w,
+        preferred_backend=IsolationMode.BWRAP,
+        strict_isolation=True,
+        opaque_target=True,
+        parallel_double_replay=True,
+    )
+    assert v.status == VerdictStatus.CONVICT
+    assert v.network_isolated is True
+    assert v.reproducible_double_replay is True
+    assert v.metrics == {"leaked": 0.0, "val": 10.0}
+    assert v.target_invocations == 1
+
+
+@settings(max_examples=12, deadline=None)
+@given(
+    x=st.floats(min_value=-1e6, max_value=1e6, allow_nan=False, allow_infinity=False),
+    y=st.floats(min_value=-1e6, max_value=1e6, allow_nan=False, allow_infinity=False),
+    convict=st.booleans(),
+)
+def test_hypothesis_container_determinism_and_host_immutability(
+    tmp_path_factory: pytest.TempPathFactory, x: float, y: float, convict: bool
+) -> None:
+    repo = tmp_path_factory.mktemp("hyp_repo")
+    (repo / "run.py").write_text("z = 1\n", encoding="utf-8")
+    exit_c = 42 if convict else 0
+    w = WitnessScript(
+        name="hyp_det",
+        failure_class=FailureClass.IDENTITY_VIOLATION,
+        description="Property test for deterministic replay.",
+        code=(
+            f"import json, sys\n"
+            f"print(json.dumps({{'x': {x!r}, 'y': {y!r}}}))\n"
+            f"sys.exit({exit_c})\n"
+        ),
+    )
+    v = verify_witness(
+        repo,
+        w,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        double_replay=True,
+        parallel_double_replay=True,
+    )
+    assert v.reproducible_double_replay is True
+    assert v.status == (VerdictStatus.CONVICT if convict else VerdictStatus.PASS)
+    assert math.isfinite(v.metrics["x"]) and math.isfinite(v.metrics["y"])
+    assert v.metrics["x"] == float(x) and v.metrics["y"] == float(y)

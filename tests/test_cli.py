@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from blindtrial.benchmark.starter import materialize_starter_benchmark
-from blindtrial.cli import main
+from blindtrial.cli import check_look_budget, main
 
 
 def test_cli_rejects_bad_numeric_args_and_unknown_arms() -> None:
@@ -79,7 +79,7 @@ def test_cli_compare_checking_18_h03_emits_full_provenance_and_power(
     assert data["total_pairs"] == 12
     assert data["total_pipelines"] == 18
     assert data["max_workers"] == 4
-    assert data["package_version"] == "0.3.0"
+    assert data["package_version"] == "0.4.0"
     assert data["total_wall_seconds"] > 0.0
     cal = data["arms"][0]["calibration"]
     assert cal["killed"] == 9
@@ -95,3 +95,49 @@ def test_cli_compare_checking_18_h03_emits_full_provenance_and_power(
     }
     assert cal["fpr_ci_low"] == 0.0
     assert json.loads(capsys.readouterr().out)["look_id"] == "TEST_C01"
+
+
+def test_cli_pre_run_look_budget_custody_gate_and_error_exits(tmp_path: Path) -> None:
+    ledger = tmp_path / "look_ledger.tsv"
+    ledger.write_text(
+        "look_id\tdate\tround\tbank\ttag\tgit_commit\tartifact_path\tpre\tobs\n"
+        "C01\t2026-12-14\tround_2\tchecking_18\tblind\ta\tb\tp\to\n"
+        "C02\t2026-12-14\tround_2\tchecking_18\tblind\ta\tb\tp\to\n",
+        encoding="utf-8",
+    )
+    # 3rd checking look in round_2 must be blocked BEFORE any client/compute runs
+    with pytest.raises(ValueError, match="Per-round checking look cap"):
+        check_look_budget(ledger, bank_name="checking_18", round_name="round_2", look_id="C03")
+    with pytest.raises(ValueError, match="Duplicate look_id"):
+        check_look_budget(ledger, bank_name="checking_18", round_name="round_3", look_id="C01")
+    with pytest.raises(ValueError, match="non-empty --look-id"):
+        check_look_budget(ledger, bank_name="checking_18", round_name="round_3", look_id="")
+    # CLI blocks without even requiring a real model binary
+    with pytest.raises(SystemExit) as exc:
+        main(
+            [
+                "compare",
+                "--bank",
+                "checking_18",
+                "--arms",
+                "H03_probes",
+                "--enforce-look-budget",
+                "--ledger-path",
+                str(ledger),
+                "--round-name",
+                "round_2",
+                "--look-id",
+                "C03",
+                "--allow-subprocess-clean",
+            ]
+        )
+    assert "Look-budget custody gate blocked run" in str(exc.value)
+
+    # verify-witness returns exit code 1 on witness ERROR
+    pairs = materialize_starter_benchmark(tmp_path / "b6")
+    err_w = tmp_path / "err.py"
+    err_w.write_text("import sys\nsys.exit(3)\n", encoding="utf-8")
+    assert (
+        main(["verify-witness", str(pairs[0].clean_repo), str(err_w), "--allow-subprocess-clean"])
+        == 1
+    )
