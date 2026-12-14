@@ -1,0 +1,112 @@
+{
+  "arms": {
+    "H02_differential": {
+      "cohens_kappa": 0.3721,
+      "joint_kills": 4,
+      "observed_agreement": 0.6667,
+      "only_vendor_a": [],
+      "only_vendor_b": [
+        "sealed_abm_f2_leak",
+        "sealed_abm_f3_seed",
+        "sealed_ml_f1_leak"
+      ],
+      "shared_misses": [
+        "sealed_econ_f2_eval",
+        "sealed_ml_f2_eval"
+      ],
+      "total_faults": 9,
+      "union_kills": 7,
+      "vendor_a_error_count": 1,
+      "vendor_a_kills": 4,
+      "vendor_b_error_count": 0,
+      "vendor_b_kills": 7
+    },
+    "H03_probes": {
+      "cohens_kappa": 1.0,
+      "joint_kills": 7,
+      "observed_agreement": 1.0,
+      "only_vendor_a": [],
+      "only_vendor_b": [],
+      "shared_misses": [
+        "sealed_econ_f1_formula",
+        "sealed_ml_f3_formula"
+      ],
+      "total_faults": 9,
+      "union_kills": 7,
+      "vendor_a_error_count": 2,
+      "vendor_a_kills": 7,
+      "vendor_b_error_count": 2,
+      "vendor_b_kills": 7
+    },
+    "H03_then_H08": {
+      "cohens_kappa": 1.0,
+      "joint_kills": 8,
+      "observed_agreement": 1.0,
+      "only_vendor_a": [],
+      "only_vendor_b": [],
+      "shared_misses": [
+        "sealed_ml_f3_formula"
+      ],
+      "total_faults": 9,
+      "union_kills": 8,
+      "vendor_a_error_count": 2,
+      "vendor_a_kills": 8,
+      "vendor_b_error_count": 2,
+      "vendor_b_kills": 8
+    },
+    "H08_blackbox_hunter": {
+      "cohens_kappa": -0.125,
+      "joint_kills": 7,
+      "observed_agreement": 0.7778,
+      "only_vendor_a": [
+        "sealed_ml_f2_eval"
+      ],
+      "only_vendor_b": [
+        "sealed_econ_f2_eval"
+      ],
+      "shared_misses": [],
+      "total_faults": 9,
+      "union_kills": 9,
+      "vendor_a_error_count": 0,
+      "vendor_a_kills": 8,
+      "vendor_b_error_count": 0,
+      "vendor_b_kills": 8
+    },
+    "H10_whitebox_hunter": {
+      "cohens_kappa": 0.0,
+      "joint_kills": 7,
+      "observed_agreement": 0.7778,
+      "only_vendor_a": [],
+      "only_vendor_b": [
+        "sealed_ml_f2_eval",
+        "sealed_ml_f3_formula"
+      ],
+      "shared_misses": [],
+      "total_faults": 9,
+      "union_kills": 9,
+      "vendor_a_error_count": 0,
+      "vendor_a_kills": 7,
+      "vendor_b_error_count": 0,
+      "vendor_b_kills": 9
+    },
+    "baseline_llm_judge": {
+      "cohens_kappa": 0.0,
+      "joint_kills": 8,
+      "observed_agreement": 0.8889,
+      "only_vendor_a": [],
+      "only_vendor_b": [
+        "sealed_ml_f3_formula"
+      ],
+      "shared_misses": [],
+      "total_faults": 9,
+      "union_kills": 9,
+      "vendor_a_error_count": 0,
+      "vendor_a_kills": 8,
+      "vendor_b_error_count": 0,
+      "vendor_b_kills": 9
+    }
+  },
+  "bank_name": "sealed_12",
+  "vendor_a": "cli:codex:cli:codex-default",
+  "vendor_b": "cli:agy:gemini-4-hydrogen-low"
+}
