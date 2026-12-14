@@ -16,7 +16,7 @@ Enforces mechanical anti-regression invariants across four mandatory check famil
      Playbook, and Scorecard HTML).
 
 Exits 0 ONLY when every check passes with 0 findings; exits 1 with exact mismatches otherwise.
-Includes `--self-test` proving the clean fixture passes and 32/32 planted fabrications fail.
+Includes `--self-test` proving the clean fixture passes and 36/36 planted fabrications fail.
 """
 
 from __future__ import annotations
@@ -230,7 +230,11 @@ def _check_html_balance(root: Path, required_htmls: list[Path], findings: list[F
 
 
 def _check_version_sync(
-    root: Path, scorecard_path: Path, playbook_path: Path, findings: list[Finding]
+    root: Path,
+    scorecard_path: Path,
+    playbook_path: Path,
+    report_path: Path | None,
+    findings: list[Finding],
 ) -> str:
     pyproj = root / "pyproject.toml"
     init_py = root / "src" / "blindtrial" / "__init__.py"
@@ -293,6 +297,20 @@ def _check_version_sync(
                 playbook_path.relative_to(root).as_posix(),
                 0,
                 f"Playbook missing active version {tag}",
+            )
+        )
+    if (
+        report_path is not None
+        and report_path.is_file()
+        and tag
+        and tag not in report_path.read_text(encoding="utf-8")
+    ):
+        findings.append(
+            Finding(
+                "version_sync",
+                report_path.relative_to(root).as_posix(),
+                0,
+                f"Round report HTML missing active version {tag}",
             )
         )
     return v_proj
@@ -711,6 +729,7 @@ def _check_raw_jsons_and_doc_sync(
     status_path: Path,
     playbook_path: Path,
     scorecard_path: Path,
+    report_path: Path | None,
     expected_version: str,
     ledger_by_artifact: dict[str, dict[str, str]],
     findings: list[Finding],
@@ -728,6 +747,11 @@ def _check_raw_jsons_and_doc_sync(
     status_txt = status_path.read_text(encoding="utf-8") if status_path.is_file() else ""
     playbook_txt = playbook_path.read_text(encoding="utf-8") if playbook_path.is_file() else ""
     scorecard_txt = scorecard_path.read_text(encoding="utf-8") if scorecard_path.is_file() else ""
+    report_txt = (
+        report_path.read_text(encoding="utf-8")
+        if (report_path is not None and report_path.is_file())
+        else ""
+    )
     seen_banks: set[str] = set()
 
     for jf in json_files:
@@ -807,6 +831,9 @@ def _check_raw_jsons_and_doc_sync(
             sum_start = round(sum(float(v.get("startup_seconds", 0.0)) for v in verdicts), 4)
             sum_llm = round(sum(float(v.get("llm_seconds", 0.0)) for v in verdicts), 4)
             sum_ctr = round(sum(float(v.get("container_seconds", 0.0)) for v in verdicts), 4)
+            sum_disc = round(
+                sum(float(v.get("discriminability_seconds", 0.0)) for v in verdicts), 4
+            )
 
             if sum_in != int(arm.get("total_input_tokens", -1)):
                 findings.append(
@@ -853,6 +880,17 @@ def _check_raw_jsons_and_doc_sync(
                             f"({computed} vs {arm.get(field_name)!r})",
                         )
                     )
+            if "total_discriminability_seconds" in arm:
+                if abs(sum_disc - float(arm["total_discriminability_seconds"])) > 0.05:
+                    findings.append(
+                        Finding(
+                            "json_discriminability_additivity",
+                            rel,
+                            0,
+                            f"Arm {arm_name}: total_discriminability_seconds mismatch "
+                            f"({sum_disc} vs {arm['total_discriminability_seconds']!r})",
+                        )
+                    )
 
             cal = arm.get("calibration")
             if cal is None:
@@ -896,8 +934,9 @@ def _check_raw_jsons_and_doc_sync(
                         f"calibration ({cal['killed']}, {cal['clean_false_positives']})",
                     )
                 )
-            if "non_discriminating_convictions" in arm and calc_nondisc != int(
-                arm["non_discriminating_convictions"]
+            if (
+                "non_discriminating_convictions" not in arm
+                or calc_nondisc != int(arm["non_discriminating_convictions"])
             ):
                 findings.append(
                     Finding(
@@ -905,9 +944,21 @@ def _check_raw_jsons_and_doc_sync(
                         rel,
                         0,
                         f"Arm {arm_name}: nondisc count {calc_nondisc} != "
-                        f"{arm['non_discriminating_convictions']}",
+                        f"{arm.get('non_discriminating_convictions')!r}",
                     )
                 )
+            comp_mat = data.get("complementarity_matrix")
+            if isinstance(comp_mat, dict) and arm_name in comp_mat:
+                comp_sum = sum(int(x) for x in comp_mat[arm_name].values())
+                if comp_sum != int(cal["killed"]):
+                    findings.append(
+                        Finding(
+                            "json_calibration",
+                            rel,
+                            0,
+                            f"Arm {arm_name}: complementarity sum {comp_sum} != {cal['killed']}",
+                        )
+                    )
 
             expected_kill_str = f"{cal['killed']}/{cal['total_faults']}"
             expected_fp_str = f"{cal['clean_false_positives']}/{cal['total_clean']}"
@@ -931,6 +982,16 @@ def _check_raw_jsons_and_doc_sync(
                             playbook_path.relative_to(root).as_posix(),
                             0,
                             f"Playbook missing exact {bank_name} row for {arm_name} "
+                            f"({expected_kill_str}, FP {expected_fp_str})",
+                        )
+                    )
+                if report_path is not None and not row_pat.search(report_txt):
+                    findings.append(
+                        Finding(
+                            "report_json_sync",
+                            report_path.relative_to(root).as_posix(),
+                            0,
+                            f"Report HTML missing exact {bank_name} row for {arm_name} "
                             f"({expected_kill_str}, FP {expected_fp_str})",
                         )
                     )
@@ -963,9 +1024,10 @@ def verify_all(
     scorecard_path: Path | None = None,
     catalogue_path: Path | None = None,
     playbook_path: Path | None = None,
+    report_path: Path | None = None,
 ) -> list[Finding]:
     """Run all four deliverable verification families and return every mismatch."""
-    res_dir = results_dir or (root / "results" / "round_1")
+    res_dir = results_dir or (root / "results" / "round_2")
     sc_path = scorecard_path or (
         root / "docs" / "scorecard" / "blindtrial-adversarial-scorecard.html"
     )
@@ -975,18 +1037,30 @@ def verify_all(
     pb_path = playbook_path or (root / "docs" / "blindtrial-rounds-playbook.md")
     status_path = root / "STATUS.md"
 
+    req_files = [root / "README.md", status_path, pb_path, sc_path, cat_path]
+    req_htmls = [sc_path, cat_path]
+    if report_path is not None:
+        req_files.append(report_path)
+        req_htmls.append(report_path)
+
     findings: list[Finding] = []
-    _check_required_non_empty(
-        [root / "README.md", status_path, pb_path, sc_path, cat_path], root, findings
-    )
+    _check_required_non_empty(req_files, root, findings)
     _check_em_dashes(root, findings)
-    _check_html_balance(root, [sc_path, cat_path], findings)
-    expected_version = _check_version_sync(root, sc_path, pb_path, findings)
+    _check_html_balance(root, req_htmls, findings)
+    expected_version = _check_version_sync(root, sc_path, pb_path, report_path, findings)
     _check_scorecard_html(root, sc_path, findings)
     _check_catalogue_html(root, cat_path, findings)
     ledger_map = _check_custody(root, res_dir, findings)
     _check_raw_jsons_and_doc_sync(
-        root, res_dir, status_path, pb_path, sc_path, expected_version, ledger_map, findings
+        root,
+        res_dir,
+        status_path,
+        pb_path,
+        sc_path,
+        report_path,
+        expected_version,
+        ledger_map,
+        findings,
     )
     return findings
 
@@ -996,32 +1070,33 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
     (root / "protocol").mkdir(parents=True)
     (root / "holdout_sealed" / "s1").mkdir(parents=True)
     (root / "docs" / "scorecard").mkdir(parents=True)
+    (root / "docs" / "reports").mkdir(parents=True)
     (root / "docs" / "progress").mkdir(parents=True)
-    (root / "results" / "round_1").mkdir(parents=True)
+    (root / "results" / "round_2").mkdir(parents=True)
 
     (root / "pyproject.toml").write_text(
-        '[project]\nname = "blindtrial"\nversion = "0.3.0"\n', encoding="utf-8"
+        '[project]\nname = "blindtrial"\nversion = "0.4.0"\n', encoding="utf-8"
     )
     (root / "src" / "blindtrial" / "__init__.py").write_text(
-        '__version__ = "0.3.0"\n', encoding="utf-8"
+        '__version__ = "0.4.0"\n', encoding="utf-8"
     )
     (root / "protocol" / "rounds-config.yaml").write_text(
-        'project:\n  version_tag_prefix: "v0.3.0"\n', encoding="utf-8"
+        'project:\n  version_tag_prefix: "v0.4.0"\n', encoding="utf-8"
     )
     (root / "README.md").write_text(
         "# blindtrial\nClean docs without em dashes.\n", encoding="utf-8"
     )
-    (root / "docs" / "progress" / "round1-note.md").write_text(
-        "# Round 1 Note\nClean prose without em dashes.\n", encoding="utf-8"
+    (root / "docs" / "progress" / "round2-note.md").write_text(
+        "# Round 2 Note\nClean prose without em dashes.\n", encoding="utf-8"
     )
     (root / "STATUS.md").write_text(
-        "# Status\n**Stage:** v0.3.0 Round 1 complete\n"
+        "# Status\n**Stage:** v0.4.0 Round 2 complete\n"
         "- `H02_differential` (checking_18): 2/12 killed, 0/6 clean FP.\n"
         "- `H03_probes` (building_6): 3/3 killed, 0/3 clean FP.\n",
         encoding="utf-8",
     )
     (root / "docs" / "blindtrial-rounds-playbook.md").write_text(
-        "# Playbook v0.3.0\n"
+        "# Playbook v0.4.0\n"
         "| H02_differential | 2/12 | 0/6 |\n"
         "| H03_probes | 3/3 | 0/3 |\n",
         encoding="utf-8",
@@ -1035,8 +1110,8 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
     )
     (root / "protocol" / "look_ledger.tsv").write_text(
         "look_id\tdate\tround\tbank\ttag\tgit_commit\tartifact_path\tpre_registered_prediction\tobserved_summary\n"
-        "B03\t2026-12-14\tround_1\tbuilding_6\tsighted\tabc1234\tresults/round_1/building6.json\tpred\tobs\n"
-        "C01\t2026-12-14\tround_1\tchecking_18\tblind\tabc1234\tresults/round_1/checking18.json\tpred\tobs\n",
+        "B04\t2026-12-14\tround_2\tbuilding_6\tsighted\tabc1234\tresults/round_2/building6.json\tpred\tobs\n"
+        "C02\t2026-12-14\tround_2\tchecking_18\tsighted\tabc1234\tresults/round_2/checking18.json\tpred\tobs\n",
         encoding="utf-8",
     )
 
@@ -1044,7 +1119,7 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
     mean_12 = sum(scores) / 12.0
     cards_html = "\n".join(
         f'<div data-dim="{i}" data-score="{sc:.1f}" '
-        f'data-band="{"bic" if sc >= 9.0 else "front"}" data-round="Round 1">Dim {i}</div>'
+        f'data-band="{"bic" if sc >= 9.0 else "front"}" data-round="Round 2">Dim {i}</div>'
         for i, sc in enumerate(scores, start=1)
     )
     svg_html = "\n".join(
@@ -1057,8 +1132,8 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
         for rid in sorted(EXPECTED_RIVALS)
     )
     scorecard_html = (
-        "<!DOCTYPE html><html><head><title>Scorecard v0.3.0</title></head>"
-        f'<body data-active-round="Round 1" data-kpi-composite="{mean_12:.2f}" '
+        "<!DOCTYPE html><html><head><title>Scorecard v0.4.0</title></head>"
+        f'<body data-active-round="Round 2" data-kpi-composite="{mean_12:.2f}" '
         'data-kpi-crit="0" data-kpi-dev="0" data-kpi-front="12" data-kpi-bic="1">'
         f'<svg data-svg-scale="30.0">{svg_html}</svg>'
         f"{cards_html}"
@@ -1068,6 +1143,16 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
     )
     (root / "docs" / "scorecard" / "blindtrial-adversarial-scorecard.html").write_text(
         scorecard_html, encoding="utf-8"
+    )
+    report_html = (
+        "<!DOCTYPE html><html><head><title>Round 2 Report v0.4.0</title></head>"
+        "<body><h1>BlindTrial v0.4.0 Round 2 Technical Report</h1>"
+        "<table><tr><td>H02_differential</td><td>2/12</td><td>0/6</td></tr>"
+        "<tr><td>H03_probes</td><td>3/3</td><td>0/3</td></tr></table>"
+        "</body></html>\n"
+    )
+    (root / "docs" / "reports" / "round2-report.html").write_text(
+        report_html, encoding="utf-8"
     )
     cat_html = (
         "<!DOCTYPE html><html><body>"
@@ -1084,10 +1169,13 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
     b6_report = {
         "git_commit": "abc1234",
         "git_dirty": False,
-        "package_version": "0.3.0",
+        "package_version": "0.4.0",
         "bank_name": "building_6",
         "isolation_mode": "strict_container",
         "actual_backend": "bwrap",
+        "complementarity_matrix": {
+            "H03_probes": {"data_leakage": 1, "conservation_law": 1, "evaluation_bug": 1}
+        },
         "arms": [
             {
                 "arm_name": "H03_probes",
@@ -1101,6 +1189,7 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
                 "total_startup_seconds": 0.0,
                 "total_llm_seconds": 0.0,
                 "total_container_seconds": 1.2,
+                "total_discriminability_seconds": 0.3,
                 "calibration": {
                     "killed": 3,
                     "total_faults": 3,
@@ -1119,6 +1208,7 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
                         "startup_seconds": 0.0,
                         "llm_seconds": 0.0,
                         "container_seconds": 0.4,
+                        "discriminability_seconds": 0.1,
                     },
                     {
                         "is_buggy": True,
@@ -1131,6 +1221,7 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
                         "startup_seconds": 0.0,
                         "llm_seconds": 0.0,
                         "container_seconds": 0.4,
+                        "discriminability_seconds": 0.1,
                     },
                     {
                         "is_buggy": True,
@@ -1143,6 +1234,7 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
                         "startup_seconds": 0.0,
                         "llm_seconds": 0.0,
                         "container_seconds": 0.4,
+                        "discriminability_seconds": 0.1,
                     },
                 ],
             }
@@ -1151,10 +1243,13 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
     c18_report = {
         "git_commit": "abc1234",
         "git_dirty": False,
-        "package_version": "0.3.0",
+        "package_version": "0.4.0",
         "bank_name": "checking_18",
         "isolation_mode": "strict_container",
         "actual_backend": "bwrap",
+        "complementarity_matrix": {
+            "H02_differential": {"conservation_law": 1, "formula_bug": 1}
+        },
         "arms": [
             {
                 "arm_name": "H02_differential",
@@ -1168,6 +1263,7 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
                 "total_startup_seconds": 0.2,
                 "total_llm_seconds": 0.8,
                 "total_container_seconds": 0.2,
+                "total_discriminability_seconds": 0.2,
                 "calibration": {
                     "killed": 2,
                     "total_faults": 12,
@@ -1186,6 +1282,7 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
                         "startup_seconds": 0.1,
                         "llm_seconds": 0.4,
                         "container_seconds": 0.1,
+                        "discriminability_seconds": 0.1,
                     },
                     {
                         "is_buggy": True,
@@ -1198,25 +1295,29 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
                         "startup_seconds": 0.1,
                         "llm_seconds": 0.4,
                         "container_seconds": 0.1,
+                        "discriminability_seconds": 0.1,
                     },
                 ],
             }
         ],
     }
-    (root / "results" / "round_1" / "building6.json").write_text(
+    (root / "results" / "round_2" / "building6.json").write_text(
         json.dumps(b6_report, indent=2), encoding="utf-8"
     )
-    (root / "results" / "round_1" / "checking18.json").write_text(
+    (root / "results" / "round_2" / "checking18.json").write_text(
         json.dumps(c18_report, indent=2), encoding="utf-8"
     )
 
 
 def run_self_test() -> int:
-    """Prove clean fixture passes with 0 findings and 32/32 planted mutations fail loudly."""
+    """Prove clean fixture passes with 0 findings and 36/36 planted mutations fail loudly."""
     with tempfile.TemporaryDirectory(prefix="bt_vtest_clean_") as td:
         root = Path(td)
         _build_clean_synthetic_workspace(root)
-        clean_findings = verify_all(root=root)
+        clean_findings = verify_all(
+            root=root,
+            report_path=root / "docs" / "reports" / "round2-report.html",
+        )
         if clean_findings:
             for f in clean_findings:
                 print(f.format())
@@ -1273,7 +1374,7 @@ def run_self_test() -> int:
                 .read_text(encoding="utf-8")
                 .replace(
                     '<div data-dim="12" data-score="8.5" '
-                    'data-band="front" data-round="Round 1">Dim 12</div>',
+                    'data-band="front" data-round="Round 2">Dim 12</div>',
                     "",
                 ),
                 encoding="utf-8",
@@ -1299,7 +1400,7 @@ def run_self_test() -> int:
                 (r / "docs/scorecard/blindtrial-adversarial-scorecard.html")
                 .read_text(encoding="utf-8")
                 .replace(
-                    'data-dim="3" data-score="7.5" data-band="front" data-round="Round 1"',
+                    'data-dim="3" data-score="7.5" data-band="front" data-round="Round 2"',
                     'data-dim="3" data-score="7.5" data-band="front" data-round="Round 0"',
                 ),
                 encoding="utf-8",
@@ -1380,10 +1481,10 @@ def run_self_test() -> int:
             "look_budget",
             lambda r: (r / "protocol/look_ledger.tsv").write_text(
                 (r / "protocol/look_ledger.tsv").read_text(encoding="utf-8")
-                + "C02\t2026-12-14\tround_1\tchecking_18\tblind\tabc1234\t"
-                + "results/round_1/checking18.json\tp\to\n"
-                + "C03\t2026-12-14\tround_1\tchecking_18\tblind\tabc1234\t"
-                + "results/round_1/checking18.json\tp\to\n",
+                + "C03\t2026-12-14\tround_2\tchecking_18\tsighted\tabc1234\t"
+                + "results/round_2/checking18.json\tp\to\n"
+                + "C04\t2026-12-14\tround_2\tchecking_18\tsighted\tabc1234\t"
+                + "results/round_2/checking18.json\tp\to\n",
                 encoding="utf-8",
             ),
         ),
@@ -1397,8 +1498,8 @@ def run_self_test() -> int:
         (
             "m18_json_missing_git_commit",
             "json_provenance",
-            lambda r: (r / "results/round_1/checking18.json").write_text(
-                (r / "results/round_1/checking18.json")
+            lambda r: (r / "results/round_2/checking18.json").write_text(
+                (r / "results/round_2/checking18.json")
                 .read_text(encoding="utf-8")
                 .replace('"git_commit": "abc1234"', '"git_commit": "unknown"'),
                 encoding="utf-8",
@@ -1407,8 +1508,8 @@ def run_self_test() -> int:
         (
             "m19_json_non_strict_backend_spoof",
             "json_strict_backend",
-            lambda r: (r / "results/round_1/checking18.json").write_text(
-                (r / "results/round_1/checking18.json")
+            lambda r: (r / "results/round_2/checking18.json").write_text(
+                (r / "results/round_2/checking18.json")
                 .read_text(encoding="utf-8")
                 .replace('"actual_backend": "bwrap"', '"actual_backend": "subprocess_clean"'),
                 encoding="utf-8",
@@ -1417,8 +1518,8 @@ def run_self_test() -> int:
         (
             "m20_json_token_sum_mismatch",
             "json_token_additivity",
-            lambda r: (r / "results/round_1/checking18.json").write_text(
-                (r / "results/round_1/checking18.json")
+            lambda r: (r / "results/round_2/checking18.json").write_text(
+                (r / "results/round_2/checking18.json")
                 .read_text(encoding="utf-8")
                 .replace('"total_input_tokens": 100', '"total_input_tokens": 999'),
                 encoding="utf-8",
@@ -1428,7 +1529,7 @@ def run_self_test() -> int:
             "m21_status_kill_count_drift",
             "status_json_sync",
             lambda r: (r / "STATUS.md").write_text(
-                "# Status\n**Stage:** v0.3.0\n"
+                "# Status\n**Stage:** v0.4.0\n"
                 "- `H02_differential`: 5/12, 0/6.\n- `H03_probes`: 3/3, 0/3.\n",
                 encoding="utf-8",
             ),
@@ -1437,7 +1538,7 @@ def run_self_test() -> int:
             "m22_playbook_kill_count_drift",
             "playbook_json_sync",
             lambda r: (r / "docs/blindtrial-rounds-playbook.md").write_text(
-                "# Playbook v0.3.0\n"
+                "# Playbook v0.4.0\n"
                 "| H02_differential | 5/12 | 0/6 |\n| H03_probes | 3/3 | 0/3 |\n",
                 encoding="utf-8",
             ),
@@ -1456,7 +1557,7 @@ def run_self_test() -> int:
             "m25_substring_12_vs_2_exploit",
             "status_json_sync",
             lambda r: (r / "STATUS.md").write_text(
-                "# Status\n**Stage:** v0.3.0\n"
+                "# Status\n**Stage:** v0.4.0\n"
                 "- `H02_differential`: 12/12, 0/6.\n- `H03_probes`: 3/3, 0/3.\n",
                 encoding="utf-8",
             ),
@@ -1464,8 +1565,8 @@ def run_self_test() -> int:
         (
             "m26_json_git_dirty_true",
             "json_provenance",
-            lambda r: (r / "results/round_1/checking18.json").write_text(
-                (r / "results/round_1/checking18.json")
+            lambda r: (r / "results/round_2/checking18.json").write_text(
+                (r / "results/round_2/checking18.json")
                 .read_text(encoding="utf-8")
                 .replace('"git_dirty": false', '"git_dirty": true'),
                 encoding="utf-8",
@@ -1474,8 +1575,8 @@ def run_self_test() -> int:
         (
             "m27_json_non_strict_mode_checking",
             "json_strict_backend",
-            lambda r: (r / "results/round_1/checking18.json").write_text(
-                (r / "results/round_1/checking18.json")
+            lambda r: (r / "results/round_2/checking18.json").write_text(
+                (r / "results/round_2/checking18.json")
                 .read_text(encoding="utf-8")
                 .replace(
                     '"isolation_mode": "strict_container"',
@@ -1488,8 +1589,8 @@ def run_self_test() -> int:
         (
             "m28_json_arm_error_nonzero",
             "json_arm_errors",
-            lambda r: (r / "results/round_1/checking18.json").write_text(
-                (r / "results/round_1/checking18.json")
+            lambda r: (r / "results/round_2/checking18.json").write_text(
+                (r / "results/round_2/checking18.json")
                 .read_text(encoding="utf-8")
                 .replace('"error_count": 0', '"error_count": 2'),
                 encoding="utf-8",
@@ -1533,8 +1634,49 @@ def run_self_test() -> int:
         (
             "m32_em_dash_progress_doc",
             "em_dash",
-            lambda r: (r / "docs/progress/round1-note.md").write_text(
-                "# Round 1 Note\nBad \u2014 em dash here.\n", encoding="utf-8"
+            lambda r: (r / "docs/progress/round2-note.md").write_text(
+                "# Round 2 Note\nBad \u2014 em dash here.\n", encoding="utf-8"
+            ),
+        ),
+        (
+            "m33_missing_round_report_html",
+            "missing_deliverable",
+            lambda r: (r / "docs/reports/round2-report.html").unlink(),
+        ),
+        (
+            "m34_json_discriminability_additivity",
+            "json_discriminability_additivity",
+            lambda r: (r / "results/round_2/checking18.json").write_text(
+                (r / "results/round_2/checking18.json")
+                .read_text(encoding="utf-8")
+                .replace(
+                    '"total_discriminability_seconds": 0.2',
+                    '"total_discriminability_seconds": 9.9',
+                ),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m35_report_json_sync",
+            "report_json_sync",
+            lambda r: (r / "docs/reports/round2-report.html").write_text(
+                (r / "docs/reports/round2-report.html")
+                .read_text(encoding="utf-8")
+                .replace("<td>2/12</td>", "<td>9/12</td>"),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m36_json_nondisc_mismatch",
+            "json_calibration",
+            lambda r: (r / "results/round_2/checking18.json").write_text(
+                (r / "results/round_2/checking18.json")
+                .read_text(encoding="utf-8")
+                .replace(
+                    '"non_discriminating_convictions": 0',
+                    '"non_discriminating_convictions": 3',
+                ),
+                encoding="utf-8",
             ),
         ),
     ]
@@ -1545,7 +1687,10 @@ def run_self_test() -> int:
             root = Path(td)
             _build_clean_synthetic_workspace(root)
             mutate_fn(root)
-            got = verify_all(root=root)
+            got = verify_all(
+                root=root,
+                report_path=root / "docs" / "reports" / "round2-report.html",
+            )
             ids = {f.check_id for f in got}
             if expected_id not in ids:
                 print(f"SELF_TEST_FAIL [{name}]: expected {expected_id!r}, got {sorted(ids)}")
@@ -1558,17 +1703,27 @@ def run_self_test() -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="BlindTrial deliverable verifier gate.")
-    parser.add_argument("--self-test", action="store_true", help="Run 32-mutation self-test suite.")
+    parser.add_argument("--self-test", action="store_true", help="Run 36-mutation self-test suite.")
     parser.add_argument(
         "--results-dir",
         type=Path,
-        default=REPO_ROOT / "results" / "round_1",
+        default=REPO_ROOT / "results" / "round_2",
         help="Path to harvested raw JSON directory.",
+    )
+    parser.add_argument(
+        "--report-html",
+        type=Path,
+        default=None,
+        help="Optional path to generated round publication report HTML.",
     )
     args = parser.parse_args(argv)
     if args.self_test:
         return run_self_test()
-    findings = verify_all(root=REPO_ROOT, results_dir=args.results_dir)
+    findings = verify_all(
+        root=REPO_ROOT,
+        results_dir=args.results_dir,
+        report_path=args.report_html,
+    )
     if findings:
         for f in findings:
             print(f.format())

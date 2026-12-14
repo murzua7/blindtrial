@@ -17,12 +17,40 @@ import argparse
 import hashlib
 import html
 import json
+import math
+import os
+import re
 from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 SVG_SCALE = 30.0
+_EM_DASH_RE = re.compile(r"(?:\u2014|&mdash;|&#8212;|&#x2014;)", re.IGNORECASE)
+
+
+def _validate_scores_doc(scores_doc: dict[str, Any]) -> None:
+    raw = json.dumps(scores_doc, ensure_ascii=False)
+    if _EM_DASH_RE.search(raw):
+        raise ValueError("Forbidden em dash found inside round_scores.json")
+    dims = scores_doc.get("dimensions")
+    if not isinstance(dims, list) or len(dims) != 12:
+        raise ValueError(f"Expected exactly 12 dimensions, got {len(dims) if isinstance(dims, list) else None}")
+    for d in dims:
+        sc = float(d["score"])
+        if not math.isfinite(sc) or sc < 0.0 or sc > 10.0:
+            raise ValueError(f"Dimension {d.get('id')} score out of [0, 10]: {sc!r}")
+    rivals = scores_doc.get("rivals")
+    if not isinstance(rivals, list) or len(rivals) != 6:
+        raise ValueError("Expected exactly 6 rivals in round_scores.json")
+    for r in rivals:
+        rs = r.get("scores")
+        if not isinstance(rs, list) or len(rs) != 7:
+            raise ValueError(f"Rival {r.get('id')} must have exactly 7 matrix scores")
+        for val in rs:
+            fv = float(val)
+            if not math.isfinite(fv) or fv < 0.0 or fv > 10.0:
+                raise ValueError(f"Rival {r.get('id')} score out of [0, 10]: {fv!r}")
 
 PILLAR_LABELS: dict[str, str] = {
     "isolation_and_speed": "Isolation & Speed",
@@ -119,6 +147,9 @@ def render_scorecard_html(
     bic_n = sum(1 for s in scores if s >= 9.0)
     prev_mean = float(scores_doc["previous_composite"])
     delta_comp = mean_12 - prev_mean
+    comp_sign = "+" if delta_comp >= 0 else ""
+    hist = scores_doc.get("history", [])
+    hist_summary = ", ".join(f"{h['round']} ({float(h['composite']):.2f})" for h in hist)
 
     svg_rows: list[str] = []
     for idx, d in enumerate(dims):
@@ -298,7 +329,7 @@ def render_scorecard_html(
     <div class="kpi composite">
       <div class="kpi-label">Unweighted 12-Dim Composite</div>
       <div class="kpi-val">{mean_12:.2f} / 10</div>
-      <div class="kpi-sub">+{delta_comp:.2f} vs prior round ({prev_mean:.2f})</div>
+      <div class="kpi-sub">{comp_sign}{delta_comp:.2f} vs prior round ({prev_mean:.2f})</div>
     </div>
     <div class="kpi crit">
       <div class="kpi-label">Critical (&lt; 5.0)</div>
@@ -424,7 +455,7 @@ def render_scorecard_html(
   </section>
 
   <footer class="custody">
-    <strong>Panel &amp; Custody Attestation:</strong> Six independent read-only audit seats audited Round 0 (4.69), Round 1 (7.45), and {html.escape(active_round)} ({mean_12:.2f}). Checking look budget stands at <code>{looks_spent}</code>. All <code>24 / 24</code> files in <code>holdout_sealed/</code> (12 pipelines) remain strictly <code>SEALED</code> and unopened under SHA-256 verification. See <a href="blindtrial-expansion-catalogue.html">Expansion Catalogue</a>, <a href="../blindtrial-rounds-playbook.md">Living Playbook</a>, and <a href="{html.escape(report_rel_link)}">Publication Report</a>.
+    <strong>Panel &amp; Custody Attestation:</strong> Six independent read-only audit seats audited {html.escape(hist_summary)}. Checking look budget stands at <code>{looks_spent}</code>. All <code>24 / 24</code> files in <code>holdout_sealed/</code> (12 pipelines) remain strictly <code>SEALED</code> and unopened under SHA-256 verification. See <a href="blindtrial-expansion-catalogue.html">Expansion Catalogue</a>, <a href="../blindtrial-rounds-playbook.md">Living Playbook</a>, and <a href="{html.escape(report_rel_link)}">Publication Report</a>.
   </footer>
 </div>
 <script>
@@ -477,6 +508,9 @@ def render_publication_report_html(
         f"<li>{html.escape(str(item))}</li>" for item in scores_doc.get("report_highlights", [])
     )
 
+    report_date = html.escape(
+        str(scores_doc.get("date") or str(checking_report.get("timestamp_utc", ""))[:10])
+    )
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -507,7 +541,7 @@ def render_publication_report_html(
 <article class="page">
   <h1>BlindTrial {html.escape(active_round)} Technical Report ({html.escape(version_tag)})</h1>
   <div class="meta">
-    Date: 2026-12-14 | Commit: <code>{html.escape(str(checking_report["git_commit"]))}</code> |
+    Date: {report_date} | Commit: <code>{html.escape(str(checking_report["git_commit"]))}</code> |
     Composite: <strong>{mean_12:.2f} / 10.0</strong> |
     Backend: <code>{html.escape(str(checking_report.get("backend_version", "bwrap")))}</code> |
     Checking Look: <code>{html.escape(str(checking_report.get("look_id", "")))}</code> ({html.escape(str(scores_doc["checking_looks_spent"]))})
@@ -580,12 +614,15 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     scores_doc = json.loads(args.scores_json.read_text(encoding="utf-8"))
+    _validate_scores_doc(scores_doc)
     checking_report = json.loads(args.checking_json.read_text(encoding="utf-8"))
     building_report = json.loads(args.building_json.read_text(encoding="utf-8"))
     checking_sha = _sha256_prefix(args.checking_json)
     building_sha = _sha256_prefix(args.building_json)
 
-    rel_link = f"../reports/{args.report_out.name}"
+    rel_link = Path(
+        os.path.relpath(args.report_out.resolve(), args.scorecard_out.resolve().parent)
+    ).as_posix()
     sc_html = render_scorecard_html(
         scores_doc, checking_report, checking_sha, report_rel_link=rel_link
     )

@@ -1,0 +1,39 @@
+name: BlindTrial CI and Deliverable Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install development dependencies
+        run: python -m pip install -e ".[dev]"
+
+      - name: Lint with ruff
+        run: ruff check src tests tools
+
+      - name: Strict type check with mypy
+        run: mypy --strict src tests
+
+      - name: Run unit, custody, and Hypothesis property tests
+        run: pytest -q tests
+
+      - name: Self-test deliverable verifier (36 planted mutations)
+        run: python tools/verify_blindtrial_deliverables.py --self-test
+
+      - name: Verify live Round 2 deliverables against raw JSONs
+        run: >
+          python tools/verify_blindtrial_deliverables.py
+          --results-dir results/round_2
+          --report-html docs/reports/2026-12-14-blindtrial-round2-report.html
