@@ -1,12 +1,14 @@
 """Swappable pure-stdlib ModelClient port and adapters (HTTP APIs + headless CLIs).
 
-Every CLI adapter runs inside an empty temporary working directory with tools disabled
-so a black-box auditor cannot read target repository files behind the harness's back.
+Every CLI adapter runs inside an empty temporary working directory with tools disabled,
+strict JSON parsing, and zero-tool allowlist enforcement so a black-box auditor cannot
+read target repository files behind the harness's back.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import shutil
@@ -14,6 +16,7 @@ import subprocess
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -44,21 +47,57 @@ class ModelClient(Protocol):
     ) -> ModelResponse: ...
 
 
+def _validate_timeout(timeout_seconds: float) -> float:
+    if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)):
+        raise ValueError(f"timeout_seconds must be a finite positive real, got {timeout_seconds!r}")
+    val = float(timeout_seconds)
+    if not math.isfinite(val) or val <= 0.0:
+        raise ValueError(f"timeout_seconds must be finite and > 0, got {timeout_seconds!r}")
+    return val
+
+
+def _reject_non_finite_constant(token: str) -> Any:
+    raise ValueError(f"Non-finite JSON constant {token!r} is forbidden")
+
+
+def _try_decode_object(text: str, start_idx: int = 0) -> dict[str, Any] | None:
+    decoder = json.JSONDecoder(parse_constant=_reject_non_finite_constant)
+    try:
+        parsed, _end = decoder.raw_decode(text, start_idx)
+    except json.JSONDecodeError:
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
 def extract_json_object(text: str) -> dict[str, Any]:
-    """Parse a JSON object from raw model output, stripping optional markdown fences."""
+    """Parse a JSON object from model output, supporting fences/trailing prose and refusing NaN."""
     cleaned = text.strip()
-    fence = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", cleaned, flags=re.DOTALL)
-    if fence:
-        cleaned = fence.group(1).strip()
-    elif not cleaned.startswith("{"):
-        start = cleaned.find("{")
-        end = cleaned.rfind("}")
-        if start != -1 and end > start:
-            cleaned = cleaned[start : end + 1]
-    parsed = json.loads(cleaned)
-    if not isinstance(parsed, dict):
-        raise ValueError("Model output JSON root must be an object")
-    return parsed
+    if not cleaned:
+        raise ValueError("Model output is empty; expected a JSON object")
+
+    # 1. Exact/leading JSON object (handles trailing commentary cleanly!)
+    if cleaned.startswith("{"):
+        parsed = _try_decode_object(cleaned, 0)
+        if parsed is not None:
+            return parsed
+
+    # 2. Markdown JSON code fences (choose first fence whose body decodes to a JSON object)
+    for match in re.finditer(r"```(?:json)?\s*(.*?)```", cleaned, flags=re.DOTALL | re.IGNORECASE):
+        inner = match.group(1).strip()
+        if inner.startswith("{"):
+            parsed = _try_decode_object(inner, 0)
+            if parsed is not None:
+                return parsed
+
+    # 3. Scan `{` offsets in raw text
+    idx = cleaned.find("{")
+    while idx != -1:
+        parsed = _try_decode_object(cleaned, idx)
+        if parsed is not None:
+            return parsed
+        idx = cleaned.find("{", idx + 1)
+
+    raise ValueError("Could not extract a valid finite JSON object from model output")
 
 
 class ScriptedModelClient:
@@ -96,20 +135,32 @@ class ScriptedModelClient:
         )
 
 
+def _sanitize_url(url: str) -> str:
+    """Strip query parameters and fragments from URLs before logging in exceptions."""
+    parts = urllib.parse.urlsplit(url)
+    return urllib.parse.urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
+
+
 def _post_json(
     url: str, payload: dict[str, Any], headers: dict[str, str], timeout_s: float
 ) -> dict[str, Any]:
-    data = json.dumps(payload).encode("utf-8")
+    safe_url = _sanitize_url(url)
+    data = json.dumps(payload, allow_nan=False).encode("utf-8")
     req = urllib.request.Request(url, data=data, headers=headers, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=timeout_s) as resp:
             raw = resp.read().decode("utf-8")
     except urllib.error.HTTPError as exc:
         body = exc.read().decode("utf-8", errors="replace")[:240]
-        raise RuntimeError(f"HTTP {exc.code} from {url}: {body}") from exc
-    parsed = json.loads(raw)
+        raise RuntimeError(f"HTTP {exc.code} from {safe_url}: {body}") from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise RuntimeError(f"Network error contacting {safe_url}: {exc}") from exc
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"Malformed JSON response from {safe_url}: {exc}") from exc
     if not isinstance(parsed, dict):
-        raise ValueError(f"Unexpected non-object JSON response from {url}")
+        raise ValueError(f"Unexpected non-object JSON response from {safe_url}")
     return parsed
 
 
@@ -127,7 +178,7 @@ class OpenAICompatibleClient:
         self.model = model
         self.api_key_env = api_key_env
         self.base_url = base_url.rstrip("/")
-        self.timeout_seconds = timeout_seconds
+        self.timeout_seconds = _validate_timeout(timeout_seconds)
 
     def complete(
         self,
@@ -155,15 +206,21 @@ class OpenAICompatibleClient:
             {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
             self.timeout_seconds,
         )
-        choices = body.get("choices", [])
-        text = str(choices[0]["message"]["content"]) if choices else ""
-        usage = body.get("usage", {})
+        choices = body.get("choices")
+        if not isinstance(choices, list) or not choices:
+            raise RuntimeError("OpenAI-compatible response contained no choices")
+        msg = choices[0].get("message") if isinstance(choices[0], dict) else None
+        content = msg.get("content") if isinstance(msg, dict) else None
+        if not isinstance(content, str) or not content.strip():
+            raise RuntimeError("OpenAI-compatible response message content was empty or null")
+        usage = body.get("usage")
+        usage_d = usage if isinstance(usage, dict) else {}
         return ModelResponse(
-            text=text,
+            text=content,
             model_name=self.model,
             provider="openai_compatible",
-            input_tokens=int(usage.get("prompt_tokens", 0)),
-            output_tokens=int(usage.get("completion_tokens", 0)),
+            input_tokens=int(usage_d.get("prompt_tokens") or 0),
+            output_tokens=int(usage_d.get("completion_tokens") or 0),
             wall_seconds=time.monotonic() - t0,
         )
 
@@ -180,7 +237,7 @@ class AnthropicClient:
     ) -> None:
         self.model = model
         self.api_key_env = api_key_env
-        self.timeout_seconds = timeout_seconds
+        self.timeout_seconds = _validate_timeout(timeout_seconds)
 
     def complete(
         self,
@@ -210,21 +267,35 @@ class AnthropicClient:
             },
             self.timeout_seconds,
         )
-        blocks = body.get("content", [])
-        text = "".join(str(b.get("text", "")) for b in blocks if isinstance(b, dict))
-        usage = body.get("usage", {})
+        blocks = body.get("content")
+        if not isinstance(blocks, list) or not blocks:
+            raise RuntimeError("Anthropic response contained no content blocks")
+        text = "".join(
+            str(b.get("text", ""))
+            for b in blocks
+            if isinstance(b, dict) and b.get("type") in (None, "text") and b.get("text") is not None
+        )
+        if not text.strip():
+            raise RuntimeError("Anthropic response contained no non-empty text blocks")
+        usage = body.get("usage")
+        usage_d = usage if isinstance(usage, dict) else {}
+        in_tok = (
+            int(usage_d.get("input_tokens") or 0)
+            + int(usage_d.get("cache_read_input_tokens") or 0)
+            + int(usage_d.get("cache_creation_input_tokens") or 0)
+        )
         return ModelResponse(
             text=text,
             model_name=self.model,
             provider="anthropic",
-            input_tokens=int(usage.get("input_tokens", 0)),
-            output_tokens=int(usage.get("output_tokens", 0)),
+            input_tokens=in_tok,
+            output_tokens=int(usage_d.get("output_tokens") or 0),
             wall_seconds=time.monotonic() - t0,
         )
 
 
 class GeminiClient:
-    """Stdlib HTTP client for the Google Gemini generateContent API."""
+    """Stdlib HTTP client for the Google Gemini generateContent API (header auth, no URL key)."""
 
     def __init__(
         self,
@@ -235,7 +306,7 @@ class GeminiClient:
     ) -> None:
         self.model = model
         self.api_key_env = api_key_env
-        self.timeout_seconds = timeout_seconds
+        self.timeout_seconds = _validate_timeout(timeout_seconds)
 
     def complete(
         self,
@@ -251,7 +322,7 @@ class GeminiClient:
         t0 = time.monotonic()
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self.model}:generateContent?key={api_key}"
+            f"{self.model}:generateContent"
         )
         body = _post_json(
             url,
@@ -263,59 +334,186 @@ class GeminiClient:
                     "maxOutputTokens": max_tokens,
                 },
             },
-            {"Content-Type": "application/json"},
+            {"Content-Type": "application/json", "x-goog-api-key": api_key},
             self.timeout_seconds,
         )
-        cands = body.get("candidates", [])
-        parts = cands[0]["content"]["parts"] if cands else []
-        text = "".join(str(p.get("text", "")) for p in parts if isinstance(p, dict))
-        usage = body.get("usageMetadata", {})
+        cands = body.get("candidates")
+        if not isinstance(cands, list) or not cands or not isinstance(cands[0], dict):
+            raise RuntimeError("Gemini response contained no candidates")
+        content = cands[0].get("content")
+        parts = content.get("parts") if isinstance(content, dict) else None
+        if not isinstance(parts, list) or not parts:
+            finish = cands[0].get("finishReason", "unknown")
+            raise RuntimeError(f"Gemini candidate had no content parts (finishReason={finish!r})")
+        text = "".join(
+            str(p.get("text", ""))
+            for p in parts
+            if isinstance(p, dict) and p.get("text") is not None
+        )
+        if not text.strip():
+            raise RuntimeError("Gemini candidate contained no non-empty text parts")
+        usage = body.get("usageMetadata")
+        usage_d = usage if isinstance(usage, dict) else {}
+        out_tok = int(usage_d.get("candidatesTokenCount") or 0) + int(
+            usage_d.get("thoughtsTokenCount") or 0
+        )
         return ModelResponse(
             text=text,
             model_name=self.model,
             provider="gemini",
-            input_tokens=int(usage.get("promptTokenCount", 0)),
-            output_tokens=int(usage.get("candidatesTokenCount", 0)),
+            input_tokens=int(usage_d.get("promptTokenCount") or 0),
+            output_tokens=out_tok,
             wall_seconds=time.monotonic() - t0,
         )
 
 
+_CODEX_ALLOWED_ITEM_TYPES: frozenset[str] = frozenset({"agent_message", "reasoning"})
+
+
 def _parse_codex_jsonl(raw: str) -> tuple[str, int, int]:
-    """Parse `codex exec --json` JSONL events, failing loud if any tool was executed."""
+    """Parse `codex exec --json` stream using a strict zero-tool allowlist and single-turn guard."""
     last_message = ""
     in_tok = 0
     out_tok = 0
-    forbidden_items = {"command_execution", "file_change", "mcp_tool_call", "web_search"}
-    for line in raw.splitlines():
-        line = line.strip()
+    turn_count = 0
+    for line_no, raw_line in enumerate(raw.splitlines(), start=1):
+        line = raw_line.strip()
         if not line:
             continue
         try:
             ev = json.loads(line)
-        except json.JSONDecodeError:
-            continue
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(
+                f"Malformed JSONL line {line_no} from headless codex: {line[:120]}"
+            ) from exc
         if not isinstance(ev, dict):
-            continue
-        ev_type = ev.get("type")
-        if ev_type == "item.completed":
+            raise RuntimeError(f"Non-object JSONL event on line {line_no} from headless codex")
+        ev_type = str(ev.get("type", ""))
+        if ev_type in {"item.started", "item.updated", "item.completed"}:
             item = ev.get("item")
             if isinstance(item, dict):
                 item_type = str(item.get("type", ""))
-                if item_type in forbidden_items:
+                if item_type and item_type not in _CODEX_ALLOWED_ITEM_TYPES:
                     raise RuntimeError(
-                        f"Headless codex attempted forbidden tool {item_type!r} "
-                        "during zero-tool completion"
+                        f"Headless codex attempted forbidden item {item_type!r} "
+                        f"(event={ev_type}) during zero-tool completion"
                     )
-                if item_type == "agent_message":
+                if ev_type == "item.completed" and item_type == "agent_message":
                     last_message = str(item.get("text", ""))
         elif ev_type == "turn.completed":
+            turn_count += 1
+            if turn_count > 1:
+                raise RuntimeError(
+                    f"Headless codex executed {turn_count} internal turns during zero-tool call"
+                )
             usage = ev.get("usage")
             if isinstance(usage, dict):
-                in_tok += int(usage.get("input_tokens", 0))
-                out_tok += int(usage.get("output_tokens", 0))
-    if not last_message:
+                in_tok += int(usage.get("input_tokens") or 0)
+                out_tok += int(usage.get("output_tokens") or 0)
+    if not last_message.strip():
         raise RuntimeError("Headless codex emitted no agent_message in JSONL stream")
     return last_message, in_tok, out_tok
+
+
+def _parse_claude_json(raw: str) -> tuple[str, int, int]:
+    """Parse `claude -p --output-format json` strictly, enforcing zero tool denials/multi-turn."""
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"Malformed JSON from headless claude: {exc}") from exc
+    if not isinstance(parsed, dict):
+        raise RuntimeError("Unexpected non-object JSON response from headless claude")
+    if parsed.get("is_error"):
+        raise RuntimeError(f"Headless claude reported error: {str(parsed.get('result', ''))[:240]}")
+    num_turns = int(parsed.get("num_turns") or 1)
+    if num_turns > 1:
+        raise RuntimeError(f"Headless claude ran {num_turns} turns during zero-tool completion")
+    denials = parsed.get("permission_denials")
+    if isinstance(denials, list) and denials:
+        raise RuntimeError(
+            f"Headless claude attempted forbidden tool calls ({len(denials)} denials)"
+        )
+    text = str(parsed.get("result", ""))
+    if not text.strip():
+        raise RuntimeError("Headless claude returned empty result")
+    usage = parsed.get("usage")
+    usage_d = usage if isinstance(usage, dict) else {}
+    in_tok = (
+        int(usage_d.get("input_tokens") or 0)
+        + int(usage_d.get("cache_read_input_tokens") or 0)
+        + int(usage_d.get("cache_creation_input_tokens") or 0)
+    )
+    out_tok = int(usage_d.get("output_tokens") or 0)
+    return text, in_tok, out_tok
+
+
+def _parse_gemini_cli_json(raw: str) -> tuple[str, int, int]:
+    """Parse `gemini --output-format json` strictly, verifying zero tool calls and nested stats."""
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"Malformed JSON from headless gemini: {exc}") from exc
+    if not isinstance(parsed, dict):
+        raise RuntimeError("Unexpected non-object JSON response from headless gemini")
+    stats = parsed.get("stats")
+    in_tok = 0
+    out_tok = 0
+    if isinstance(stats, dict):
+        tools_stats = stats.get("tools")
+        if isinstance(tools_stats, dict) and int(tools_stats.get("totalCalls") or 0) > 0:
+            raise RuntimeError(
+                f"Headless gemini executed {tools_stats['totalCalls']} tool calls during "
+                "zero-tool completion"
+            )
+        models = stats.get("models")
+        if isinstance(models, dict):
+            for model_info in models.values():
+                if isinstance(model_info, dict):
+                    toks = model_info.get("tokens")
+                    if isinstance(toks, dict):
+                        in_tok += int(toks.get("prompt") or toks.get("input") or 0)
+                        out_tok += int(toks.get("candidates") or toks.get("output") or 0)
+                        out_tok += int(toks.get("thoughts") or 0)
+    usage = parsed.get("usage")
+    if in_tok == 0 and out_tok == 0 and isinstance(usage, dict):
+        in_tok = int(usage.get("input_tokens") or 0)
+        out_tok = int(usage.get("output_tokens") or 0)
+    text = str(parsed.get("response", parsed.get("result", "")))
+    if not text.strip():
+        raise RuntimeError("Headless gemini returned empty response")
+    return text, in_tok, out_tok
+
+
+def _scrubbed_cli_env(tool: str) -> dict[str, str]:
+    """Forward only safe runtime/auth env vars to headless CLIs; strip unrelated secrets & PWD."""
+    allowed_exact = {
+        "PATH",
+        "HOME",
+        "USER",
+        "LOGNAME",
+        "SHELL",
+        "LANG",
+        "LC_ALL",
+        "TERM",
+        "TMPDIR",
+        "SSL_CERT_FILE",
+        "REQUESTS_CA_BUNDLE",
+    }
+    allowed_prefixes: tuple[str, ...] = ("XDG_", "MISE_")
+    if tool == "codex":
+        allowed_prefixes += ("CODEX_",)
+    elif tool == "gemini":
+        allowed_prefixes += ("GEMINI_",)
+    elif tool == "claude":
+        allowed_prefixes += ("CLAUDE_",)
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k in allowed_exact or k.startswith(allowed_prefixes)
+    }
+    if tool == "gemini":
+        env["GEMINI_CLI_TRUST_WORKSPACE"] = "true"
+    return env
 
 
 def _format_cli_error(tool: str, returncode: int, stdout: str, stderr: str) -> str:
@@ -344,7 +542,7 @@ class CliModelClient:
             raise ValueError(f"Unsupported CLI tool {tool!r}; expected claude, gemini, or codex")
         self.tool = tool
         self.model = model
-        self.timeout_seconds = timeout_seconds
+        self.timeout_seconds = _validate_timeout(timeout_seconds)
 
     def complete(
         self,
@@ -362,12 +560,13 @@ class CliModelClient:
         t0 = time.monotonic()
         # Run strictly in an EMPTY temp dir so no agentic CLI can peek at target files!
         with tempfile.TemporaryDirectory(prefix="bt_cli_empty_") as empty_dir:
-            env = dict(os.environ)
+            env = _scrubbed_cli_env(self.tool)
             if self.tool == "claude":
                 cmd = [
                     binary,
                     "-p",
                     "--no-session-persistence",
+                    "--strict-mcp-config",
                     "--tools",
                     "",
                     "--settings",
@@ -381,7 +580,6 @@ class CliModelClient:
                     cmd.extend(["--model", self.model])
                 stdin_text = user
             elif self.tool == "gemini":
-                env["GEMINI_CLI_TRUST_WORKSPACE"] = "true"
                 cmd = [binary, "-p", "", "-e", "", "--output-format", "json"]
                 if self.model:
                     cmd.extend(["-m", self.model])
@@ -408,21 +606,28 @@ class CliModelClient:
                 if self.model:
                     cmd.extend(["-m", self.model])
                 stdin_text = (
-                    "TOOL POLICY: Do NOT invoke shell commands or file tools; "
-                    "reply directly with the requested JSON object.\n\n"
+                    "EXECUTION MODEL: Return your JSON object directly in your reply without "
+                    "calling CLI tools; the BlindTrial container harness will execute any "
+                    "Python witness script you return in the JSON 'code' field.\n\n"
                     f"SYSTEM INSTRUCTIONS:\n{system}\n\nUSER PROMPT:\n{user}"
                 )
 
-            proc = subprocess.run(
-                cmd,
-                input=stdin_text,
-                cwd=empty_dir,
-                env=env,
-                capture_output=True,
-                text=True,
-                timeout=self.timeout_seconds,
-                check=False,
-            )
+            try:
+                proc = subprocess.run(
+                    cmd,
+                    input=stdin_text,
+                    cwd=empty_dir,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=self.timeout_seconds,
+                    check=False,
+                )
+            except subprocess.TimeoutExpired as exc:
+                raise RuntimeError(
+                    f"CLI {self.tool} timed out after {self.timeout_seconds:.1f}s"
+                ) from exc
+
             wall = time.monotonic() - t0
             if proc.returncode != 0:
                 raise RuntimeError(
@@ -430,25 +635,12 @@ class CliModelClient:
                 )
 
         raw = proc.stdout.strip()
-        in_tok = 0
-        out_tok = 0
-        text = raw
         if self.tool == "codex":
             text, in_tok, out_tok = _parse_codex_jsonl(raw)
-        elif self.tool in {"claude", "gemini"}:
-            try:
-                parsed = json.loads(raw)
-            except json.JSONDecodeError:
-                parsed = None
-            if isinstance(parsed, dict):
-                if "result" in parsed:
-                    text = str(parsed["result"])
-                elif "response" in parsed:
-                    text = str(parsed["response"])
-                usage = parsed.get("usage", {})
-                if isinstance(usage, dict):
-                    in_tok = int(usage.get("input_tokens", 0))
-                    out_tok = int(usage.get("output_tokens", 0))
+        elif self.tool == "claude":
+            text, in_tok, out_tok = _parse_claude_json(raw)
+        else:
+            text, in_tok, out_tok = _parse_gemini_cli_json(raw)
 
         return ModelResponse(
             text=text,

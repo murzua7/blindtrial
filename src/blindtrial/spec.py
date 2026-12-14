@@ -8,10 +8,15 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import re
 from dataclasses import asdict, dataclass, field
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
+
+MAX_METRIC_KEYS = 32
+MAX_METRIC_KEY_LENGTH = 64
+_METRIC_KEY_RE = re.compile(r"^[A-Za-z0-9_.\-]+$")
 
 
 class DomainKind(StrEnum):
@@ -26,6 +31,7 @@ class FailureClass(StrEnum):
     HOLDOUT_LEAKAGE = "holdout_leakage"
     IDENTITY_VIOLATION = "identity_violation"
     POSITIVE_CONTROL_FAILURE = "positive_control_failure"
+    FORMULA_OR_LAG = "formula_or_lag"
 
 
 class VerdictStatus(StrEnum):
@@ -35,18 +41,42 @@ class VerdictStatus(StrEnum):
     ERROR = "error"
 
 
+def _is_finite_real(value: Any) -> bool:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(float(value))
+    except OverflowError:
+        return False
+
+
 def assert_finite_mapping(metrics: dict[str, Any], context: str = "metrics") -> dict[str, float]:
-    """Validate that every numeric metric is finite; fail loud on NaN, Inf, or non-numeric."""
+    """Validate bounded safe keys and finite float values; fail loud on NaN, Inf, or bool."""
     if not isinstance(metrics, dict) or not metrics:
         raise ValueError(f"{context} must be a non-empty mapping")
+    if len(metrics) > MAX_METRIC_KEYS:
+        raise ValueError(
+            f"{context} has {len(metrics)} keys; maximum allowed is {MAX_METRIC_KEYS}"
+        )
     cleaned: dict[str, float] = {}
-    for key, value in metrics.items():
+    for raw_key, value in metrics.items():
+        key = str(raw_key)
+        if not key or len(key) > MAX_METRIC_KEY_LENGTH or not _METRIC_KEY_RE.match(key):
+            raise ValueError(
+                f"{context} key {key!r} violates safe identifier rules "
+                f"(len <= {MAX_METRIC_KEY_LENGTH}, [A-Za-z0-9_.-]+)"
+            )
+        if key in cleaned:
+            raise ValueError(f"{context} contains duplicate normalized key {key!r}")
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError(f"{context}[{key!r}] must be a finite number, got {value!r}")
-        fval = float(value)
+        try:
+            fval = float(value)
+        except OverflowError as exc:
+            raise ValueError(f"{context}[{key!r}] overflows float64: {value!r}") from exc
         if not math.isfinite(fval):
             raise ValueError(f"{context}[{key!r}] is non-finite ({fval!r}); silent NaN/Inf refused")
-        cleaned[str(key)] = fval
+        cleaned[key] = fval
     return cleaned
 
 
@@ -71,7 +101,9 @@ def hash_directory(root: Path) -> str:
     digest = hashlib.sha256()
     ignore_parts = {"__pycache__", ".git", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
     files = sorted(
-        p for p in root.rglob("*") if p.is_file() and not (set(p.parts) & ignore_parts)
+        p
+        for p in root.rglob("*")
+        if p.is_file() and not (set(p.relative_to(root).parts) & ignore_parts)
     )
     for file_path in files:
         rel = file_path.relative_to(root).as_posix()
@@ -100,21 +132,23 @@ class ExperimentContract:
     def __post_init__(self) -> None:
         if not self.name.strip():
             raise ValueError("Contract name must be non-empty")
+        if not self.methods_summary.strip():
+            raise ValueError("methods_summary must be non-empty")
         if not self.primary_metric.strip():
             raise ValueError("primary_metric must be non-empty")
         if len(self.disambiguated_rules) > 5:
             raise ValueError(
                 "disambiguated_rules is capped at 5 choices to protect human review time"
             )
-        if not math.isfinite(self.leakage_tolerance) or self.leakage_tolerance < 0.0:
-            raise ValueError("leakage_tolerance must be finite and >= 0")
-        if not math.isfinite(self.numeric_tolerance) or self.numeric_tolerance < 0.0:
-            raise ValueError("numeric_tolerance must be finite and >= 0")
-        if not math.isfinite(self.timeout_seconds) or self.timeout_seconds <= 0.0:
-            raise ValueError("timeout_seconds must be finite and > 0")
+        if not _is_finite_real(self.leakage_tolerance) or self.leakage_tolerance < 0.0:
+            raise ValueError("leakage_tolerance must be a finite real number >= 0")
+        if not _is_finite_real(self.numeric_tolerance) or self.numeric_tolerance < 0.0:
+            raise ValueError("numeric_tolerance must be a finite real number >= 0")
+        if not _is_finite_real(self.timeout_seconds) or self.timeout_seconds <= 0.0:
+            raise ValueError("timeout_seconds must be a finite real number > 0")
 
     def content_hash(self) -> str:
-        payload = json.dumps(asdict(self), sort_keys=True, separators=(",", ":"))
+        payload = json.dumps(asdict(self), sort_keys=True, separators=(",", ":"), allow_nan=False)
         return hash_text(payload)
 
 
@@ -153,6 +187,8 @@ class ReplayVerdict:
     metrics: dict[str, float] = field(default_factory=dict)
     detail: str = ""
     wall_seconds: float = 0.0
+    target_invocations: int | None = None
+    distinct_input_hashes: int | None = None
 
 
 @dataclass(frozen=True)
@@ -173,4 +209,4 @@ class AuditCertificate:
     )
 
     def to_json(self) -> str:
-        return json.dumps(asdict(self), indent=2, sort_keys=True) + "\n"
+        return json.dumps(asdict(self), indent=2, sort_keys=True, allow_nan=False) + "\n"

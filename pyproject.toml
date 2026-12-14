@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "blindtrial"
-version = "0.1.0"
+version = "0.3.0"
 description = "Auditing agent-written scientific code without reading code: deterministic isolated witnesses, causal-collapse probes, and pipeline-level semantic fault calibration."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -14,7 +14,7 @@ dependencies = []
 
 [project.optional-dependencies]
 benchmark = ["numpy>=1.26"]
-dev = ["pytest>=8.0", "ruff>=0.6", "mypy>=1.11", "numpy>=1.26"]
+dev = ["pytest>=8.0", "ruff>=0.6", "mypy>=1.11", "numpy>=1.26", "hypothesis>=6.100"]
 
 [project.scripts]
 blindtrial = "blindtrial.cli:main"

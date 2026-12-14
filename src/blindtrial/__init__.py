@@ -1,5 +1,7 @@
 """blindtrial: auditing agent-written scientific code without reading source code."""
 
+__version__ = "0.3.0"
+
 from blindtrial.spec import (
     AuditCertificate,
     DomainKind,
@@ -21,6 +23,7 @@ __all__ = [
     "ReplayVerdict",
     "VerdictStatus",
     "WitnessScript",
+    "__version__",
     "hash_directory",
     "hash_file",
     "hash_text",
