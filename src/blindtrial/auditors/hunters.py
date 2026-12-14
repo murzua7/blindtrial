@@ -263,7 +263,15 @@ def _run_hunter_loop(
         prompt = initial_context
         if feedback_blocks:
             prompt += "\n\nPREVIOUS CONTAINER REPLAY FEEDBACK:\n" + "\n\n".join(feedback_blocks)
-        prompt += f"\n\nTurn {turn} of {max_turns}. Return your JSON object now."
+        if valid_probes_executed < min_probes_before_stop:
+            prompt += (
+                f"\n\nTurn {turn} of {max_turns}. MANDATORY ON THIS TURN: "
+                "you MUST return {\"action\": \"witness\", ...} with a standalone Python "
+                "diagnostic witness script; \"action\": \"stop\" is disabled until at least "
+                f"{min_probes_before_stop} valid container witness(es) have executed."
+            )
+        else:
+            prompt += f"\n\nTurn {turn} of {max_turns}. Return your JSON object now."
 
         t_llm = time.monotonic()
         resp = client.complete(system_prompt, prompt, temperature=0.0, max_tokens=2048)
