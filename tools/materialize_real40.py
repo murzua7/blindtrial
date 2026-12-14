@@ -34,7 +34,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from blindtrial.semantic_faults import FaultFamily, SilentFaultCase, verify_silent_fault  # noqa: E402
+from blindtrial.semantic_faults import (  # noqa: E402
+    FaultFamily,
+    SilentFaultCase,
+    verify_silent_fault,
+)
 
 REAL40_ROOT = ROOT / "benchmarks_real40"
 
