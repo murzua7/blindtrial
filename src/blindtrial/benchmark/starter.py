@@ -255,7 +255,7 @@ def main() -> None:
         step = int(float(row["step"]))
         demand = max(0.1, float(row["demand_index"]))
         for buyer in range(n_agents):
-            seller = (buyer + step + 1) % n_agents
+            seller = (buyer + 1 + (step % (n_agents - 1))) % n_agents
             payment = min(deposits[buyer] * 0.15 * demand, deposits[buyer])
             deposits[buyer] -= payment
             deposits[seller] += payment

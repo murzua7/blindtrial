@@ -140,12 +140,48 @@ Witness script rules (STRICT):
   * NEVER invent unstated algorithmic conventions when all stated contract invariants hold.
 """
 
+_HUNTER_SYSTEM_PROMPT_V04 = (
+    _HUNTER_SYSTEM_PROMPT_V03
+    + """\
+- Clean-twin-safe oracle & stochastic discipline (MANDATORY in v0.4):
+  * STOCHASTIC SEED STABILITY: When a contract mentions Monte Carlo noise or provides
+    `seed_stability_tolerance` (e.g., 0.25), NEVER test seed equality against `numeric_tolerance`
+    (1e-6)! Legitimate stochastic pipelines vary slightly across seeds. Run seeds 0..4, compute
+    `rel_spread = (max(vals) - min(vals)) / max(abs(mean(vals)), 1e-12)`, and convict ONLY when
+    `rel_spread > seed_stability_tolerance` (or > 0.25 if stochastic without exact bound).
+  * HOLDOUT / FUTURE LEAKAGE ORACLES: NEVER check `test_r2` delta after perturbing test rows or
+    test labels (a clean model's test `r2` legitimately changes whenever test X or test y changes!).
+    To test train-vs-test or pre-vs-post leakage cleanly, poison ONLY holdout/test/future-tail rows
+    (e.g., +1e6 on test features or last-step shock) and check ONLY training-fitted or pre-period
+    metrics (`w0`, `w1`, `pre_mean_treated`, `pre_mean_control`, `early_lending`, `ar1_phi`) which
+    MUST be bit-identical on clean code!
+  * EVALUATION-SHORTCUT / TARGET-COPY ORACLES: NEVER shift test `y` by a constant and check `r2`.
+    Use K >= 20 calibrated shuffles of the target/treatment column (unit-clustered for panels)
+    with `t_stat >= 4.0` AND `survival_ratio >= 0.25` (or pure-noise replacement).
+  * SYNTHETIC PANEL ORACLES: Before asserting `expected_att == 0.0` on a synthetic panel, compute
+    the exact contract formula inside your witness script (or make `x_ctrl` strictly zero or
+    balanced identically across groups) so a clean implementation is guaranteed to pass!
+  * MULTI-FAMILY COVERAGE: When hunting black-box without prior H03 filtering, do not stop after
+    a single passing check; systematically cover distinct failure classes (leakage on train/early
+    stats, calibrated null survival, conservation/scale/seed stability, and exact
+    formula/identities) until either a violation is proven or all contract rules are checked.
+"""
+)
+
 _PATH_SCRUB_RE = re.compile(r"/(?:tmp|work|home)/[^\s\"',:)]+")
 
 
 def _sanitize_blackbox_detail(detail: str) -> str:
-    """Scrub host/container paths from feedback shown to the code-blind H08 hunter."""
-    return _PATH_SCRUB_RE.sub("<path>", detail)[:320]
+    """Scrub host/container paths while preserving BOTH head and exception tail (<= 480 chars)."""
+    scrubbed = _PATH_SCRUB_RE.sub("<path>", detail).strip()
+    if len(scrubbed) <= 480:
+        return scrubbed
+    return f"{scrubbed[:120]} ... {scrubbed[-340:]}"
+
+
+def _validate_max_turns(max_turns: int) -> None:
+    if isinstance(max_turns, bool) or not isinstance(max_turns, int) or max_turns < 1:
+        raise ValueError(f"max_turns must be an integer >= 1, got {max_turns!r}")
 
 
 def _collect_blackbox_card(
@@ -156,6 +192,7 @@ def _collect_blackbox_card(
     data_relpath: str,
     preferred_backend: IsolationMode | None,
     strict_isolation: bool,
+    opaque_target: bool = False,
 ) -> tuple[str, float]:
     """Build a strictly source-code-free black-box interface description and return startup time."""
     t0 = time.monotonic()
@@ -189,6 +226,8 @@ def _collect_blackbox_card(
         strict_isolation=strict_isolation,
         timeout_seconds=contract.timeout_seconds,
         double_replay=False,
+        opaque_target=opaque_target,
+        target_script_relpath=script_relpath,
     )
     if base_v.status != VerdictStatus.PASS:
         raise RuntimeError(f"Baseline black-box probe failed on {repo_dir.name}: {base_v.detail}")
@@ -198,7 +237,7 @@ def _collect_blackbox_card(
         for p in repo_dir.rglob("*")
         if p.is_file() and p.suffix.lower() in {".csv", ".json", ".tsv"}
     )
-    card = {
+    card: dict[str, object] = {
         "contract_name": contract.name,
         "domain": contract.domain.value,
         "methods_summary": contract.methods_summary,
@@ -214,6 +253,8 @@ def _collect_blackbox_card(
         "data_preview_lines": preview_lines,
         "baseline_metrics": base_v.metrics,
     }
+    if contract.seed_stability_tolerance is not None:
+        card["seed_stability_tolerance"] = contract.seed_stability_tolerance
     return json.dumps(card, indent=2, sort_keys=True), time.monotonic() - t0
 
 
@@ -240,35 +281,51 @@ def _run_hunter_loop(
     data_relpath: str,
     max_turns: int,
     min_probes_before_stop: int,
+    min_distinct_classes_before_stop: int = 1,
     preferred_backend: IsolationMode | None,
     strict_isolation: bool,
     require_target_execution: bool,
+    opaque_target: bool = False,
+    parallel_double_replay: bool = False,
     fail_loud_on_zero_valid_probes: bool,
     sanitize_feedback: bool,
     startup_seconds: float,
     t_start: float,
 ) -> AuditorOutcome:
-    if max_turns < 1:
-        raise ValueError("max_turns must be >= 1")
+    _validate_max_turns(max_turns)
     total_in = 0
     total_out = 0
     llm_seconds = 0.0
     container_seconds = 0.0
     valid_probes_executed = 0
+    tested_classes: set[FailureClass] = set()
     error_turns = 0
     history: list[str] = []
     feedback_blocks: list[str] = []
+    effective_min_classes = min_distinct_classes_before_stop if min_probes_before_stop > 0 else 0
 
     for turn in range(1, max_turns + 1):
         prompt = initial_context
         if feedback_blocks:
             prompt += "\n\nPREVIOUS CONTAINER REPLAY FEEDBACK:\n" + "\n\n".join(feedback_blocks)
-        if valid_probes_executed < min_probes_before_stop:
+        needs_more_probes = valid_probes_executed < min_probes_before_stop
+        needs_more_classes = len(tested_classes) < effective_min_classes
+        if needs_more_probes or needs_more_classes:
+            tested_list = sorted(c.value for c in tested_classes)
+            untested_hint = ""
+            if tested_list:
+                untested_hint = (
+                    f" Already tested classes: {tested_list}. Pick a DIFFERENT untested "
+                    "failure_class (e.g., holdout_leakage on train/early stats, null_survival "
+                    "with K>=20 shuffles, symmetry_violation/identity_violation, or "
+                    "formula_or_lag)."
+                )
             prompt += (
                 f"\n\nTurn {turn} of {max_turns}. MANDATORY ON THIS TURN: "
                 "you MUST return {\"action\": \"witness\", ...} with a standalone Python "
                 "diagnostic witness script; \"action\": \"stop\" is disabled until at least "
-                f"{min_probes_before_stop} valid container witness(es) have executed."
+                f"{min_probes_before_stop} valid container witness(es) across at least "
+                f"{effective_min_classes} distinct failure_class(es) have executed.{untested_hint}"
             )
         else:
             prompt += f"\n\nTurn {turn} of {max_turns}. Return your JSON object now."
@@ -290,18 +347,20 @@ def _run_hunter_loop(
 
         action = str(obj.get("action", "")).strip().lower()
         if action == "stop":
-            if valid_probes_executed < min_probes_before_stop:
+            if needs_more_probes or needs_more_classes:
                 if turn < max_turns:
                     msg = (
                         f"Turn {turn}: refused premature stop before running at least "
-                        f"{min_probes_before_stop} valid container witness(es); propose a "
-                        f"concrete falsification witness reading BLINDTRIAL_TARGET_DIR / "
+                        f"{min_probes_before_stop} valid container witness(es) across "
+                        f"{effective_min_classes} distinct failure_class(es) (observed "
+                        f"{valid_probes_executed} probes, {len(tested_classes)} classes); "
+                        f"propose a concrete witness reading BLINDTRIAL_TARGET_DIR / "
                         f"{data_relpath!r}."
                     )
                     history.append(msg)
                     feedback_blocks.append(msg)
                     continue
-                if fail_loud_on_zero_valid_probes:
+                if fail_loud_on_zero_valid_probes and valid_probes_executed == 0:
                     return AuditorOutcome(
                         auditor_name=auditor_name,
                         status=VerdictStatus.ERROR,
@@ -363,13 +422,16 @@ def _run_hunter_loop(
             strict_isolation=strict_isolation,
             timeout_seconds=contract.timeout_seconds,
             double_replay=True,
+            parallel_double_replay=parallel_double_replay,
             require_target_execution=require_target_execution,
+            opaque_target=opaque_target,
             target_script_relpath=script_relpath,
         )
         container_seconds += verdict.wall_seconds
 
         if verdict.status in {VerdictStatus.PASS, VerdictStatus.CONVICT}:
             valid_probes_executed += 1
+            tested_classes.add(witness.failure_class)
         else:
             error_turns += 1
 
@@ -441,7 +503,11 @@ def _select_system_prompt(prompt_version: str) -> str:
         return _HUNTER_SYSTEM_PROMPT_V02
     if prompt_version == "v0.3":
         return _HUNTER_SYSTEM_PROMPT_V03
-    raise ValueError(f"Unknown prompt_version {prompt_version!r}; expected 'v0.2' or 'v0.3'")
+    if prompt_version == "v0.4":
+        return _HUNTER_SYSTEM_PROMPT_V04
+    raise ValueError(
+        f"Unknown prompt_version {prompt_version!r}; expected 'v0.2', 'v0.3', or 'v0.4'"
+    )
 
 
 def run_blackbox_hunter(
@@ -453,13 +519,18 @@ def run_blackbox_hunter(
     data_relpath: str = "data.csv",
     max_turns: int = 3,
     min_probes_before_stop: int = 1,
+    min_distinct_classes_before_stop: int = 1,
     preferred_backend: IsolationMode | None = None,
     strict_isolation: bool = True,
     require_target_execution: bool = False,
+    opaque_target: bool = False,
+    parallel_double_replay: bool = False,
     fail_loud_on_zero_valid_probes: bool = False,
     prompt_version: str = "v0.2",
+    already_passed_probes: tuple[str, ...] = (),
 ) -> AuditorOutcome:
     """Run H08: strictly code-blind adversarial witness hunter + isolated container conviction."""
+    _validate_max_turns(max_turns)
     t_start = time.monotonic()
     card, startup_s = _collect_blackbox_card(
         repo_dir,
@@ -468,15 +539,27 @@ def run_blackbox_hunter(
         data_relpath=data_relpath,
         preferred_backend=preferred_backend,
         strict_isolation=strict_isolation,
+        opaque_target=opaque_target,
     )
+    h03_block = ""
+    if already_passed_probes:
+        passed_lines = "\n".join(f"  - {p}" for p in already_passed_probes)
+        h03_block = (
+            "\n\nALREADY CLEARED BY DETERMINISTIC H03 PROBES (DO NOT REPEAT THESE CHECKS):\n"
+            f"{passed_lines}\n"
+            "Focus strictly on UNCOVERED contract rules above (especially exact formula/lag "
+            "definitions, algebraic cross-metric identities like tax_pool == tax_rate * "
+            "total_volume, Wald IV ratio cov(z,y)/cov(z,d), or lag-1 AR slope). If every stated "
+            "contract rule is already covered or holds cleanly, stop without forcing a false alarm."
+        )
     initial = (
         "TARGET BLACK-BOX SPECIFICATION (source code intentionally withheld):\n"
-        f"{card}\n\n"
+        f"{card}{h03_block}\n\n"
         "Craft and run a standalone deterministic witness script inside the container "
         "(reading the full dataset from Path(os.environ['BLINDTRIAL_TARGET_DIR']) / "
         f"{data_relpath!r}) to test whether this pipeline contains a silent scientific bug "
         "violating the contract (leakage, null survival, conservation/scale, or formula/lag). "
-        "Do NOT stop before executing at least one concrete falsification witness."
+        "Do NOT stop before executing the required container witness(es)."
     )
     return _run_hunter_loop(
         "H08_blackbox_hunter",
@@ -489,9 +572,12 @@ def run_blackbox_hunter(
         data_relpath=data_relpath,
         max_turns=max_turns,
         min_probes_before_stop=min_probes_before_stop,
+        min_distinct_classes_before_stop=min_distinct_classes_before_stop,
         preferred_backend=preferred_backend,
         strict_isolation=strict_isolation,
         require_target_execution=require_target_execution,
+        opaque_target=opaque_target,
+        parallel_double_replay=parallel_double_replay,
         fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
         sanitize_feedback=True,
         startup_seconds=startup_s,
@@ -508,13 +594,17 @@ def run_whitebox_hunter(
     data_relpath: str = "data.csv",
     max_turns: int = 3,
     min_probes_before_stop: int = 0,
+    min_distinct_classes_before_stop: int = 1,
     preferred_backend: IsolationMode | None = None,
     strict_isolation: bool = True,
     require_target_execution: bool = False,
+    opaque_target: bool = False,
+    parallel_double_replay: bool = False,
     fail_loud_on_zero_valid_probes: bool = False,
     prompt_version: str = "v0.2",
 ) -> AuditorOutcome:
     """Run H10: white-box witness hunter with full code read + isolated container conviction."""
+    _validate_max_turns(max_turns)
     t_start = time.monotonic()
     card, startup_s = _collect_blackbox_card(
         repo_dir,
@@ -523,21 +613,37 @@ def run_whitebox_hunter(
         data_relpath=data_relpath,
         preferred_backend=preferred_backend,
         strict_isolation=strict_isolation,
+        opaque_target=opaque_target,
     )
     sources = _collect_source_bundle(repo_dir)
-    wb_hint = (
-        "When you spot a bug in source code, construct the cleanest deterministic witness: "
-        "either perturb the real dataset (keeping all splits/groups non-empty) OR construct a "
-        "small noiseless synthetic CSV with non-empty groups whose exact contract output is "
-        "analytically known (e.g., zero treatment effect -> att == 0.0, exact linear slope, "
-        "or exact balance conservation) and prove the target deviates beyond numeric_tolerance."
-        if prompt_version == "v0.3"
-        else (
+    if prompt_version == "v0.4":
+        wb_hint = (
+            "Read the source code carefully against the stated contract. If the implementation "
+            "honors every stated rule (ignoring benign Monte Carlo seed noise within "
+            "seed_stability_tolerance), stop cleanly. If you spot a genuine bug, craft a "
+            "CLEAN-TWIN-SAFE witness guaranteed to PASS a clean implementation and CONVICT this "
+            "buggy one: (1) for train/test or pre/post leakage, poison ONLY holdout/post rows "
+            "and check train/pre fitted parameters (NEVER test r2 delta!); (2) for label/group "
+            "cheating, run K >= 20 calibrated permutations or construct a counterexample that "
+            "strictly separates the buggy branch from the clean formula; (3) for synthetic "
+            "noiseless panels, compute the exact expected contract output inside your witness "
+            "instead of guessing expected == 0.0. If Turn 1 passes despite a real bug in code, "
+            "refine your counterexample on Turn 2 instead of quitting."
+        )
+    elif prompt_version == "v0.3":
+        wb_hint = (
+            "When you spot a bug in source code, construct the cleanest deterministic witness: "
+            "either perturb the real dataset (keeping all splits/groups non-empty) OR construct a "
+            "small noiseless synthetic CSV with non-empty groups whose exact contract output is "
+            "analytically known (e.g., zero treatment effect -> att == 0.0, exact linear slope, "
+            "or exact balance conservation) and prove the target deviates beyond numeric_tolerance."
+        )
+    else:
+        wb_hint = (
             "If you spot a real silent scientific bug violating the contract, craft a standalone "
             "deterministic witness script that proves it inside the clean container; otherwise "
             "stop."
         )
-    )
     initial = (
         "TARGET SPECIFICATION AND BLACK-BOX INTERFACE:\n"
         f"{card}\n\n"
@@ -557,9 +663,12 @@ def run_whitebox_hunter(
         data_relpath=data_relpath,
         max_turns=max_turns,
         min_probes_before_stop=min_probes_before_stop,
+        min_distinct_classes_before_stop=min_distinct_classes_before_stop,
         preferred_backend=preferred_backend,
         strict_isolation=strict_isolation,
         require_target_execution=require_target_execution,
+        opaque_target=opaque_target,
+        parallel_double_replay=parallel_double_replay,
         fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
         sanitize_feedback=False,
         startup_seconds=startup_s,

@@ -128,6 +128,7 @@ class ExperimentContract:
     leakage_tolerance: float = 0.0
     numeric_tolerance: float = 1e-8
     timeout_seconds: float = 30.0
+    seed_stability_tolerance: float | None = None
 
     def __post_init__(self) -> None:
         if not self.name.strip():
@@ -146,6 +147,11 @@ class ExperimentContract:
             raise ValueError("numeric_tolerance must be a finite real number >= 0")
         if not _is_finite_real(self.timeout_seconds) or self.timeout_seconds <= 0.0:
             raise ValueError("timeout_seconds must be a finite real number > 0")
+        if self.seed_stability_tolerance is not None and (
+            not _is_finite_real(self.seed_stability_tolerance)
+            or self.seed_stability_tolerance < 0.0
+        ):
+            raise ValueError("seed_stability_tolerance must be None or a finite real number >= 0")
 
     def content_hash(self) -> str:
         payload = json.dumps(asdict(self), sort_keys=True, separators=(",", ":"), allow_nan=False)
@@ -189,6 +195,12 @@ class ReplayVerdict:
     wall_seconds: float = 0.0
     target_invocations: int | None = None
     distinct_input_hashes: int | None = None
+
+    def __post_init__(self) -> None:
+        if not _is_finite_real(self.wall_seconds) or self.wall_seconds < 0.0:
+            raise ValueError(f"wall_seconds must be finite >= 0, got {self.wall_seconds!r}")
+        if self.metrics:
+            assert_finite_mapping(self.metrics, context="ReplayVerdict.metrics")
 
 
 @dataclass(frozen=True)

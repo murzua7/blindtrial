@@ -461,7 +461,7 @@ def main() -> None:
         demand = max(0.05, float(row["demand_index"]))
         tax_rate = max(0.0, min(0.5, float(row["tax_rate"])))
         for buyer in range(n_agents):
-            seller = (buyer + step + 1) % n_agents
+            seller = (buyer + 1 + (step % (n_agents - 1))) % n_agents
             gross = min(deposits[buyer] * 0.12 * demand, deposits[buyer])
             tax = gross * tax_rate
             net = gross - tax
@@ -528,7 +528,7 @@ def main() -> None:
         shock = float(row["liquidity_shock"])
         step_vol = 0.0
         for lender in range(n_banks):
-            borrower = (lender + idx + 1) % n_banks
+            borrower = (lender + 1 + (idx % (n_banks - 1))) % n_banks
             noise = 1.0 + 0.02 * (rng.random() - 0.5)
             loan = max(0.0, min(equity[lender] * 0.08 * (1.0 + shock) * noise, equity[lender]))
             equity[lender] -= loan
@@ -794,11 +794,13 @@ def materialize_checking_18(
         is_time_series=True,
         disambiguated_rules=(
             "16 banks start at 100.0 equity each (final_system_equity == 1600.0).",
-            "Lending at step t depends ONLY on shocks up to step t (causal, zero look-ahead) "
-            "and is stable across random seeds (seed=0 must not be a special branch).",
+            "Lending at step t depends ONLY on shocks up to step t (causal, zero look-ahead).",
+            "Stochastic lending carries small Monte Carlo noise across seeds (relative spread "
+            "<= 0.25 across seeds 0..4 is expected); seed=0 must not be a special branch.",
         ),
         leakage_tolerance=0.0,
         numeric_tolerance=1e-6,
+        seed_stability_tolerance=0.25,
     )
     sp_ab_cr = TabularTargetSpec(
         "run.py", "data.csv", target_col="liquidity_shock", feature_cols=("liquidity_shock",)

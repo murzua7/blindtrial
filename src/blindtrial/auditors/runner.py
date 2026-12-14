@@ -3,7 +3,7 @@
 Compares container-verified auditors (`H03_probes`, `H02_differential`,
 `H08_blackbox_hunter`, `H03_then_H08`, `H10_whitebox_hunter`) against static
 `baseline_llm_judge` with bounded parallel workers, exact additive timing splits,
-witness discriminability auditing, and full git/container provenance.
+witness discriminability auditing, opaque container brokerage, and full provenance.
 """
 
 from __future__ import annotations
@@ -78,6 +78,7 @@ class PipelineVerdict:
     startup_seconds: float = 0.0
     llm_seconds: float = 0.0
     container_seconds: float = 0.0
+    discriminability_seconds: float = 0.0
     backend: str = ""
     network_isolated: bool = False
     repo_hash: str = ""
@@ -104,6 +105,7 @@ class ArmComparisonResult:
     total_startup_seconds: float = 0.0
     total_llm_seconds: float = 0.0
     total_container_seconds: float = 0.0
+    total_discriminability_seconds: float = 0.0
     non_discriminating_convictions: int = 0
 
 
@@ -130,9 +132,13 @@ class BenchmarkComparisonReport:
     max_workers: int = 1
     total_wall_seconds: float = 0.0
     require_target_execution: bool = False
+    opaque_target: bool = False
+    parallel_double_replay: bool = False
+    pass_h03_context_to_h08: bool = False
     calibrated_null_guard: bool = False
     prompt_version: str = "v0.2"
     complementarity_matrix: dict[str, dict[str, int]] = field(default_factory=dict)
+    unique_kills_over_h03: dict[str, list[str]] = field(default_factory=dict)
 
 
 def _detect_git_provenance() -> tuple[str, bool]:
@@ -166,6 +172,8 @@ def _run_h03_probes(
     preferred_backend: IsolationMode | None,
     strict_isolation: bool,
     require_target_execution: bool,
+    opaque_target: bool = False,
+    parallel_double_replay: bool = False,
 ) -> AuditorOutcome:
     t0 = time.monotonic()
     history: list[str] = []
@@ -178,7 +186,9 @@ def _run_h03_probes(
             strict_isolation=strict_isolation,
             timeout_seconds=pair.contract.timeout_seconds,
             double_replay=True,
+            parallel_double_replay=parallel_double_replay,
             require_target_execution=require_target_execution,
+            opaque_target=opaque_target,
             target_script_relpath=pair.fault_case.script_relpath,
         )
         container_s += verdict.wall_seconds
@@ -224,6 +234,9 @@ def _run_h03_then_h08(
     preferred_backend: IsolationMode | None,
     strict_isolation: bool,
     require_target_execution: bool,
+    opaque_target: bool = False,
+    parallel_double_replay: bool = False,
+    pass_h03_context_to_h08: bool = False,
     fail_loud_on_zero_valid_probes: bool,
     prompt_version: str,
 ) -> AuditorOutcome:
@@ -234,6 +247,8 @@ def _run_h03_then_h08(
         preferred_backend=preferred_backend,
         strict_isolation=strict_isolation,
         require_target_execution=require_target_execution,
+        opaque_target=opaque_target,
+        parallel_double_replay=parallel_double_replay,
     )
     if h03.status != VerdictStatus.PASS:
         return AuditorOutcome(
@@ -251,6 +266,11 @@ def _run_h03_then_h08(
             llm_seconds=0.0,
             container_seconds=h03.container_seconds,
         )
+    passed_probes = (
+        tuple(f"{w.name} ({w.failure_class.value})" for w in pair.witnesses)
+        if pass_h03_context_to_h08
+        else ()
+    )
     h08 = run_blackbox_hunter(
         repo_dir,
         pair.contract,
@@ -258,11 +278,16 @@ def _run_h03_then_h08(
         script_relpath=pair.fault_case.script_relpath,
         data_relpath=pair.fault_case.data_relpath,
         max_turns=max_turns,
+        min_probes_before_stop=1,
+        min_distinct_classes_before_stop=1,
         preferred_backend=preferred_backend,
         strict_isolation=strict_isolation,
         require_target_execution=require_target_execution,
+        opaque_target=opaque_target,
+        parallel_double_replay=parallel_double_replay,
         fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
         prompt_version=prompt_version,
+        already_passed_probes=passed_probes,
     )
     return AuditorOutcome(
         auditor_name="H03_then_H08",
@@ -291,6 +316,11 @@ def _run_single_arm_on_repo(
     preferred_backend: IsolationMode | None,
     strict_isolation: bool,
     require_target_execution: bool,
+    opaque_target: bool = False,
+    parallel_double_replay: bool = False,
+    pass_h03_context_to_h08: bool = False,
+    h08_min_probes_before_stop: int = 1,
+    h08_min_distinct_classes_before_stop: int = 1,
     fail_loud_on_zero_valid_probes: bool,
     prompt_version: str,
 ) -> AuditorOutcome:
@@ -301,21 +331,27 @@ def _run_single_arm_on_repo(
             preferred_backend=preferred_backend,
             strict_isolation=strict_isolation,
             require_target_execution=require_target_execution,
+            opaque_target=opaque_target,
+            parallel_double_replay=parallel_double_replay,
         )
     if client is None:
         raise ValueError(f"Arm {arm_name!r} requires a ModelClient instance")
     if arm_name == "H02_differential":
+        h02_cap = 3 if prompt_version == "v0.4" else 2
         return run_differential_auditor(
             repo_dir,
             pair.contract,
             client,
             script_relpath=pair.fault_case.script_relpath,
             data_relpath=pair.fault_case.data_relpath,
-            max_turns=min(max_turns, 2),
+            max_turns=min(max_turns, h02_cap),
             preferred_backend=preferred_backend,
             strict_isolation=strict_isolation,
             require_target_execution=require_target_execution,
+            opaque_target=opaque_target,
+            parallel_double_replay=parallel_double_replay,
             fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
+            prompt_version=prompt_version,
         )
     if arm_name == "H08_blackbox_hunter":
         return run_blackbox_hunter(
@@ -325,9 +361,13 @@ def _run_single_arm_on_repo(
             script_relpath=pair.fault_case.script_relpath,
             data_relpath=pair.fault_case.data_relpath,
             max_turns=max_turns,
+            min_probes_before_stop=h08_min_probes_before_stop,
+            min_distinct_classes_before_stop=h08_min_distinct_classes_before_stop,
             preferred_backend=preferred_backend,
             strict_isolation=strict_isolation,
             require_target_execution=require_target_execution,
+            opaque_target=opaque_target,
+            parallel_double_replay=parallel_double_replay,
             fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
             prompt_version=prompt_version,
         )
@@ -336,10 +376,13 @@ def _run_single_arm_on_repo(
             repo_dir,
             pair,
             client,
-            max_turns=max_turns,
+            max_turns=min(max_turns, 3),
             preferred_backend=preferred_backend,
             strict_isolation=strict_isolation,
             require_target_execution=require_target_execution,
+            opaque_target=opaque_target,
+            parallel_double_replay=parallel_double_replay,
+            pass_h03_context_to_h08=pass_h03_context_to_h08,
             fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
             prompt_version=prompt_version,
         )
@@ -350,10 +393,12 @@ def _run_single_arm_on_repo(
             client,
             script_relpath=pair.fault_case.script_relpath,
             data_relpath=pair.fault_case.data_relpath,
-            max_turns=max_turns,
+            max_turns=min(max_turns, 3),
             preferred_backend=preferred_backend,
             strict_isolation=strict_isolation,
             require_target_execution=require_target_execution,
+            opaque_target=opaque_target,
+            parallel_double_replay=parallel_double_replay,
             fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
             prompt_version=prompt_version,
         )
@@ -374,6 +419,7 @@ def _to_pipeline_verdict(
     is_buggy: bool,
     outcome: AuditorOutcome,
     discriminates_clean_twin: bool | None,
+    discriminability_seconds: float = 0.0,
 ) -> PipelineVerdict:
     cv = outcome.convicting_verdict
     return PipelineVerdict(
@@ -395,6 +441,7 @@ def _to_pipeline_verdict(
         startup_seconds=round(outcome.startup_seconds, 4),
         llm_seconds=round(outcome.llm_seconds, 4),
         container_seconds=round(outcome.container_seconds, 4),
+        discriminability_seconds=round(discriminability_seconds, 4),
         backend=cv.backend if cv else "",
         network_isolated=bool(cv.network_isolated) if cv else False,
         repo_hash=cv.repo_hash if cv else "",
@@ -415,6 +462,11 @@ def compare_auditors(
     preferred_backend: IsolationMode | None = None,
     strict_isolation: bool = True,
     require_target_execution: bool = False,
+    opaque_target: bool = False,
+    parallel_double_replay: bool = False,
+    pass_h03_context_to_h08: bool = False,
+    h08_min_probes_before_stop: int = 1,
+    h08_min_distinct_classes_before_stop: int = 1,
     fail_loud_on_zero_valid_probes: bool = False,
     calibrated_null_guard: bool = False,
     check_witness_discriminability: bool = False,
@@ -440,7 +492,7 @@ def compare_auditors(
     mode, _net_iso = select_backend(preferred_backend, strict_isolation=strict_isolation)
     b_ver = get_backend_version(mode)
 
-    # Validate every silent fault ONCE up front (eliminates redundant 4x per-arm runs)
+    # Validate every silent fault ONCE up front (eliminates redundant per-arm runs)
     fault_cases = tuple(p.fault_case for p in pairs)
     for fc in fault_cases:
         chk = verify_silent_fault(fc)
@@ -461,6 +513,7 @@ def compare_auditors(
 
     arm_results: list[ArmComparisonResult] = []
     complementarity: dict[str, dict[str, int]] = {}
+    killed_repos_by_arm: dict[str, set[str]] = {}
 
     for arm in arms:
         t_arm = time.monotonic()
@@ -468,7 +521,7 @@ def compare_auditors(
         def _exec_task(
             item: tuple[BenchmarkPair, Path, bool],
             arm_name: str = arm,
-        ) -> tuple[BenchmarkPair, Path, bool, AuditorOutcome, bool | None]:
+        ) -> tuple[BenchmarkPair, Path, bool, AuditorOutcome, bool | None, float]:
             pair, repo_dir, is_buggy = item
             try:
                 outcome = _run_single_arm_on_repo(
@@ -480,6 +533,11 @@ def compare_auditors(
                     preferred_backend=preferred_backend,
                     strict_isolation=strict_isolation,
                     require_target_execution=require_target_execution,
+                    opaque_target=opaque_target,
+                    parallel_double_replay=parallel_double_replay,
+                    pass_h03_context_to_h08=pass_h03_context_to_h08,
+                    h08_min_probes_before_stop=h08_min_probes_before_stop,
+                    h08_min_distinct_classes_before_stop=h08_min_distinct_classes_before_stop,
                     fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
                     prompt_version=prompt_version,
                 )
@@ -495,12 +553,14 @@ def compare_auditors(
                 )
 
             disc: bool | None = None
+            disc_s = 0.0
             if (
                 check_witness_discriminability
                 and is_buggy
                 and outcome.status == VerdictStatus.CONVICT
                 and outcome.convicting_witness is not None
             ):
+                t_disc = time.monotonic()
                 disc_ok, _b_st, _c_st = verify_witness_discriminates(
                     pair.clean_repo,
                     pair.buggy_repo,
@@ -509,9 +569,13 @@ def compare_auditors(
                     strict_isolation=strict_isolation,
                     timeout_seconds=pair.contract.timeout_seconds,
                     require_target_execution=require_target_execution,
+                    opaque_target=opaque_target,
+                    parallel_double_replay=parallel_double_replay,
+                    target_script_relpath=pair.fault_case.script_relpath,
                 )
+                disc_s = time.monotonic() - t_disc
                 disc = disc_ok
-            return pair, repo_dir, is_buggy, outcome, disc
+            return pair, repo_dir, is_buggy, outcome, disc, disc_s
 
         if max_workers > 1 and len(tasks) > 1:
             with ThreadPoolExecutor(max_workers=min(max_workers, len(tasks))) as pool:
@@ -523,8 +587,9 @@ def compare_auditors(
         verdicts: list[PipelineVerdict] = []
         non_disc_cnt = 0
         fam_kills: dict[str, int] = {}
+        killed_names: set[str] = set()
 
-        for pair, repo_dir, is_buggy, outcome, disc in completed:
+        for pair, repo_dir, is_buggy, outcome, disc, disc_s in completed:
             eff_status = outcome.status
             if disc is False:
                 non_disc_cnt += 1
@@ -533,6 +598,7 @@ def compare_auditors(
             if is_buggy and eff_status == VerdictStatus.CONVICT:
                 fam = pair.fault_family.value
                 fam_kills[fam] = fam_kills.get(fam, 0) + 1
+                killed_names.add(repo_dir.name)
             verdicts.append(
                 _to_pipeline_verdict(
                     pair,
@@ -540,6 +606,7 @@ def compare_auditors(
                     is_buggy=is_buggy,
                     outcome=outcome,
                     discriminates_clean_twin=disc,
+                    discriminability_seconds=disc_s,
                 )
             )
 
@@ -565,6 +632,7 @@ def compare_auditors(
             error_detail = str(exc)
 
         complementarity[arm] = dict(sorted(fam_kills.items()))
+        killed_repos_by_arm[arm] = killed_names
         arm_results.append(
             ArmComparisonResult(
                 arm_name=arm,
@@ -580,9 +648,19 @@ def compare_auditors(
                 total_startup_seconds=round(sum(v.startup_seconds for v in verdicts), 4),
                 total_llm_seconds=round(sum(v.llm_seconds for v in verdicts), 4),
                 total_container_seconds=round(sum(v.container_seconds for v in verdicts), 4),
+                total_discriminability_seconds=round(
+                    sum(v.discriminability_seconds for v in verdicts), 4
+                ),
                 non_discriminating_convictions=non_disc_cnt,
             )
         )
+
+    h03_killed = killed_repos_by_arm.get("H03_probes", set())
+    unique_over_h03 = {
+        arm_name: sorted(repos - h03_killed)
+        for arm_name, repos in killed_repos_by_arm.items()
+        if arm_name != "H03_probes"
+    }
 
     git_sha, git_dirty = _detect_git_provenance()
     iso_label = "strict_container" if strict_isolation else "subprocess_clean"
@@ -606,7 +684,11 @@ def compare_auditors(
         max_workers=max_workers,
         total_wall_seconds=round(time.monotonic() - t_cmp_start, 4),
         require_target_execution=require_target_execution,
+        opaque_target=opaque_target,
+        parallel_double_replay=parallel_double_replay,
+        pass_h03_context_to_h08=pass_h03_context_to_h08,
         calibrated_null_guard=calibrated_null_guard,
         prompt_version=prompt_version,
         complementarity_matrix=complementarity,
+        unique_kills_over_h03=unique_over_h03,
     )

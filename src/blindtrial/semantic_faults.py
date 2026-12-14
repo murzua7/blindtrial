@@ -275,6 +275,9 @@ def verify_witness_discriminates(
     strict_isolation: bool = True,
     timeout_seconds: float = 30.0,
     require_target_execution: bool = False,
+    opaque_target: bool = False,
+    parallel_double_replay: bool = False,
+    target_script_relpath: str = "run.py",
 ) -> tuple[bool, VerdictStatus, VerdictStatus]:
     """Check that a convicting witness convicts `buggy_repo` while PASSING `clean_repo`."""
     bug_v = verify_witness(
@@ -284,7 +287,10 @@ def verify_witness_discriminates(
         strict_isolation=strict_isolation,
         timeout_seconds=timeout_seconds,
         double_replay=True,
+        parallel_double_replay=parallel_double_replay,
         require_target_execution=require_target_execution,
+        opaque_target=opaque_target,
+        target_script_relpath=target_script_relpath,
     )
     clean_v = verify_witness(
         clean_repo,
@@ -293,7 +299,10 @@ def verify_witness_discriminates(
         strict_isolation=strict_isolation,
         timeout_seconds=timeout_seconds,
         double_replay=True,
+        parallel_double_replay=parallel_double_replay,
         require_target_execution=require_target_execution,
+        opaque_target=opaque_target,
+        target_script_relpath=target_script_relpath,
     )
     discriminates = (bug_v.status == VerdictStatus.CONVICT) and (
         clean_v.status == VerdictStatus.PASS

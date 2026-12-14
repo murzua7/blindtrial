@@ -136,9 +136,13 @@ class ScriptedModelClient:
 
 
 def _sanitize_url(url: str) -> str:
-    """Strip query parameters and fragments from URLs before logging in exceptions."""
+    """Strip userinfo, query parameters, and fragments from URLs before logging in exceptions."""
     parts = urllib.parse.urlsplit(url)
-    return urllib.parse.urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
+    host = parts.hostname or ""
+    if ":" in host and not host.startswith("["):
+        host = f"[{host}]"
+    netloc = f"{host}:{parts.port}" if parts.port is not None else host
+    return urllib.parse.urlunsplit((parts.scheme, netloc or parts.netloc, parts.path, "", ""))
 
 
 def _post_json(
@@ -389,11 +393,13 @@ def _parse_codex_jsonl(raw: str) -> tuple[str, int, int]:
         if not isinstance(ev, dict):
             raise RuntimeError(f"Non-object JSONL event on line {line_no} from headless codex")
         ev_type = str(ev.get("type", ""))
+        if ev_type in {"error", "turn.failed"}:
+            raise RuntimeError(f"Headless codex emitted failure event {ev_type!r}: {line[:200]}")
         if ev_type in {"item.started", "item.updated", "item.completed"}:
             item = ev.get("item")
             if isinstance(item, dict):
-                item_type = str(item.get("type", ""))
-                if item_type and item_type not in _CODEX_ALLOWED_ITEM_TYPES:
+                item_type = str(item.get("type", "")).strip()
+                if not item_type or item_type not in _CODEX_ALLOWED_ITEM_TYPES:
                     raise RuntimeError(
                         f"Headless codex attempted forbidden item {item_type!r} "
                         f"(event={ev_type}) during zero-tool completion"
@@ -455,25 +461,28 @@ def _parse_gemini_cli_json(raw: str) -> tuple[str, int, int]:
         raise RuntimeError(f"Malformed JSON from headless gemini: {exc}") from exc
     if not isinstance(parsed, dict):
         raise RuntimeError("Unexpected non-object JSON response from headless gemini")
+    if parsed.get("error"):
+        raise RuntimeError(f"Headless gemini reported error: {str(parsed['error'])[:240]}")
     stats = parsed.get("stats")
+    if not isinstance(stats, dict):
+        raise RuntimeError("Headless gemini JSON missing required 'stats' object for tool audit")
     in_tok = 0
     out_tok = 0
-    if isinstance(stats, dict):
-        tools_stats = stats.get("tools")
-        if isinstance(tools_stats, dict) and int(tools_stats.get("totalCalls") or 0) > 0:
-            raise RuntimeError(
-                f"Headless gemini executed {tools_stats['totalCalls']} tool calls during "
-                "zero-tool completion"
-            )
-        models = stats.get("models")
-        if isinstance(models, dict):
-            for model_info in models.values():
-                if isinstance(model_info, dict):
-                    toks = model_info.get("tokens")
-                    if isinstance(toks, dict):
-                        in_tok += int(toks.get("prompt") or toks.get("input") or 0)
-                        out_tok += int(toks.get("candidates") or toks.get("output") or 0)
-                        out_tok += int(toks.get("thoughts") or 0)
+    tools_stats = stats.get("tools")
+    if isinstance(tools_stats, dict) and int(tools_stats.get("totalCalls") or 0) > 0:
+        raise RuntimeError(
+            f"Headless gemini executed {tools_stats['totalCalls']} tool calls during "
+            "zero-tool completion"
+        )
+    models = stats.get("models")
+    if isinstance(models, dict):
+        for model_info in models.values():
+            if isinstance(model_info, dict):
+                toks = model_info.get("tokens")
+                if isinstance(toks, dict):
+                    in_tok += int(toks.get("prompt") or toks.get("input") or 0)
+                    out_tok += int(toks.get("candidates") or toks.get("output") or 0)
+                    out_tok += int(toks.get("thoughts") or 0)
     usage = parsed.get("usage")
     if in_tok == 0 and out_tok == 0 and isinstance(usage, dict):
         in_tok = int(usage.get("input_tokens") or 0)

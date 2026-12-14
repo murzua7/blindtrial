@@ -65,6 +65,29 @@ STRICT DIFFERENTIAL RULES:
   with simple alphanumeric keys (e.g. {{"target_val": ..., "ref_val": ..., "abs_diff": ...}}).
 """
 
+_DIFFERENTIAL_SYSTEM_PROMPT_V04 = (
+    _DIFFERENTIAL_SYSTEM_PROMPT
+    + """\
+- HYPERPARAMETER-FREE ALGEBRAIC IDENTITIES (v0.4 — HIGH PRIORITY):
+  Even when an algorithm's internal trading or matching step is unspecified, ALWAYS check any
+  explicit algebraic identity or exact estimator stated in `disambiguated_rules` or
+  `methods_summary` BEFORE stopping:
+  1. Cross-metric accounting identities: e.g., when a contract states `tax_pool == tax_rate *
+     total_volume` for constant `tax_rate` or `final_total_system_cash == 1000.0`, run on the
+     real dataset or a constant-rate synthetic CSV and compare `tax_pool` vs `tax_rate *
+     total_volume` directly!
+  2. Exact closed-form estimators: e.g., Wald IV `beta_iv = cov(z, y) / cov(z, d)` (choose a
+     strong synthetic instrument `z` with `var(z) >= 1.0`, `d = 2.0 * z + 1.0`, `y = 3.0 * d`
+     so `cov(z, d)` is large and non-degenerate, giving exact `beta_iv = 3.0`!) or geometric
+     AR(1) `y[t] = 0.5 * y[t-1]` (exact `ar1_phi = 0.5`!).
+  3. Exact scale invariance: when `is_scale_invariant` is true, verify `f(10 * X) == f(X)` on
+     the real dataset!
+  4. Never guess unstated conventions on stochastic models (if `seed_stability_tolerance` is
+     present, respect it); stop cleanly only when all explicit exact formulas and algebraic
+     identities hold!
+"""
+)
+
 
 def run_differential_auditor(
     repo_dir: Path,
@@ -77,7 +100,10 @@ def run_differential_auditor(
     preferred_backend: IsolationMode | None = None,
     strict_isolation: bool = True,
     require_target_execution: bool = False,
+    opaque_target: bool = False,
+    parallel_double_replay: bool = False,
     fail_loud_on_zero_valid_probes: bool = False,
+    prompt_version: str = "v0.2",
 ) -> AuditorOutcome:
     """Run H02: strictly code-blind differential execution oracle on noiseless synthetic inputs."""
     t_start = time.monotonic()
@@ -88,21 +114,28 @@ def run_differential_auditor(
         data_relpath=data_relpath,
         preferred_backend=preferred_backend,
         strict_isolation=strict_isolation,
+        opaque_target=opaque_target,
+    )
+    sys_prompt = (
+        _DIFFERENTIAL_SYSTEM_PROMPT_V04
+        if prompt_version == "v0.4"
+        else _DIFFERENTIAL_SYSTEM_PROMPT
     )
     initial = (
         "TARGET BLACK-BOX CONTRACT (source code intentionally withheld for H02):\n"
         f"{card}\n\n"
-        "Construct a minimal noiseless synthetic CSV matching the exact column schema (with all "
-        "splits/groups non-empty) where the contract and disambiguated_rules uniquely determine "
-        "the exact numeric output. Run the target inside the container and convict ONLY on a "
-        "clear deterministic differential mismatch; otherwise stop cleanly."
+        "Construct a minimal noiseless synthetic CSV (or constant-parameter test) matching the "
+        "exact column schema with all splits/groups non-empty where the contract and "
+        "disambiguated_rules uniquely determine either an exact numeric output OR an exact "
+        "hyperparameter-free algebraic identity across output metrics. Run the target inside "
+        "the container and convict ONLY on a clear deterministic mismatch; otherwise stop cleanly."
     )
     return _run_hunter_loop(
         "H02_differential",
         repo_dir,
         contract,
         client,
-        system_prompt=_DIFFERENTIAL_SYSTEM_PROMPT,
+        system_prompt=sys_prompt,
         initial_context=initial,
         script_relpath=script_relpath,
         data_relpath=data_relpath,
@@ -111,6 +144,8 @@ def run_differential_auditor(
         preferred_backend=preferred_backend,
         strict_isolation=strict_isolation,
         require_target_execution=require_target_execution,
+        opaque_target=opaque_target,
+        parallel_double_replay=parallel_double_replay,
         fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
         sanitize_feedback=True,
         startup_seconds=startup_s,

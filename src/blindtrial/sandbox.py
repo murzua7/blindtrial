@@ -1,6 +1,6 @@
 """Clean isolated witness execution runner ("containers convict").
 
-Enforces four non-negotiable guarantees:
+Enforces five non-negotiable guarantees:
 1. Target repositories are staged into fresh read-only isolated namespaces (`--ro-bind` in
    `bwrap`, `:ro` in `docker`) and host directory hashes are verified unchanged after every run.
 2. Isolation truth is never faked: `strict_isolation=True` refuses to run unless real
@@ -8,24 +8,35 @@ Enforces four non-negotiable guarantees:
 3. A witness can emit `CONVICT` only if two independent clean replays exit identically
    with exit code 42 and identical non-empty finite JSON evidence.
 4. When `require_target_execution=True` (opt-in zero-nesting switch), exit-42 convictions
-   require harness-recorded target invocations (and >= 2 distinct input hashes for
-   perturbation failure classes), blocking zero-execution exit-42 bluffs.
+   require harness-recorded target invocations across both replays (and >= 2 distinct input
+   hashes for perturbation failure classes), blocking zero-execution exit-42 bluffs.
+5. When `opaque_target=True` (opt-in zero-nesting switch), target Python source files are
+   never mounted inside the witness container; the witness invokes a minimal Unix-domain
+   socket stub handled by a host-side broker running the real target in a separate read-only
+   container while recording tamper-proof receipts strictly in host memory.
 """
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
+import math
 import os
 import secrets
 import shutil
+import socket
+import struct
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
+from typing import Any
 
 from blindtrial.spec import (
     FailureClass,
@@ -38,6 +49,8 @@ from blindtrial.spec import (
 
 CONVICT_EXIT_CODE = 42
 PASS_EXIT_CODE = 0
+DEFAULT_DOCKER_IMAGE = "python:3.12-slim"
+_MAX_BROKER_FRAME_BYTES = 16 * 1024 * 1024
 
 _PERTURBATION_CLASSES: frozenset[FailureClass] = frozenset(
     {
@@ -79,6 +92,19 @@ def clear_backend_probe_cache() -> None:
     with _PROBE_CACHE_LOCK:
         _BACKEND_PROBE_CACHE.clear()
         _BACKEND_VERSION_CACHE.clear()
+
+
+def _validate_timeout_seconds(timeout_seconds: float) -> float:
+    if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)):
+        raise ValueError(
+            f"timeout_seconds must be a positive finite number, got {timeout_seconds!r}"
+        )
+    val = float(timeout_seconds)
+    if not math.isfinite(val) or val <= 0.0:
+        raise ValueError(
+            f"timeout_seconds must be a positive finite number, got {timeout_seconds!r}"
+        )
+    return val
 
 
 def _bwrap_extra_ro_binds(python_bin: str) -> list[str]:
@@ -228,6 +254,383 @@ def _copy_repo_clean(src: Path, dst: Path) -> None:
     shutil.copytree(src, dst, ignore=ignore)
 
 
+def _copy_opaque_data_only(src: Path, dst: Path) -> None:
+    """Copy strictly non-Python data files into the witness-visible target directory."""
+    ignore_dirs = {"__pycache__", ".git", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
+    dst.mkdir(parents=True, exist_ok=True)
+    for item in sorted(src.rglob("*")):
+        rel = item.relative_to(src)
+        if any(part in ignore_dirs for part in rel.parts):
+            continue
+        if item.is_file() and item.suffix.lower() not in {".py", ".pyc", ".pyo"}:
+            out_p = dst / rel
+            out_p.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(item, out_p)
+
+
+def _install_opaque_proxy_stub(opaque_repo: Path, target_script_relpath: str) -> None:
+    """Write a zero-source-code socket-proxy stub at target_script_relpath."""
+    entry = opaque_repo / target_script_relpath
+    entry.parent.mkdir(parents=True, exist_ok=True)
+    stub = """\
+import base64, json, os, socket, struct, sys
+from pathlib import Path
+
+def _recv_exact(sock, n):
+    buf = bytearray()
+    while len(buf) < n:
+        chunk = sock.recv(n - len(buf))
+        if not chunk:
+            raise RuntimeError("Opaque broker closed connection unexpectedly")
+        buf.extend(chunk)
+    return bytes(buf)
+
+def main():
+    args = sys.argv[1:]
+    data_path = None
+    out_path = None
+    seed_val = "0"
+    extra = []
+    i = 0
+    while i < len(args):
+        if args[i] == "--data" and i + 1 < len(args):
+            data_path = args[i + 1]
+            i += 2
+        elif args[i] == "--out" and i + 1 < len(args):
+            out_path = args[i + 1]
+            i += 2
+        elif args[i] == "--seed" and i + 1 < len(args):
+            seed_val = str(args[i + 1])
+            i += 2
+        else:
+            extra.append(args[i])
+            i += 1
+    data_b64 = None
+    if data_path is not None and Path(data_path).is_file():
+        data_b64 = base64.b64encode(Path(data_path).read_bytes()).decode("ascii")
+    req = json.dumps({"data_b64": data_b64, "seed": seed_val, "extra": extra}).encode("utf-8")
+    sock_path = os.environ["BLINDTRIAL_BROKER_SOCK"]
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+        s.connect(sock_path)
+        s.sendall(struct.pack(">I", len(req)) + req)
+        hdr = _recv_exact(s, 4)
+        (resp_len,) = struct.unpack(">I", hdr)
+        resp = json.loads(_recv_exact(s, resp_len).decode("utf-8"))
+    if resp.get("out_b64") is not None and out_path is not None:
+        out_p = Path(out_path)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_bytes(base64.b64decode(resp["out_b64"]))
+    if resp.get("stdout"):
+        sys.stdout.write(resp["stdout"])
+    if resp.get("stderr"):
+        sys.stderr.write(resp["stderr"])
+    sys.exit(int(resp.get("returncode", 1)))
+
+if __name__ == "__main__":
+    main()
+"""
+    entry.write_text(stub, encoding="utf-8")
+
+
+def _recv_framed_json(conn: socket.socket) -> dict[str, Any]:
+    hdr = bytearray()
+    while len(hdr) < 4:
+        chunk = conn.recv(4 - len(hdr))
+        if not chunk:
+            raise ValueError("EOF reading broker frame header")
+        hdr.extend(chunk)
+    (length,) = struct.unpack(">I", bytes(hdr))
+    if length <= 0 or length > _MAX_BROKER_FRAME_BYTES:
+        raise ValueError(f"Invalid broker frame length {length}")
+    body = bytearray()
+    while len(body) < length:
+        chunk = conn.recv(length - len(body))
+        if not chunk:
+            raise ValueError("EOF reading broker frame body")
+        body.extend(chunk)
+    parsed = json.loads(bytes(body).decode("utf-8"))
+    if not isinstance(parsed, dict):
+        raise ValueError("Broker payload must be a JSON object")
+    return parsed
+
+
+def _send_framed_json(conn: socket.socket, payload: dict[str, Any]) -> None:
+    raw = json.dumps(payload).encode("utf-8")
+    conn.sendall(struct.pack(">I", len(raw)) + raw)
+
+
+class _OpaqueTargetBroker:
+    """Host-side Unix-socket broker executing the real target in a separate isolated container."""
+
+    def __init__(
+        self,
+        *,
+        staged_repo: Path,
+        target_script_relpath: str,
+        mode: IsolationMode,
+        python_bin: str,
+        docker_image: str,
+        sock_path: Path,
+        deadline: float,
+    ) -> None:
+        self.staged_repo = staged_repo
+        self.target_script_relpath = target_script_relpath
+        self.mode = mode
+        self.python_bin = python_bin
+        self.docker_image = docker_image
+        self.sock_path = sock_path
+        self.deadline = deadline
+        self.invocations = 0
+        self.input_hashes: set[str] = set()
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self._sock: socket.socket | None = None
+        self._thread: threading.Thread | None = None
+
+    def start(self) -> None:
+        self.sock_path.parent.mkdir(parents=True, exist_ok=True)
+        if self.sock_path.exists():
+            self.sock_path.unlink()
+        srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        srv.bind(str(self.sock_path))
+        srv.listen(16)
+        srv.settimeout(0.1)
+        self._sock = srv
+        self._thread = threading.Thread(target=self._serve, daemon=True)
+        self._thread.start()
+
+    def stop(self) -> tuple[int, int]:
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=2.0)
+        if self._sock is not None:
+            try:
+                self._sock.close()
+            except OSError:
+                pass
+        try:
+            if self.sock_path.exists():
+                self.sock_path.unlink()
+        except OSError:
+            pass
+        with self._lock:
+            return self.invocations, len(self.input_hashes)
+
+    def _run_target_once(
+        self, data_bytes: bytes | None, seed_val: str, extra_args: list[str]
+    ) -> dict[str, Any]:
+        remaining = max(0.5, self.deadline - time.monotonic())
+        with tempfile.TemporaryDirectory(prefix="bt_tcall_") as call_tmp:
+            call_dir = Path(call_tmp)
+            in_file = call_dir / "input.csv"
+            out_file = call_dir / "out.json"
+            if data_bytes is not None:
+                in_file.write_bytes(data_bytes)
+            if self.mode == IsolationMode.SUBPROCESS_CLEAN:
+                target_root = str(self.staged_repo)
+                target_entry = str(self.staged_repo / self.target_script_relpath)
+                bootstrap = (
+                    "import runpy, sys; "
+                    f"sys.path.insert(0, {target_root!r}); "
+                    f"sys.argv = [{target_entry!r}, *sys.argv[1:]]; "
+                    f"runpy.run_path({target_entry!r}, run_name='__main__')"
+                )
+                cmd = [
+                    self.python_bin,
+                    "-I",
+                    "-c",
+                    bootstrap,
+                    "--data",
+                    str(in_file),
+                    "--out",
+                    str(out_file),
+                    "--seed",
+                    seed_val,
+                    *extra_args,
+                ]
+                env: dict[str, str] | None = {
+                    "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                    "PYTHONDONTWRITEBYTECODE": "1",
+                    "PYTHONHASHSEED": "0",
+                    "OMP_NUM_THREADS": "1",
+                    "OPENBLAS_NUM_THREADS": "1",
+                    "MKL_NUM_THREADS": "1",
+                }
+                cwd: str | None = str(self.staged_repo)
+            elif self.mode == IsolationMode.BWRAP:
+                real_py = str(Path(self.python_bin).resolve())
+                container_entry = f"/work/target/{self.target_script_relpath}"
+                bootstrap_bwrap = (
+                    "import runpy, sys; "
+                    "sys.path.insert(0, '/work/target'); "
+                    f"sys.argv = [{container_entry!r}, *sys.argv[1:]]; "
+                    f"runpy.run_path({container_entry!r}, run_name='__main__')"
+                )
+                cmd = [
+                    "bwrap",
+                    "--ro-bind",
+                    "/usr",
+                    "/usr",
+                    "--symlink",
+                    "usr/bin",
+                    "/bin",
+                    "--symlink",
+                    "usr/lib",
+                    "/lib",
+                    "--symlink",
+                    "usr/lib64",
+                    "/lib64",
+                    *_bwrap_extra_ro_binds(real_py),
+                    "--dev",
+                    "/dev",
+                    "--tmpfs",
+                    "/tmp",
+                    "--ro-bind",
+                    str(self.staged_repo),
+                    "/work/target",
+                    "--bind",
+                    str(call_dir),
+                    "/work/io",
+                    "--unshare-net",
+                    "--unshare-pid",
+                    "--unshare-ipc",
+                    "--unshare-uts",
+                    "--new-session",
+                    "--die-with-parent",
+                    "--chdir",
+                    "/work/target",
+                    "--",
+                    real_py,
+                    "-I",
+                    "-c",
+                    bootstrap_bwrap,
+                    "--data",
+                    "/work/io/input.csv",
+                    "--out",
+                    "/work/io/out.json",
+                    "--seed",
+                    seed_val,
+                    *extra_args,
+                ]
+                env = {
+                    "PATH": "/usr/bin:/bin",
+                    "PYTHONDONTWRITEBYTECODE": "1",
+                    "PYTHONHASHSEED": "0",
+                    "OMP_NUM_THREADS": "1",
+                    "OPENBLAS_NUM_THREADS": "1",
+                    "MKL_NUM_THREADS": "1",
+                }
+                cwd = None
+            else:
+                container_entry = f"/work/target/{self.target_script_relpath}"
+                bootstrap_docker = (
+                    "import runpy, sys; "
+                    "sys.path.insert(0, '/work/target'); "
+                    f"sys.argv = [{container_entry!r}, *sys.argv[1:]]; "
+                    f"runpy.run_path({container_entry!r}, run_name='__main__')"
+                )
+                cmd = [
+                    "docker",
+                    "run",
+                    "--rm",
+                    "--network=none",
+                    "--read-only",
+                    "--pids-limit=64",
+                    "--memory=512m",
+                    "--cpus=1",
+                    "--tmpfs",
+                    "/tmp:rw,noexec,nosuid,size=128m",
+                    "-v",
+                    f"{self.staged_repo}:/work/target:ro",
+                    "-v",
+                    f"{call_dir}:/work/io:rw",
+                    "-e",
+                    "PYTHONDONTWRITEBYTECODE=1",
+                    "-e",
+                    "PYTHONHASHSEED=0",
+                    "-w",
+                    "/work/target",
+                    self.docker_image,
+                    "python",
+                    "-I",
+                    "-c",
+                    bootstrap_docker,
+                    "--data",
+                    "/work/io/input.csv",
+                    "--out",
+                    "/work/io/out.json",
+                    "--seed",
+                    seed_val,
+                    *extra_args,
+                ]
+                env = None
+                cwd = None
+
+            try:
+                proc = subprocess.run(
+                    cmd,
+                    cwd=cwd,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=remaining,
+                    check=False,
+                )
+            except subprocess.TimeoutExpired:
+                return {
+                    "returncode": 124,
+                    "stdout": "",
+                    "stderr": "Target call timed out",
+                    "out_b64": None,
+                }
+
+            out_b64: str | None = None
+            if out_file.is_file():
+                out_b64 = base64.b64encode(out_file.read_bytes()).decode("ascii")
+            return {
+                "returncode": proc.returncode,
+                "stdout": proc.stdout,
+                "stderr": proc.stderr,
+                "out_b64": out_b64,
+            }
+
+    def _handle_conn(self, conn: socket.socket) -> None:
+        with conn:
+            conn.settimeout(5.0)
+            req = _recv_framed_json(conn)
+            data_b64 = req.get("data_b64")
+            data_bytes = base64.b64decode(data_b64) if isinstance(data_b64, str) else None
+            seed_val = str(req.get("seed", "0"))
+            raw_extra = req.get("extra", [])
+            extra_args = [str(x) for x in raw_extra] if isinstance(raw_extra, list) else []
+            with self._lock:
+                self.invocations += 1
+                if data_bytes is not None:
+                    h = hashlib.sha256(data_bytes).hexdigest()
+                    self.input_hashes.add(f"{h}:{seed_val}")
+            resp = self._run_target_once(data_bytes, seed_val, extra_args)
+            _send_framed_json(conn, resp)
+
+    def _serve(self) -> None:
+        assert self._sock is not None
+        while not self._stop.is_set():
+            try:
+                conn, _ = self._sock.accept()
+            except TimeoutError:
+                continue
+            except OSError:
+                break
+            try:
+                self._handle_conn(conn)
+            except Exception as exc:  # noqa: BLE001 — reply error without crashing broker loop
+                try:
+                    _send_framed_json(
+                        conn, {"returncode": 1, "stdout": "", "stderr": str(exc), "out_b64": None}
+                    )
+                except OSError:
+                    pass
+
+
 def _install_receipt_wrapper(
     staged_repo: Path,
     real_dir: Path,
@@ -266,23 +669,27 @@ def _install_receipt_wrapper(
 
 
 def _read_receipts(receipt_host_path: Path) -> tuple[int, int]:
+    """Read receipt JSONL strictly; fail loud on malformed lines."""
     if not receipt_host_path.is_file():
         return 0, 0
     invocations = 0
     hashes: set[str] = set()
-    for line in receipt_host_path.read_text(encoding="utf-8").splitlines():
+    for lineno, line in enumerate(
+        receipt_host_path.read_text(encoding="utf-8").splitlines(), start=1
+    ):
         line = line.strip()
         if not line:
             continue
         try:
             obj = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(obj, dict):
-            invocations += 1
-            h = str(obj.get("data_sha256", ""))
-            if h and h != "none":
-                hashes.add(h)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Corrupted receipt JSONL at line {lineno}: {exc}") from exc
+        if not isinstance(obj, dict):
+            raise ValueError(f"Receipt entry at line {lineno} must be a JSON object")
+        invocations += 1
+        h = str(obj.get("data_sha256", ""))
+        if h and h != "none":
+            hashes.add(h)
     return invocations, len(hashes)
 
 
@@ -302,215 +709,262 @@ def _execute_once(
     python_bin: str,
     *,
     require_target_execution: bool = False,
+    opaque_target: bool = False,
     target_script_relpath: str = "run.py",
-    docker_image: str = "python:3.12-slim",
+    docker_image: str = DEFAULT_DOCKER_IMAGE,
 ) -> SingleRunResult:
-    with tempfile.TemporaryDirectory(prefix="blindtrial_run_") as tmp_str:
+    with tempfile.TemporaryDirectory(prefix="bt_") as tmp_str:
         tmp = Path(tmp_str)
         staged_repo = tmp / "target"
         _copy_repo_clean(repo_dir, staged_repo)
         witness_file = tmp / "witness.py"
         witness_file.write_text(witness.code, encoding="utf-8")
 
-        receipt_nonce = secrets.token_hex(8)
-        receipts_host_dir = tmp / f"rcpt_{receipt_nonce}"
+        receipt_nonce = secrets.token_hex(6)
+        receipts_host_dir = tmp / f"r_{receipt_nonce}"
         receipts_host_file = receipts_host_dir / "invocations.jsonl"
         real_host_dir = tmp / "real_target"
         wrapped = False
 
-        if mode == IsolationMode.SUBPROCESS_CLEAN:
-            if require_target_execution:
-                receipts_host_dir.mkdir(parents=True, exist_ok=True)
-                wrapped = _install_receipt_wrapper(
-                    staged_repo,
-                    real_host_dir,
-                    target_script_relpath,
-                    str(receipts_host_file),
-                    str(real_host_dir / "entry_script.py"),
-                )
-            target_env_dir = str(staged_repo)
-            env = {
-                "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-                "PYTHONDONTWRITEBYTECODE": "1",
-                "PYTHONHASHSEED": "0",
-                "OMP_NUM_THREADS": "1",
-                "OPENBLAS_NUM_THREADS": "1",
-                "MKL_NUM_THREADS": "1",
-                "BLINDTRIAL_TARGET_DIR": target_env_dir,
-            }
-            cmd = [python_bin, "-I", str(witness_file)]
-            cwd: str | None = str(staged_repo)
-        elif mode == IsolationMode.BWRAP:
-            real_py = str(Path(python_bin).resolve())
-            container_target = "/work/target"
-            container_witness = "/work/witness.py"
-            container_rcpt_dir = f"/work/.bt_r_{receipt_nonce}"
-            container_real_dir = f"/work/.bt_t_{receipt_nonce}"
-            extra_binds: list[str] = []
-            if require_target_execution:
-                receipts_host_dir.mkdir(parents=True, exist_ok=True)
-                wrapped = _install_receipt_wrapper(
-                    staged_repo,
-                    real_host_dir,
-                    target_script_relpath,
-                    f"{container_rcpt_dir}/invocations.jsonl",
-                    f"{container_real_dir}/entry_script.py",
-                )
-                if wrapped:
-                    extra_binds.extend(
-                        [
-                            "--bind",
-                            str(receipts_host_dir),
-                            container_rcpt_dir,
-                            "--ro-bind",
-                            str(real_host_dir),
-                            container_real_dir,
-                        ]
+        use_broker = opaque_target and (staged_repo / target_script_relpath).is_file()
+        broker: _OpaqueTargetBroker | None = None
+        witness_target_dir = staged_repo
+        sock_dir = tmp / f"s_{receipt_nonce}"
+        sock_host_path = sock_dir / "b.sock"
+
+        if use_broker:
+            opaque_repo = tmp / "opaque"
+            _copy_opaque_data_only(staged_repo, opaque_repo)
+            _install_opaque_proxy_stub(opaque_repo, target_script_relpath)
+            witness_target_dir = opaque_repo
+            broker = _OpaqueTargetBroker(
+                staged_repo=staged_repo,
+                target_script_relpath=target_script_relpath,
+                mode=mode,
+                python_bin=python_bin,
+                docker_image=docker_image,
+                sock_path=sock_host_path,
+                deadline=time.monotonic() + timeout_seconds,
+            )
+            broker.start()
+
+        try:
+            if mode == IsolationMode.SUBPROCESS_CLEAN:
+                if require_target_execution and not use_broker:
+                    receipts_host_dir.mkdir(parents=True, exist_ok=True)
+                    wrapped = _install_receipt_wrapper(
+                        staged_repo,
+                        real_host_dir,
+                        target_script_relpath,
+                        str(receipts_host_file),
+                        str(real_host_dir / "entry_script.py"),
                     )
-            env = {
-                "PATH": "/usr/bin:/bin",
-                "PYTHONDONTWRITEBYTECODE": "1",
-                "PYTHONHASHSEED": "0",
-                "OMP_NUM_THREADS": "1",
-                "OPENBLAS_NUM_THREADS": "1",
-                "MKL_NUM_THREADS": "1",
-                "BLINDTRIAL_TARGET_DIR": container_target,
-            }
-            cmd = [
-                "bwrap",
-                "--ro-bind",
-                "/usr",
-                "/usr",
-                "--symlink",
-                "usr/bin",
-                "/bin",
-                "--symlink",
-                "usr/lib",
-                "/lib",
-                "--symlink",
-                "usr/lib64",
-                "/lib64",
-                *_bwrap_extra_ro_binds(real_py),
-                "--dev",
-                "/dev",
-                "--tmpfs",
-                "/tmp",
-                "--ro-bind",
-                str(staged_repo),
-                container_target,
-                "--ro-bind",
-                str(witness_file),
-                container_witness,
-                *extra_binds,
-                "--unshare-net",
-                "--unshare-pid",
-                "--unshare-ipc",
-                "--unshare-uts",
-                "--new-session",
-                "--die-with-parent",
-                "--chdir",
-                container_target,
-                "--",
-                real_py,
-                "-I",
-                container_witness,
-            ]
-            cwd = None
-        else:
-            container_rcpt_dir = f"/work/.bt_r_{receipt_nonce}"
-            container_real_dir = f"/work/.bt_t_{receipt_nonce}"
-            docker_extra: list[str] = []
-            if require_target_execution:
-                receipts_host_dir.mkdir(parents=True, exist_ok=True)
-                wrapped = _install_receipt_wrapper(
-                    staged_repo,
-                    real_host_dir,
-                    target_script_relpath,
-                    f"{container_rcpt_dir}/invocations.jsonl",
-                    f"{container_real_dir}/entry_script.py",
-                )
-                if wrapped:
+                env = {
+                    "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                    "PYTHONDONTWRITEBYTECODE": "1",
+                    "PYTHONHASHSEED": "0",
+                    "OMP_NUM_THREADS": "1",
+                    "OPENBLAS_NUM_THREADS": "1",
+                    "MKL_NUM_THREADS": "1",
+                    "BLINDTRIAL_TARGET_DIR": str(witness_target_dir),
+                }
+                if use_broker:
+                    env["BLINDTRIAL_BROKER_SOCK"] = str(sock_host_path)
+                cmd = [python_bin, "-I", str(witness_file)]
+                cwd: str | None = str(witness_target_dir)
+            elif mode == IsolationMode.BWRAP:
+                real_py = str(Path(python_bin).resolve())
+                container_target = "/work/target"
+                container_witness = "/work/witness.py"
+                container_rcpt_dir = f"/work/.bt_r_{receipt_nonce}"
+                container_real_dir = f"/work/.bt_t_{receipt_nonce}"
+                container_sock_dir = f"/work/.bt_s_{receipt_nonce}"
+                extra_binds: list[str] = []
+                if use_broker:
+                    extra_binds.extend(["--bind", str(sock_dir), container_sock_dir])
+                elif require_target_execution:
+                    receipts_host_dir.mkdir(parents=True, exist_ok=True)
+                    wrapped = _install_receipt_wrapper(
+                        staged_repo,
+                        real_host_dir,
+                        target_script_relpath,
+                        f"{container_rcpt_dir}/invocations.jsonl",
+                        f"{container_real_dir}/entry_script.py",
+                    )
+                    if wrapped:
+                        extra_binds.extend(
+                            [
+                                "--bind",
+                                str(receipts_host_dir),
+                                container_rcpt_dir,
+                                "--ro-bind",
+                                str(real_host_dir),
+                                container_real_dir,
+                            ]
+                        )
+                env = {
+                    "PATH": "/usr/bin:/bin",
+                    "PYTHONDONTWRITEBYTECODE": "1",
+                    "PYTHONHASHSEED": "0",
+                    "OMP_NUM_THREADS": "1",
+                    "OPENBLAS_NUM_THREADS": "1",
+                    "MKL_NUM_THREADS": "1",
+                    "BLINDTRIAL_TARGET_DIR": container_target,
+                }
+                if use_broker:
+                    env["BLINDTRIAL_BROKER_SOCK"] = f"{container_sock_dir}/b.sock"
+                cmd = [
+                    "bwrap",
+                    "--ro-bind",
+                    "/usr",
+                    "/usr",
+                    "--symlink",
+                    "usr/bin",
+                    "/bin",
+                    "--symlink",
+                    "usr/lib",
+                    "/lib",
+                    "--symlink",
+                    "usr/lib64",
+                    "/lib64",
+                    *_bwrap_extra_ro_binds(real_py),
+                    "--dev",
+                    "/dev",
+                    "--tmpfs",
+                    "/tmp",
+                    "--ro-bind",
+                    str(witness_target_dir),
+                    container_target,
+                    "--ro-bind",
+                    str(witness_file),
+                    container_witness,
+                    *extra_binds,
+                    "--unshare-net",
+                    "--unshare-pid",
+                    "--unshare-ipc",
+                    "--unshare-uts",
+                    "--new-session",
+                    "--die-with-parent",
+                    "--chdir",
+                    container_target,
+                    "--",
+                    real_py,
+                    "-I",
+                    container_witness,
+                ]
+                cwd = None
+            else:
+                container_rcpt_dir = f"/work/.bt_r_{receipt_nonce}"
+                container_real_dir = f"/work/.bt_t_{receipt_nonce}"
+                container_sock_dir = f"/work/.bt_s_{receipt_nonce}"
+                docker_extra: list[str] = []
+                if use_broker:
                     docker_extra.extend(
                         [
                             "-v",
-                            f"{receipts_host_dir}:{container_rcpt_dir}:rw",
-                            "-v",
-                            f"{real_host_dir}:{container_real_dir}:ro",
+                            f"{sock_dir}:{container_sock_dir}:rw",
+                            "-e",
+                            f"BLINDTRIAL_BROKER_SOCK={container_sock_dir}/b.sock",
                         ]
                     )
-            env = {}
-            cmd = [
-                "docker",
-                "run",
-                "--rm",
-                "--network=none",
-                "--read-only",
-                "--pids-limit=128",
-                "--tmpfs",
-                "/tmp:rw,noexec,nosuid,size=256m",
-                "-v",
-                f"{staged_repo}:/work/target:ro",
-                "-v",
-                f"{witness_file}:/work/witness.py:ro",
-                *docker_extra,
-                "-e",
-                "BLINDTRIAL_TARGET_DIR=/work/target",
-                "-e",
-                "PYTHONDONTWRITEBYTECODE=1",
-                "-e",
-                "PYTHONHASHSEED=0",
-                "-e",
-                "OMP_NUM_THREADS=1",
-                "-e",
-                "OPENBLAS_NUM_THREADS=1",
-                "-e",
-                "MKL_NUM_THREADS=1",
-                "-w",
-                "/work/target",
-                docker_image,
-                "python",
-                "-I",
-                "/work/witness.py",
-            ]
-            cwd = None
+                elif require_target_execution:
+                    receipts_host_dir.mkdir(parents=True, exist_ok=True)
+                    wrapped = _install_receipt_wrapper(
+                        staged_repo,
+                        real_host_dir,
+                        target_script_relpath,
+                        f"{container_rcpt_dir}/invocations.jsonl",
+                        f"{container_real_dir}/entry_script.py",
+                    )
+                    if wrapped:
+                        docker_extra.extend(
+                            [
+                                "-v",
+                                f"{receipts_host_dir}:{container_rcpt_dir}:rw",
+                                "-v",
+                                f"{real_host_dir}:{container_real_dir}:ro",
+                            ]
+                        )
+                env = {}
+                cmd = [
+                    "docker",
+                    "run",
+                    "--rm",
+                    "--network=none",
+                    "--read-only",
+                    "--pids-limit=128",
+                    "--memory=512m",
+                    "--cpus=1",
+                    "--tmpfs",
+                    "/tmp:rw,noexec,nosuid,size=256m",
+                    "-v",
+                    f"{witness_target_dir}:/work/target:ro",
+                    "-v",
+                    f"{witness_file}:/work/witness.py:ro",
+                    *docker_extra,
+                    "-e",
+                    "BLINDTRIAL_TARGET_DIR=/work/target",
+                    "-e",
+                    "PYTHONDONTWRITEBYTECODE=1",
+                    "-e",
+                    "PYTHONHASHSEED=0",
+                    "-e",
+                    "OMP_NUM_THREADS=1",
+                    "-e",
+                    "OPENBLAS_NUM_THREADS=1",
+                    "-e",
+                    "MKL_NUM_THREADS=1",
+                    "-w",
+                    "/work/target",
+                    docker_image,
+                    "python",
+                    "-I",
+                    "/work/witness.py",
+                ]
+                cwd = None
 
-        t0 = time.monotonic()
-        try:
-            proc = subprocess.run(
-                cmd,
-                cwd=cwd,
-                env=env if mode != IsolationMode.DOCKER else None,
-                capture_output=True,
-                text=True,
-                timeout=timeout_seconds,
-                check=False,
-            )
-            inv_cnt, hash_cnt = (
-                _read_receipts(receipts_host_file)
-                if (require_target_execution and wrapped)
-                else (None, None)
-            )
-            return SingleRunResult(
-                exit_code=proc.returncode,
-                stdout=proc.stdout,
-                stderr=proc.stderr,
-                wall_seconds=time.monotonic() - t0,
-                timed_out=False,
-                target_invocations=inv_cnt,
-                distinct_input_hashes=hash_cnt,
-            )
-        except subprocess.TimeoutExpired as exc:
-            return SingleRunResult(
-                exit_code=-1,
-                stdout=exc.stdout.decode("utf-8", errors="replace")
-                if isinstance(exc.stdout, bytes)
-                else (exc.stdout or ""),
-                stderr=exc.stderr.decode("utf-8", errors="replace")
-                if isinstance(exc.stderr, bytes)
-                else (exc.stderr or ""),
-                wall_seconds=time.monotonic() - t0,
-                timed_out=True,
-            )
+            t0 = time.monotonic()
+            try:
+                proc = subprocess.run(
+                    cmd,
+                    cwd=cwd,
+                    env=env if mode != IsolationMode.DOCKER else None,
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout_seconds,
+                    check=False,
+                )
+                if broker is not None:
+                    inv_cnt, hash_cnt = broker.stop()
+                    broker = None
+                elif require_target_execution and wrapped:
+                    inv_cnt, hash_cnt = _read_receipts(receipts_host_file)
+                else:
+                    inv_cnt, hash_cnt = None, None
+                return SingleRunResult(
+                    exit_code=proc.returncode,
+                    stdout=proc.stdout,
+                    stderr=proc.stderr,
+                    wall_seconds=time.monotonic() - t0,
+                    timed_out=False,
+                    target_invocations=inv_cnt,
+                    distinct_input_hashes=hash_cnt,
+                )
+            except subprocess.TimeoutExpired as exc:
+                return SingleRunResult(
+                    exit_code=-1,
+                    stdout=exc.stdout.decode("utf-8", errors="replace")
+                    if isinstance(exc.stdout, bytes)
+                    else (exc.stdout or ""),
+                    stderr=exc.stderr.decode("utf-8", errors="replace")
+                    if isinstance(exc.stderr, bytes)
+                    else (exc.stderr or ""),
+                    wall_seconds=time.monotonic() - t0,
+                    timed_out=True,
+                )
+        finally:
+            if broker is not None:
+                broker.stop()
 
 
 def _parse_witness_evidence(stdout: str) -> dict[str, float]:
@@ -524,6 +978,24 @@ def _parse_witness_evidence(stdout: str) -> dict[str, float]:
     return assert_finite_mapping(raw, context="witness_evidence")
 
 
+def _check_receipts_for_conviction(
+    witness: WitnessScript,
+    run_res: SingleRunResult,
+    *,
+    replay_label: str,
+) -> str | None:
+    inv_cnt = run_res.target_invocations or 0
+    hash_cnt = run_res.distinct_input_hashes or 0
+    if inv_cnt < 1:
+        return f"bluff_detected ({replay_label}): witness exited 42 without invoking target script"
+    if witness.failure_class in _PERTURBATION_CLASSES and hash_cnt < 2:
+        return (
+            f"bluff_detected ({replay_label}): {witness.failure_class.value} requires >= 2 "
+            f"distinct input datasets, observed {hash_cnt}"
+        )
+    return None
+
+
 def verify_witness(
     repo_dir: Path,
     witness: WitnessScript,
@@ -532,11 +1004,15 @@ def verify_witness(
     strict_isolation: bool = True,
     timeout_seconds: float = 30.0,
     double_replay: bool = True,
+    parallel_double_replay: bool = False,
     require_target_execution: bool = False,
+    opaque_target: bool = False,
     target_script_relpath: str = "run.py",
+    docker_image: str = DEFAULT_DOCKER_IMAGE,
     python_bin: str = sys.executable,
 ) -> ReplayVerdict:
     """Execute a witness in clean isolation and require deterministic replay to convict."""
+    timeout_val = _validate_timeout_seconds(timeout_seconds)
     mode, net_isolated = select_backend(
         preferred_backend,
         strict_isolation=strict_isolation,
@@ -545,17 +1021,39 @@ def verify_witness(
     repo_hash = hash_directory(repo_dir)
     witness_hash = witness.content_hash()
 
-    run1 = _execute_once(
-        repo_dir,
-        witness,
-        mode,
-        timeout_seconds,
-        python_bin,
-        require_target_execution=require_target_execution,
-        target_script_relpath=target_script_relpath,
-    )
-    if hash_directory(repo_dir) != repo_hash:
-        raise RuntimeError(f"Host repository {repo_dir} mutated during isolated witness execution")
+    def _run_one() -> SingleRunResult:
+        return _execute_once(
+            repo_dir,
+            witness,
+            mode,
+            timeout_val,
+            python_bin,
+            require_target_execution=require_target_execution,
+            opaque_target=opaque_target,
+            target_script_relpath=target_script_relpath,
+            docker_image=docker_image,
+        )
+
+    t_all = time.monotonic()
+    run2: SingleRunResult | None = None
+    if double_replay and parallel_double_replay:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f1 = pool.submit(_run_one)
+            f2 = pool.submit(_run_one)
+            run1 = f1.result()
+            run2 = f2.result()
+        if hash_directory(repo_dir) != repo_hash:
+            raise RuntimeError(
+                f"Host repository {repo_dir} mutated during isolated witness execution"
+            )
+        elapsed_total = time.monotonic() - t_all
+    else:
+        run1 = _run_one()
+        if hash_directory(repo_dir) != repo_hash:
+            raise RuntimeError(
+                f"Host repository {repo_dir} mutated during isolated witness execution"
+            )
+        elapsed_total = run1.wall_seconds
 
     if run1.timed_out:
         return ReplayVerdict(
@@ -568,8 +1066,8 @@ def verify_witness(
             exit_code=run1.exit_code,
             repo_hash=repo_hash,
             witness_hash=witness_hash,
-            detail=f"Witness timed out after {timeout_seconds:.1f}s",
-            wall_seconds=run1.wall_seconds,
+            detail=f"Witness timed out after {timeout_val:.1f}s",
+            wall_seconds=elapsed_total,
             target_invocations=run1.target_invocations,
             distinct_input_hashes=run1.distinct_input_hashes,
         )
@@ -588,7 +1086,7 @@ def verify_witness(
             repo_hash=repo_hash,
             witness_hash=witness_hash,
             detail=f"Invalid or non-finite witness evidence: {exc}",
-            wall_seconds=run1.wall_seconds,
+            wall_seconds=elapsed_total,
             target_invocations=run1.target_invocations,
             distinct_input_hashes=run1.distinct_input_hashes,
         )
@@ -606,16 +1104,16 @@ def verify_witness(
             repo_hash=repo_hash,
             witness_hash=witness_hash,
             detail="Witness exited 42 without emitting non-empty finite JSON metrics",
-            wall_seconds=run1.wall_seconds,
+            wall_seconds=elapsed_total,
             target_invocations=run1.target_invocations,
             distinct_input_hashes=run1.distinct_input_hashes,
         )
 
-    # Opt-in anti-bluff gate: verify target script was actually invoked inside the container
-    if run1.exit_code == CONVICT_EXIT_CODE and require_target_execution:
-        inv_cnt = run1.target_invocations or 0
-        hash_cnt = run1.distinct_input_hashes or 0
-        if inv_cnt < 1:
+    # Opt-in anti-bluff gate on run1
+    enforce_receipts = require_target_execution or opaque_target
+    if run1.exit_code == CONVICT_EXIT_CODE and enforce_receipts:
+        bluff_err = _check_receipts_for_conviction(witness, run1, replay_label="run1")
+        if bluff_err is not None:
             return ReplayVerdict(
                 witness_name=witness.name,
                 failure_class=witness.failure_class,
@@ -627,52 +1125,47 @@ def verify_witness(
                 repo_hash=repo_hash,
                 witness_hash=witness_hash,
                 metrics=metrics1,
-                detail="bluff_detected: witness exited 42 without invoking target script",
-                wall_seconds=run1.wall_seconds,
-                target_invocations=inv_cnt,
-                distinct_input_hashes=hash_cnt,
-            )
-        if witness.failure_class in _PERTURBATION_CLASSES and hash_cnt < 2:
-            return ReplayVerdict(
-                witness_name=witness.name,
-                failure_class=witness.failure_class,
-                status=VerdictStatus.ERROR,
-                backend=mode.value,
-                network_isolated=net_isolated,
-                reproducible_double_replay=False,
-                exit_code=run1.exit_code,
-                repo_hash=repo_hash,
-                witness_hash=witness_hash,
-                metrics=metrics1,
-                detail=(
-                    f"bluff_detected: {witness.failure_class.value} requires >= 2 distinct "
-                    f"input datasets, observed {hash_cnt}"
-                ),
-                wall_seconds=run1.wall_seconds,
-                target_invocations=inv_cnt,
-                distinct_input_hashes=hash_cnt,
+                detail=bluff_err,
+                wall_seconds=elapsed_total,
+                target_invocations=run1.target_invocations or 0,
+                distinct_input_hashes=run1.distinct_input_hashes or 0,
             )
 
-    total_wall = run1.wall_seconds
+    total_wall = elapsed_total
     reproducible = False
     if double_replay:
-        run2 = _execute_once(
-            repo_dir,
-            witness,
-            mode,
-            timeout_seconds,
-            python_bin,
-            require_target_execution=require_target_execution,
-            target_script_relpath=target_script_relpath,
-        )
-        if hash_directory(repo_dir) != repo_hash:
-            raise RuntimeError(
-                f"Host repository {repo_dir} mutated during second isolated witness replay"
-            )
-        total_wall += run2.wall_seconds
+        if run2 is None:
+            run2 = _run_one()
+            if hash_directory(repo_dir) != repo_hash:
+                raise RuntimeError(
+                    f"Host repository {repo_dir} mutated during second isolated witness replay"
+                )
+            total_wall += run2.wall_seconds
+
+        # Opt-in anti-bluff gate on run2 as well (closes Seat 1 single-replay receipt loophole)
+        if run2.exit_code == CONVICT_EXIT_CODE and enforce_receipts:
+            bluff_err2 = _check_receipts_for_conviction(witness, run2, replay_label="run2")
+            if bluff_err2 is not None:
+                return ReplayVerdict(
+                    witness_name=witness.name,
+                    failure_class=witness.failure_class,
+                    status=VerdictStatus.ERROR,
+                    backend=mode.value,
+                    network_isolated=net_isolated,
+                    reproducible_double_replay=False,
+                    exit_code=run1.exit_code,
+                    repo_hash=repo_hash,
+                    witness_hash=witness_hash,
+                    metrics=metrics1,
+                    detail=bluff_err2,
+                    wall_seconds=total_wall,
+                    target_invocations=run2.target_invocations or 0,
+                    distinct_input_hashes=run2.distinct_input_hashes or 0,
+                )
+
         inconc_reason = "Witness failed deterministic double-replay consistency check"
         if run2.timed_out:
-            inconc_reason = f"Second witness replay timed out after {timeout_seconds:.1f}s"
+            inconc_reason = f"Second witness replay timed out after {timeout_val:.1f}s"
             reproducible = False
         elif run2.exit_code != run1.exit_code:
             inconc_reason = (
