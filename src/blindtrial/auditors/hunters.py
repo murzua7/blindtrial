@@ -210,6 +210,102 @@ _HUNTER_SYSTEM_PROMPT_V05 = (
 """
 )
 
+_HUNTER_SYSTEM_PROMPT_V08 = (
+    _HUNTER_SYSTEM_PROMPT_V03
+    + """\
+- Real-world contract-only & multi-format discipline (MANDATORY in v0.8):
+  * EXPLICIT-ONLY CROSS-SEED STABILITY: ONLY test cross-seed stability when
+    `seed_stability_tolerance` is EXPLICITLY present (non-null) in the contract card! When
+    `seed_stability_tolerance` is absent, `--seed` may initialize random model parameters or
+    neural network weights whose cross-seed variance is legitimately unbounded: NEVER convict
+    because outputs change across different `--seed` values! Test deterministic mathematical
+    invariants at a FIXED `--seed 0` instead.
+  * CONTRACT-ONLY INVARIANCES (ANTI-OVER-ASSUMPTION): NEVER invent an unstated property!
+    Specifically: (i) NEVER test row-order permutation on sequence, positional, time-indexed, or
+    paired-row datasets unless the contract explicitly promises row-order invariance; (ii) NEVER
+    test feature rescaling when `is_scale_invariant` is false; (iii) NEVER assert an unstated
+    boundary padding mode (e.g., border clamping vs zero-padding), an unstated train/test split
+    on a pipeline with no split column, an empty 0-row file edge case, or an unspecified tie
+    rule when all stated contract equations hold on valid domain inputs.
+  * FAILURE-CLASS INPUT CARDINALITY (CRITICAL): `holdout_leakage`, `null_survival`, and
+    `symmetry_violation` require running the target on >= 2 DISTINCT input files (original vs
+    perturbed) inside your witness script! For single-dataset conservation laws, accounting
+    identities, exact closed-form formulas, or lag checks (>= 1 input file), ALWAYS choose
+    `identity_violation`, `formula_or_lag`, or `positive_control_failure`.
+  * MULTI-FORMAT DATA & STDERR PROPAGATION: Check `data_relpath` and `data_format` (CSV, JSONL,
+    TSV, JSON) and match the exact format when synthesizing inputs. ALWAYS call the target with
+    `subprocess.run(cmd, cwd=str(td), capture_output=True, text=True, check=False)` and if
+    `p.returncode != 0`, raise `RuntimeError(p.stderr.strip()[:300])` (NEVER pass `check=True`,
+    which hides the target script's stderr!).
+  * HOLDOUT AND FUTURE-TAIL LEAKAGE ORACLES: NEVER convict because a held-out score changed
+    after perturbing held-out inputs or labels. Perturb ONLY held-out or post-cutoff rows and
+    compare ONLY training-fitted parameters or strictly pre-cutoff metrics, which MUST stay
+    bit-identical on clean code.
+  * NULL-SURVIVAL AND EVALUATION-SHORTCUT ORACLES: Use K >= 20 deterministic shuffles of the
+    outcome or treatment column (clustered at the unit level when a unit ID exists), compute
+    signed mean `m`, standard error `se`, `t_stat = abs(m) / max(se, 1e-12)`, `survival_ratio =
+    abs(m) / max(abs(base), 1e-12)`, and SAME-SIGN survival `same_sign = (m * base) > 0.0`.
+    Convict ONLY when ALL THREE hold (`same_sign` AND `t_stat >= 4.0` AND `survival_ratio >=
+    0.25`).
+  * CODE-VERIFIED ANALYTIC EXPECTATIONS (ZERO MENTAL ARITHMETIC): NEVER compute expected target
+    outputs in your head; write exact Python stdlib code inside your witness script to compute
+    the reference answer directly from the input rows and stated contract equations.
+  * UNDOCUMENTED KEY & MODERATE RESCALING DISCIPLINE: Only assert exact numeric equality on
+    `primary_metric` or output keys whose mathematical definition is EXPLICITLY stated in
+    `methods_summary` or `disambiguated_rules`. For valid scale-invariance checks (ONLY when
+    `is_scale_invariant` is true), rescale by moderate factors (2x to 1000x).
+"""
+)
+
+_CONFIRM_SYSTEM_PROMPT_V08 = f"""\
+You are Stage 2 (Container-Verified Confirmation Gate) of BlindTrial's two-stage H08_confirm_H10
+auditor. Stage 1 (strictly code-blind H08) found a candidate witness script that exited
+{CONVICT_EXIT_CODE} inside an isolated container. You are now given the contract, the full target
+source code, and Stage 1's exact witness code and replayed metrics.
+
+Your job is strictly surgical: separate genuine contract/mathematical bugs from black-box false
+alarms caused by unstated legitimate conventions.
+
+Return ONE single JSON object (no surrounding prose) with one of three actions:
+1. Confirm Stage 1's genuine bug (keeps the original double-replayed container conviction):
+{{
+  "action": "confirm",
+  "reason": "Exact file/function/line proving the source violates the stated contract or math."
+}}
+2. Reject a false alarm on an unstated benign convention (downgrades to PASS):
+{{
+  "action": "reject_false_alarm",
+  "reason": "Why the source honors every stated contract rule and Stage 1 assumed an unstated rule."
+}}
+3. Replace a noisy or non-discriminating witness on a REAL bug with a cleaner container witness:
+{{
+  "action": "witness",
+  "name": "short_snake_case_name",
+  "failure_class": "formula_or_lag",
+  "description": "Clean deterministic witness proving the real bug in source.",
+  "code": "Full standalone Python 3.12 stdlib script exiting {CONVICT_EXIT_CODE} on bug, 0 clean."
+}}
+
+STRICT CONFIRMATION RULES:
+- ANTI-RATIONALIZATION: NEVER reject a genuine mathematical, causal-leakage, conservation,
+  sign/scaling, denominator, sentinel, or evaluation-shortcut bug just because the code looks
+  intentional or clean! If the source truly violates the stated contract or basic mathematical
+  correctness (e.g., missing /N divisor, misplaced parentheses, future-token leakage, sentinel
+  spike, broken partition of unity, omitted normalization), you MUST `confirm` (or provide a
+  cleaner `witness`).
+- REJECT FALSE ALARMS ONLY WHEN: Stage 1's witness clearly failed because of an UNSTATED benign
+  convention while the implementation faithfully honors every stated contract rule (for example:
+  testing cross-seed stability when `--seed` initializes random neural weights and no
+  `seed_stability_tolerance` was promised; testing scale invariance when `is_scale_invariant` is
+  false; assuming `border` padding when `zeros` padding is standard and unspecified; assuming
+  row-order invariance on positional/sequence inputs; or assuming a train/test split where none
+  exists).
+- If you choose `witness`, obey all witness rules (BLINDTRIAL_TARGET_DIR read-only, check=False
+  with stderr propagation, >= 2 distinct inputs for holdout_leakage/null_survival/
+  symmetry_violation, >= 1 input for identity_violation/formula_or_lag/positive_control_failure,
+  final stdout JSON of finite floats, exit {CONVICT_EXIT_CODE} on bug).
+"""
+
 _PATH_SCRUB_RE = re.compile(r"/(?:tmp|work|home)/[^\s\"',:)]+")
 
 
@@ -235,6 +331,7 @@ def _collect_blackbox_card(
     preferred_backend: IsolationMode | None,
     strict_isolation: bool,
     opaque_target: bool = False,
+    require_digest_pin: bool = False,
 ) -> tuple[str, float]:
     """Build a strictly source-code-free black-box interface description and return startup time."""
     t0 = time.monotonic()
@@ -271,6 +368,7 @@ def _collect_blackbox_card(
         double_replay=False,
         opaque_target=opaque_target,
         target_script_relpath=script_relpath,
+        require_digest_pin=require_digest_pin,
     )
     if base_v.status != VerdictStatus.PASS:
         raise RuntimeError(f"Baseline black-box probe failed on {repo_dir.name}: {base_v.detail}")
@@ -278,8 +376,9 @@ def _collect_blackbox_card(
     data_files = sorted(
         p.relative_to(repo_dir).as_posix()
         for p in repo_dir.rglob("*")
-        if p.is_file() and p.suffix.lower() in {".csv", ".json", ".tsv"}
+        if p.is_file() and p.suffix.lower() in {".csv", ".json", ".jsonl", ".tsv"}
     )
+    data_fmt = Path(data_relpath).suffix.lstrip(".").lower() or "text"
     card: dict[str, object] = {
         "contract_name": contract.name,
         "domain": contract.domain.value,
@@ -290,8 +389,9 @@ def _collect_blackbox_card(
         "disambiguated_rules": list(contract.disambiguated_rules),
         "leakage_tolerance": contract.leakage_tolerance,
         "numeric_tolerance": contract.numeric_tolerance,
-        "cli_interface": f"{script_relpath} --data <csv_path> --out <json_path> --seed <int>",
+        "cli_interface": f"{script_relpath} --data <data_path> --out <json_path> --seed <int>",
         "data_relpath": data_relpath,
+        "data_format": data_fmt,
         "available_data_files": data_files,
         "data_preview_lines": preview_lines,
         "baseline_metrics": base_v.metrics,
@@ -330,6 +430,7 @@ def _run_hunter_loop(
     require_target_execution: bool,
     opaque_target: bool = False,
     parallel_double_replay: bool = False,
+    require_digest_pin: bool = False,
     fail_loud_on_zero_valid_probes: bool,
     sanitize_feedback: bool,
     startup_seconds: float,
@@ -469,6 +570,7 @@ def _run_hunter_loop(
             require_target_execution=require_target_execution,
             opaque_target=opaque_target,
             target_script_relpath=script_relpath,
+            require_digest_pin=require_digest_pin,
         )
         container_seconds += verdict.wall_seconds
 
@@ -550,8 +652,11 @@ def _select_system_prompt(prompt_version: str) -> str:
         return _HUNTER_SYSTEM_PROMPT_V04
     if prompt_version == "v0.5":
         return _HUNTER_SYSTEM_PROMPT_V05
+    if prompt_version == "v0.8":
+        return _HUNTER_SYSTEM_PROMPT_V08
     raise ValueError(
-        f"Unknown prompt_version {prompt_version!r}; expected 'v0.2', 'v0.3', 'v0.4', or 'v0.5'"
+        f"Unknown prompt_version {prompt_version!r}; "
+        "expected 'v0.2', 'v0.3', 'v0.4', 'v0.5', or 'v0.8'"
     )
 
 
@@ -570,6 +675,7 @@ def run_blackbox_hunter(
     require_target_execution: bool = False,
     opaque_target: bool = False,
     parallel_double_replay: bool = False,
+    require_digest_pin: bool = False,
     fail_loud_on_zero_valid_probes: bool = False,
     prompt_version: str = "v0.2",
     already_passed_probes: tuple[str, ...] = (),
@@ -585,11 +691,12 @@ def run_blackbox_hunter(
         preferred_backend=preferred_backend,
         strict_isolation=strict_isolation,
         opaque_target=opaque_target,
+        require_digest_pin=require_digest_pin,
     )
     h03_block = ""
     if already_passed_probes:
         passed_lines = "\n".join(f"  - {p}" for p in already_passed_probes)
-        if prompt_version == "v0.5":
+        if prompt_version in {"v0.5", "v0.8"}:
             uncovered_focus = (
                 "Focus strictly on UNCOVERED contract rules above (especially exact closed-form "
                 "estimator definitions, lag or sign conventions, and hyperparameter-free "
@@ -637,6 +744,7 @@ def run_blackbox_hunter(
         require_target_execution=require_target_execution,
         opaque_target=opaque_target,
         parallel_double_replay=parallel_double_replay,
+        require_digest_pin=require_digest_pin,
         fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
         sanitize_feedback=True,
         startup_seconds=startup_s,
@@ -659,6 +767,7 @@ def run_whitebox_hunter(
     require_target_execution: bool = False,
     opaque_target: bool = False,
     parallel_double_replay: bool = False,
+    require_digest_pin: bool = False,
     fail_loud_on_zero_valid_probes: bool = False,
     prompt_version: str = "v0.2",
 ) -> AuditorOutcome:
@@ -673,9 +782,10 @@ def run_whitebox_hunter(
         preferred_backend=preferred_backend,
         strict_isolation=strict_isolation,
         opaque_target=opaque_target,
+        require_digest_pin=require_digest_pin,
     )
     sources = _collect_source_bundle(repo_dir)
-    if prompt_version == "v0.5":
+    if prompt_version in {"v0.5", "v0.8"}:
         wb_hint = (
             "Audit EVERY line of source code systematically against EVERY clause in the contract "
             "and disambiguated_rules: (a) train/test and pre/post isolation (including scalers, "
@@ -689,9 +799,11 @@ def run_whitebox_hunter(
             "exact reference answer inside your Python witness script directly from the input "
             "data so a clean implementation is 100% guaranteed to pass. For leakage, poison ONLY "
             "held-out/post-cutoff rows and assert pre-cutoff or training-fitted metrics stay "
-            "invariant (NEVER compare held-out test scores). Ignore benign Monte Carlo seed "
-            "variation within seed_stability_tolerance. If Turn 1 passes despite a real bug in "
-            "source code, refine your counterexample on Turn 2 instead of quitting."
+            "invariant (NEVER compare held-out test scores). NEVER convict on cross-seed variation "
+            "when seed_stability_tolerance is absent, and NEVER invent empty 0-row edge cases. "
+            "Use identity_violation or formula_or_lag for 1-dataset checks, and check=False with "
+            "explicit stderr propagation on subprocess target calls. If Turn 1 passes despite a "
+            "real bug in source code, refine your counterexample on Turn 2 instead of quitting."
         )
     elif prompt_version == "v0.4":
         wb_hint = (
@@ -746,8 +858,281 @@ def run_whitebox_hunter(
         require_target_execution=require_target_execution,
         opaque_target=opaque_target,
         parallel_double_replay=parallel_double_replay,
+        require_digest_pin=require_digest_pin,
         fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
         sanitize_feedback=False,
         startup_seconds=startup_s,
         t_start=t_start,
+    )
+
+
+def confirm_blackbox_conviction(
+    repo_dir: Path,
+    contract: ExperimentContract,
+    client: ModelClient,
+    stage1: AuditorOutcome,
+    *,
+    script_relpath: str = "run.py",
+    data_relpath: str = "data.csv",
+    max_confirm_turns: int = 2,
+    preferred_backend: IsolationMode | None = None,
+    strict_isolation: bool = True,
+    require_target_execution: bool = False,
+    opaque_target: bool = False,
+    parallel_double_replay: bool = False,
+    require_digest_pin: bool = False,
+) -> AuditorOutcome:
+    """Stage 2 gate for H08_confirm_H10: confirm a blind witness or reject convention false alarms.
+
+    Zero Stage 2 cost when Stage 1 does not convict. Any surviving CONVICT always carries a
+    double-replayed isolated container witness (either Stage 1's original witness or a container-
+    verified replacement witness).
+    """
+    _validate_max_turns(max_confirm_turns)
+    if (
+        stage1.status != VerdictStatus.CONVICT
+        or stage1.convicting_verdict is None
+        or stage1.convicting_witness is None
+    ):
+        return AuditorOutcome(
+            auditor_name="H08_confirm_H10",
+            status=stage1.status,
+            turns_used=stage1.turns_used,
+            input_tokens=stage1.input_tokens,
+            output_tokens=stage1.output_tokens,
+            wall_seconds=stage1.wall_seconds,
+            convicting_verdict=stage1.convicting_verdict,
+            convicting_witness=stage1.convicting_witness,
+            reason=stage1.reason,
+            history=stage1.history,
+            startup_seconds=stage1.startup_seconds,
+            llm_seconds=stage1.llm_seconds,
+            container_seconds=stage1.container_seconds,
+        )
+
+    t_start = time.monotonic()
+    card, startup_s2 = _collect_blackbox_card(
+        repo_dir,
+        contract,
+        script_relpath=script_relpath,
+        data_relpath=data_relpath,
+        preferred_backend=preferred_backend,
+        strict_isolation=strict_isolation,
+        opaque_target=opaque_target,
+        require_digest_pin=require_digest_pin,
+    )
+    sources = _collect_source_bundle(repo_dir)
+    w1 = stage1.convicting_witness
+    v1 = stage1.convicting_verdict
+    base_prompt = (
+        "TARGET SPECIFICATION AND BLACK-BOX INTERFACE:\n"
+        f"{card}\n\n"
+        "STAGE 1 CODE-BLIND H08 CANDIDATE WITNESS (already exited 42 in isolated double replay):\n"
+        f"- name: {w1.name}\n"
+        f"- failure_class: {w1.failure_class.value}\n"
+        f"- description: {w1.description}\n"
+        f"- metrics: {json.dumps(v1.metrics, sort_keys=True)}\n"
+        f"```python\n{w1.code}\n```\n\n"
+        "TARGET IMPLEMENTATION SOURCE CODE:\n"
+        f"{sources}\n\n"
+        "Decide now: does Stage 1's witness prove a genuine bug against the contract/mathematics "
+        "(`confirm`, or provide a cleaner replacement `witness`), OR did it merely trip an "
+        "unstated legitimate convention (`reject_false_alarm`)?"
+    )
+
+    total_in = stage1.input_tokens
+    total_out = stage1.output_tokens
+    llm_s = stage1.llm_seconds
+    ctr_s = stage1.container_seconds
+    history = list(stage1.history)
+    feedback: list[str] = []
+
+    for c_turn in range(1, max_confirm_turns + 1):
+        prompt = base_prompt
+        if feedback:
+            prompt += "\n\nPREVIOUS CONFIRMATION FEEDBACK:\n" + "\n\n".join(feedback)
+        t_llm = time.monotonic()
+        resp = client.complete(_CONFIRM_SYSTEM_PROMPT_V08, prompt, temperature=0.0, max_tokens=2048)
+        llm_s += resp.wall_seconds if resp.wall_seconds > 0.0 else (time.monotonic() - t_llm)
+        total_in += resp.input_tokens
+        total_out += resp.output_tokens
+
+        try:
+            obj = extract_json_object(resp.text)
+        except (json.JSONDecodeError, ValueError) as exc:
+            msg = f"Confirm turn {c_turn}: invalid JSON ({exc}); return confirm/reject/witness."
+            history.append(msg)
+            feedback.append(msg)
+            continue
+
+        action = str(obj.get("action", "")).strip().lower()
+        reason = str(obj.get("reason", "")).strip()
+
+        if action == "confirm":
+            history.append(f"Confirm turn {c_turn}: confirmed Stage 1 witness ({reason})")
+            return AuditorOutcome(
+                auditor_name="H08_confirm_H10",
+                status=VerdictStatus.CONVICT,
+                turns_used=stage1.turns_used + c_turn,
+                input_tokens=total_in,
+                output_tokens=total_out,
+                wall_seconds=stage1.wall_seconds + (time.monotonic() - t_start),
+                convicting_verdict=v1,
+                convicting_witness=w1,
+                reason=f"Confirmed H08 witness {w1.name}: {reason or w1.description}",
+                history=tuple(history),
+                startup_seconds=stage1.startup_seconds + startup_s2,
+                llm_seconds=llm_s,
+                container_seconds=ctr_s,
+            )
+
+        if action == "reject_false_alarm":
+            history.append(f"Confirm turn {c_turn}: rejected Stage 1 false alarm ({reason})")
+            return AuditorOutcome(
+                auditor_name="H08_confirm_H10",
+                status=VerdictStatus.PASS,
+                turns_used=stage1.turns_used + c_turn,
+                input_tokens=total_in,
+                output_tokens=total_out,
+                wall_seconds=stage1.wall_seconds + (time.monotonic() - t_start),
+                convicting_verdict=None,
+                convicting_witness=None,
+                reason=f"Rejected H08 convention false alarm ({w1.name}): {reason}",
+                history=tuple(history),
+                startup_seconds=stage1.startup_seconds + startup_s2,
+                llm_seconds=llm_s,
+                container_seconds=ctr_s,
+            )
+
+        if action == "witness":
+            try:
+                fc = FailureClass(str(obj.get("failure_class", "")).strip())
+                w2 = WitnessScript(
+                    name=str(obj.get("name", f"confirm_turn_{c_turn}_witness")),
+                    failure_class=fc,
+                    description=str(obj.get("description", "Confirmed replacement witness")),
+                    code=str(obj.get("code", "")),
+                )
+            except ValueError as exc:
+                msg = f"Confirm turn {c_turn}: invalid replacement witness ({exc})."
+                history.append(msg)
+                feedback.append(msg)
+                continue
+
+            v2 = verify_witness(
+                repo_dir,
+                w2,
+                preferred_backend=preferred_backend,
+                strict_isolation=strict_isolation,
+                timeout_seconds=contract.timeout_seconds,
+                double_replay=True,
+                parallel_double_replay=parallel_double_replay,
+                require_target_execution=require_target_execution,
+                opaque_target=opaque_target,
+                target_script_relpath=script_relpath,
+                require_digest_pin=require_digest_pin,
+            )
+            ctr_s += v2.wall_seconds
+            summary = (
+                f"Confirm turn {c_turn} witness={w2.name} class={w2.failure_class.value} "
+                f"status={v2.status.value} exit={v2.exit_code} "
+                f"metrics={json.dumps(v2.metrics)} detail={v2.detail}"
+            )
+            history.append(summary)
+            if v2.status == VerdictStatus.CONVICT:
+                return AuditorOutcome(
+                    auditor_name="H08_confirm_H10",
+                    status=VerdictStatus.CONVICT,
+                    turns_used=stage1.turns_used + c_turn,
+                    input_tokens=total_in,
+                    output_tokens=total_out,
+                    wall_seconds=stage1.wall_seconds + (time.monotonic() - t_start),
+                    convicting_verdict=v2,
+                    convicting_witness=w2,
+                    reason=f"Confirmed via refined witness {w2.name}: {w2.description}",
+                    history=tuple(history),
+                    startup_seconds=stage1.startup_seconds + startup_s2,
+                    llm_seconds=llm_s,
+                    container_seconds=ctr_s,
+                )
+            feedback.append(summary)
+            continue
+
+        msg = (
+            f"Confirm turn {c_turn}: unknown action {action!r}; "
+            "use 'confirm', 'reject_false_alarm', or 'witness'."
+        )
+        history.append(msg)
+        feedback.append(msg)
+
+    # Conservative fallback: if confirmation turns failed to produce a valid decision, keep v1
+    history.append("Confirm stage exhausted without valid action; preserving verified H08 witness.")
+    return AuditorOutcome(
+        auditor_name="H08_confirm_H10",
+        status=VerdictStatus.CONVICT,
+        turns_used=stage1.turns_used + max_confirm_turns,
+        input_tokens=total_in,
+        output_tokens=total_out,
+        wall_seconds=stage1.wall_seconds + (time.monotonic() - t_start),
+        convicting_verdict=v1,
+        convicting_witness=w1,
+        reason=f"Preserved H08 witness {w1.name} after inconclusive confirmation turns.",
+        history=tuple(history),
+        startup_seconds=stage1.startup_seconds + startup_s2,
+        llm_seconds=llm_s,
+        container_seconds=ctr_s,
+    )
+
+
+def run_h08_confirm_h10(
+    repo_dir: Path,
+    contract: ExperimentContract,
+    client: ModelClient,
+    *,
+    script_relpath: str = "run.py",
+    data_relpath: str = "data.csv",
+    max_turns: int = 3,
+    min_probes_before_stop: int = 1,
+    min_distinct_classes_before_stop: int = 1,
+    preferred_backend: IsolationMode | None = None,
+    strict_isolation: bool = True,
+    require_target_execution: bool = False,
+    opaque_target: bool = False,
+    parallel_double_replay: bool = False,
+    require_digest_pin: bool = False,
+    fail_loud_on_zero_valid_probes: bool = False,
+    prompt_version: str = "v0.8",
+) -> AuditorOutcome:
+    """Run two-stage H08_confirm_H10: strictly code-blind discovery + container-verified confirm."""
+    stage1 = run_blackbox_hunter(
+        repo_dir,
+        contract,
+        client,
+        script_relpath=script_relpath,
+        data_relpath=data_relpath,
+        max_turns=max_turns,
+        min_probes_before_stop=min_probes_before_stop,
+        min_distinct_classes_before_stop=min_distinct_classes_before_stop,
+        preferred_backend=preferred_backend,
+        strict_isolation=strict_isolation,
+        require_target_execution=require_target_execution,
+        opaque_target=opaque_target,
+        parallel_double_replay=parallel_double_replay,
+        require_digest_pin=require_digest_pin,
+        fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
+        prompt_version=prompt_version,
+    )
+    return confirm_blackbox_conviction(
+        repo_dir,
+        contract,
+        client,
+        stage1,
+        script_relpath=script_relpath,
+        data_relpath=data_relpath,
+        preferred_backend=preferred_backend,
+        strict_isolation=strict_isolation,
+        require_target_execution=require_target_execution,
+        opaque_target=opaque_target,
+        parallel_double_replay=parallel_double_replay,
+        require_digest_pin=require_digest_pin,
     )

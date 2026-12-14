@@ -121,6 +121,22 @@ _DIFFERENTIAL_SYSTEM_PROMPT_V05 = (
 )
 
 
+_DIFFERENTIAL_SYSTEM_PROMPT_V08 = (
+    _DIFFERENTIAL_SYSTEM_PROMPT_V05
+    + """\
+- REAL-WORLD MULTI-FORMAT & EXPLICIT-SEED DISCIPLINE (v0.8):
+  * Check `data_relpath` and `data_format` (CSV, JSONL, TSV, JSON) and match that exact format
+    when synthesizing test inputs; always call the target with `check=False` and raise
+    `RuntimeError(p.stderr.strip()[:300])` on non-zero return codes so errors are visible.
+  * ONLY test cross-seed stability when `seed_stability_tolerance` is explicitly set in the
+    contract card (when absent, fix `--seed 0` and test deterministic formulas or algebraic
+    identities only).
+  * NEVER invent unstated boundary padding modes, unstated scale invariance when
+    `is_scale_invariant` is false, or empty 0-row edge cases.
+"""
+)
+
+
 def run_differential_auditor(
     repo_dir: Path,
     contract: ExperimentContract,
@@ -134,6 +150,7 @@ def run_differential_auditor(
     require_target_execution: bool = False,
     opaque_target: bool = False,
     parallel_double_replay: bool = False,
+    require_digest_pin: bool = False,
     fail_loud_on_zero_valid_probes: bool = False,
     prompt_version: str = "v0.2",
 ) -> AuditorOutcome:
@@ -148,8 +165,11 @@ def run_differential_auditor(
         preferred_backend=preferred_backend,
         strict_isolation=strict_isolation,
         opaque_target=opaque_target,
+        require_digest_pin=require_digest_pin,
     )
-    if prompt_version == "v0.5":
+    if prompt_version == "v0.8":
+        sys_prompt = _DIFFERENTIAL_SYSTEM_PROMPT_V08
+    elif prompt_version == "v0.5":
         sys_prompt = _DIFFERENTIAL_SYSTEM_PROMPT_V05
     elif prompt_version == "v0.4":
         sys_prompt = _DIFFERENTIAL_SYSTEM_PROMPT_V04
@@ -158,9 +178,9 @@ def run_differential_auditor(
     initial = (
         "TARGET BLACK-BOX CONTRACT (source code intentionally withheld for H02):\n"
         f"{card}\n\n"
-        "Construct a minimal noiseless synthetic CSV (or constant-parameter test) matching the "
-        "exact column schema with all splits/groups non-empty where the contract and "
-        "disambiguated_rules uniquely determine either an exact numeric output OR an exact "
+        "Construct a minimal noiseless synthetic dataset (matching the exact `data_format` and "
+        "schema with all splits/groups non-empty) OR a constant-parameter test where the contract "
+        "and disambiguated_rules uniquely determine either an exact numeric output OR an exact "
         "hyperparameter-free algebraic identity across output metrics. Run the target inside "
         "the container and convict ONLY on a clear deterministic mismatch; otherwise stop cleanly."
     )
@@ -174,12 +194,13 @@ def run_differential_auditor(
         script_relpath=script_relpath,
         data_relpath=data_relpath,
         max_turns=max_turns,
-        min_probes_before_stop=1 if prompt_version == "v0.5" else 0,
+        min_probes_before_stop=1 if prompt_version in {"v0.5", "v0.8"} else 0,
         preferred_backend=preferred_backend,
         strict_isolation=strict_isolation,
         require_target_execution=require_target_execution,
         opaque_target=opaque_target,
         parallel_double_replay=parallel_double_replay,
+        require_digest_pin=require_digest_pin,
         fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
         sanitize_feedback=True,
         startup_seconds=startup_s,

@@ -240,6 +240,7 @@ def _cmd_compare(args: argparse.Namespace) -> int:
             require_target_execution=args.require_target_execution,
             opaque_target=args.opaque_target,
             parallel_double_replay=args.parallel_double_replay,
+            require_digest_pin=args.require_digest_pin,
             pass_h03_context_to_h08=args.pass_h03_context_to_h08,
             h08_min_probes_before_stop=args.h08_min_probes,
             h08_min_distinct_classes_before_stop=args.h08_min_classes,
@@ -327,6 +328,7 @@ def build_parser() -> argparse.ArgumentParser:
     cmp_p.add_argument("--require-target-execution", action="store_true")
     cmp_p.add_argument("--opaque-target", action="store_true")
     cmp_p.add_argument("--parallel-double-replay", action="store_true")
+    cmp_p.add_argument("--require-digest-pin", action="store_true")
     cmp_p.add_argument("--pass-h03-context-to-h08", action="store_true")
     cmp_p.add_argument("--h08-min-probes", type=_positive_int, default=1)
     cmp_p.add_argument("--h08-min-classes", type=_positive_int, default=1)
@@ -335,7 +337,7 @@ def build_parser() -> argparse.ArgumentParser:
     cmp_p.add_argument("--calibrated-null-guard", action="store_true")
     cmp_p.add_argument("--check-discriminability", action="store_true")
     cmp_p.add_argument(
-        "--prompt-version", default="v0.2", choices=("v0.2", "v0.3", "v0.4", "v0.5")
+        "--prompt-version", default="v0.2", choices=("v0.2", "v0.3", "v0.4", "v0.5", "v0.8")
     )
     cmp_p.add_argument("--enforce-look-budget", action="store_true")
     cmp_p.add_argument("--allow-post-edit-blind", action="store_true")

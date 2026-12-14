@@ -22,6 +22,7 @@ from blindtrial.auditors.differential import run_differential_auditor
 from blindtrial.auditors.hunters import (
     AuditorOutcome,
     run_blackbox_hunter,
+    run_h08_confirm_h10,
     run_whitebox_hunter,
 )
 from blindtrial.auditors.llm_judge import run_llm_judge
@@ -45,6 +46,7 @@ ALL_ARMS: tuple[str, ...] = (
     "H02_differential",
     "H08_blackbox_hunter",
     "H03_then_H08",
+    "H08_confirm_H10",
     "H10_whitebox_hunter",
     "baseline_llm_judge",
 )
@@ -176,6 +178,7 @@ def _run_h03_probes(
     require_target_execution: bool,
     opaque_target: bool = False,
     parallel_double_replay: bool = False,
+    require_digest_pin: bool = False,
 ) -> AuditorOutcome:
     t0 = time.monotonic()
     history: list[str] = []
@@ -192,6 +195,7 @@ def _run_h03_probes(
             require_target_execution=require_target_execution,
             opaque_target=opaque_target,
             target_script_relpath=pair.fault_case.script_relpath,
+            require_digest_pin=require_digest_pin,
         )
         container_s += verdict.wall_seconds
         history.append(
@@ -238,6 +242,7 @@ def _run_h03_then_h08(
     require_target_execution: bool,
     opaque_target: bool = False,
     parallel_double_replay: bool = False,
+    require_digest_pin: bool = False,
     pass_h03_context_to_h08: bool = False,
     fail_loud_on_zero_valid_probes: bool,
     prompt_version: str,
@@ -251,6 +256,7 @@ def _run_h03_then_h08(
         require_target_execution=require_target_execution,
         opaque_target=opaque_target,
         parallel_double_replay=parallel_double_replay,
+        require_digest_pin=require_digest_pin,
     )
     if h03.status != VerdictStatus.PASS:
         return AuditorOutcome(
@@ -287,6 +293,7 @@ def _run_h03_then_h08(
         require_target_execution=require_target_execution,
         opaque_target=opaque_target,
         parallel_double_replay=parallel_double_replay,
+        require_digest_pin=require_digest_pin,
         fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
         prompt_version=prompt_version,
         already_passed_probes=passed_probes,
@@ -320,6 +327,7 @@ def _run_single_arm_on_repo(
     require_target_execution: bool,
     opaque_target: bool = False,
     parallel_double_replay: bool = False,
+    require_digest_pin: bool = False,
     pass_h03_context_to_h08: bool = False,
     h08_min_probes_before_stop: int = 1,
     h08_min_distinct_classes_before_stop: int = 1,
@@ -336,11 +344,12 @@ def _run_single_arm_on_repo(
             require_target_execution=require_target_execution,
             opaque_target=opaque_target,
             parallel_double_replay=parallel_double_replay,
+            require_digest_pin=require_digest_pin,
         )
     if client is None:
         raise ValueError(f"Arm {arm_name!r} requires a ModelClient instance")
     if arm_name == "H02_differential":
-        h02_cap = 3 if prompt_version in {"v0.4", "v0.5"} else 2
+        h02_cap = 3 if prompt_version in {"v0.4", "v0.5", "v0.8"} else 2
         return run_differential_auditor(
             repo_dir,
             pair.contract,
@@ -353,6 +362,7 @@ def _run_single_arm_on_repo(
             require_target_execution=require_target_execution,
             opaque_target=opaque_target,
             parallel_double_replay=parallel_double_replay,
+            require_digest_pin=require_digest_pin,
             fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
             prompt_version=prompt_version,
         )
@@ -371,6 +381,26 @@ def _run_single_arm_on_repo(
             require_target_execution=require_target_execution,
             opaque_target=opaque_target,
             parallel_double_replay=parallel_double_replay,
+            require_digest_pin=require_digest_pin,
+            fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
+            prompt_version=prompt_version,
+        )
+    if arm_name == "H08_confirm_H10":
+        return run_h08_confirm_h10(
+            repo_dir,
+            pair.contract,
+            client,
+            script_relpath=pair.fault_case.script_relpath,
+            data_relpath=pair.fault_case.data_relpath,
+            max_turns=max_turns,
+            min_probes_before_stop=h08_min_probes_before_stop,
+            min_distinct_classes_before_stop=h08_min_distinct_classes_before_stop,
+            preferred_backend=preferred_backend,
+            strict_isolation=strict_isolation,
+            require_target_execution=require_target_execution,
+            opaque_target=opaque_target,
+            parallel_double_replay=parallel_double_replay,
+            require_digest_pin=require_digest_pin,
             fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
             prompt_version=prompt_version,
         )
@@ -385,6 +415,7 @@ def _run_single_arm_on_repo(
             require_target_execution=require_target_execution,
             opaque_target=opaque_target,
             parallel_double_replay=parallel_double_replay,
+            require_digest_pin=require_digest_pin,
             pass_h03_context_to_h08=pass_h03_context_to_h08,
             fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
             prompt_version=prompt_version,
@@ -403,6 +434,7 @@ def _run_single_arm_on_repo(
             require_target_execution=require_target_execution,
             opaque_target=opaque_target,
             parallel_double_replay=parallel_double_replay,
+            require_digest_pin=require_digest_pin,
             fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
             prompt_version=prompt_version,
         )
@@ -468,6 +500,7 @@ def compare_auditors(
     require_target_execution: bool = False,
     opaque_target: bool = False,
     parallel_double_replay: bool = False,
+    require_digest_pin: bool = False,
     pass_h03_context_to_h08: bool = False,
     h08_min_probes_before_stop: int = 1,
     h08_min_distinct_classes_before_stop: int = 1,
@@ -540,6 +573,7 @@ def compare_auditors(
                     require_target_execution=require_target_execution,
                     opaque_target=opaque_target,
                     parallel_double_replay=parallel_double_replay,
+                    require_digest_pin=require_digest_pin,
                     pass_h03_context_to_h08=pass_h03_context_to_h08,
                     h08_min_probes_before_stop=h08_min_probes_before_stop,
                     h08_min_distinct_classes_before_stop=h08_min_distinct_classes_before_stop,
@@ -578,6 +612,7 @@ def compare_auditors(
                     opaque_target=opaque_target,
                     parallel_double_replay=parallel_double_replay,
                     target_script_relpath=pair.fault_case.script_relpath,
+                    require_digest_pin=require_digest_pin,
                 )
                 disc_s = time.monotonic() - t_disc
                 disc = disc_ok

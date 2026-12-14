@@ -98,3 +98,35 @@ def test_differential_validates_max_turns_upfront(tmp_path: Path) -> None:
                 preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
                 strict_isolation=False,
             )
+
+
+def test_differential_v08_prompt_includes_multiformat_and_explicit_seed_rules(
+    tmp_path: Path,
+) -> None:
+    pairs = materialize_starter_benchmark(tmp_path / "b6")
+    client = ScriptedModelClient(
+        [
+            json.dumps(
+                {
+                    "action": "witness",
+                    "name": "diff_pass",
+                    "failure_class": "formula_or_lag",
+                    "description": "Checks clean baseline.",
+                    "code": 'import json, sys\nprint(json.dumps({"diff": 0.0}))\nsys.exit(0)\n',
+                }
+            ),
+            json.dumps({"action": "stop", "reason": "clean"}),
+        ]
+    )
+    out = run_differential_auditor(
+        pairs[0].clean_repo,
+        pairs[0].contract,
+        client,
+        max_turns=2,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        prompt_version="v0.8",
+    )
+    assert out.status == VerdictStatus.PASS
+    assert "REAL-WORLD MULTI-FORMAT & EXPLICIT-SEED DISCIPLINE (v0.8)" in client.prompts[0][0]
+    assert "check=False" in client.prompts[0][0]

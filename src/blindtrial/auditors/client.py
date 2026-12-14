@@ -653,10 +653,11 @@ class CliModelClient:
                 stdin_text = f"SYSTEM INSTRUCTIONS:\n{system}\n\nUSER PROMPT:\n{user}"
             elif self.tool == "agy":
                 prompt_text = (
-                    "EXECUTION MODEL: Return your JSON object directly in your reply without "
-                    "calling ANY tool, shell command, or file reader; the BlindTrial container "
-                    "harness will execute any Python witness script you return in the JSON "
-                    "'code' field.\n\n"
+                    "EXECUTION MODEL (STRICT ZERO-TOOL MODE): All tools are disabled and ANY tool "
+                    "call, file read, search, or shell command immediately aborts your response "
+                    "as a hard failure. Reply in a SINGLE text turn with ONLY the raw JSON object "
+                    "requested; the BlindTrial container harness will execute any Python witness "
+                    "script you return in the JSON 'code' field.\n\n"
                     f"SYSTEM INSTRUCTIONS:\n{system}\n\nUSER PROMPT:\n{user}"
                 )
                 cmd = [

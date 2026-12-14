@@ -318,3 +318,142 @@ def test_collect_blackbox_card_handles_pretty_printed_json(tmp_path: Path) -> No
     )
     card = json.loads(card_text)
     assert card["baseline_metrics"] == {"n": 2.0, "score": 1.25}
+    assert card["data_format"] == "csv"
+    assert "<data_path>" in card["cli_interface"]
+
+
+def test_v08_blackbox_card_jsonl_and_explicit_seed_prompt_rules(tmp_path: Path) -> None:
+    """v0.8 card exposes .jsonl files + data_format, and prompt forbids invented seed checks."""
+    from blindtrial.auditors.hunters import _collect_blackbox_card, _select_system_prompt
+    from blindtrial.spec import DomainKind, ExperimentContract
+
+    repo = tmp_path / "jsonl_repo"
+    repo.mkdir()
+    (repo / "verdicts.jsonl").write_text('{"pick": "T"}\n{"pick": "H"}\n', encoding="utf-8")
+    (repo / "run.py").write_text(
+        "import argparse, json\nfrom pathlib import Path\n"
+        "ap = argparse.ArgumentParser()\n"
+        "ap.add_argument('--data')\n"
+        "ap.add_argument('--out')\n"
+        "ap.add_argument('--seed', default='0')\n"
+        "a = ap.parse_args()\n"
+        "n = len(Path(a.data).read_text(encoding='utf-8').splitlines())\n"
+        "Path(a.out).write_text(json.dumps({'rate': 0.5, 'n': float(n)}))\n",
+        encoding="utf-8",
+    )
+    c = ExperimentContract("jsonl_c", DomainKind.ECONOMETRICS, "JSONL eval.", "rate")
+    card_txt, _ = _collect_blackbox_card(
+        repo,
+        c,
+        script_relpath="run.py",
+        data_relpath="verdicts.jsonl",
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+    )
+    card = json.loads(card_txt)
+    assert card["data_format"] == "jsonl"
+    assert "verdicts.jsonl" in card["available_data_files"]
+    p_v08 = _select_system_prompt("v0.8")
+    assert "EXPLICIT-ONLY CROSS-SEED STABILITY" in p_v08
+    assert "FAILURE-CLASS INPUT CARDINALITY" in p_v08
+    assert "check=False" in p_v08
+
+
+def test_h08_confirm_h10_short_circuit_reject_confirm_and_replace(tmp_path: Path) -> None:
+    """H08_confirm_H10: 0 extra calls on PASS, drops convention FPs, keeps/replaces real bugs."""
+    from blindtrial.auditors.hunters import run_h08_confirm_h10
+
+    pairs = materialize_starter_benchmark(tmp_path / "b6")
+    clean_repo = pairs[0].clean_repo
+    buggy_repo = pairs[0].buggy_repo
+    contract = pairs[0].contract
+
+    pass_w = json.dumps(
+        {
+            "action": "witness",
+            "name": "pass_check",
+            "failure_class": "identity_violation",
+            "description": "Pass witness.",
+            "code": 'import json, sys\nprint(json.dumps({"ok": 1.0}))\nsys.exit(0)\n',
+        }
+    )
+    convict_w = json.dumps(
+        {
+            "action": "witness",
+            "name": "blind_hit",
+            "failure_class": "identity_violation",
+            "description": "Blind candidate conviction.",
+            "code": 'import json, sys\nprint(json.dumps({"gap": 1.0}))\nsys.exit(42)\n',
+        }
+    )
+    replace_w = json.dumps(
+        {
+            "action": "witness",
+            "name": "clean_refined_witness",
+            "failure_class": "formula_or_lag",
+            "description": "Refined container witness.",
+            "code": 'import json, sys\nprint(json.dumps({"diff": 2.5}))\nsys.exit(42)\n',
+        }
+    )
+    stop_j = json.dumps({"action": "stop", "reason": "clean"})
+
+    # 1. Stage 1 PASS -> zero Stage 2 calls (exactly 2 scripted responses consumed)
+    c_pass = ScriptedModelClient([pass_w, stop_j])
+    out_pass = run_h08_confirm_h10(
+        clean_repo,
+        contract,
+        c_pass,
+        max_turns=2,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+    )
+    assert out_pass.status == VerdictStatus.PASS
+    assert len(c_pass.prompts) == 2
+
+    # 2. Stage 1 false alarm -> Stage 2 reject_false_alarm -> downgraded to PASS
+    c_rej = ScriptedModelClient(
+        [convict_w, json.dumps({"action": "reject_false_alarm", "reason": "unstated convention"})]
+    )
+    out_rej = run_h08_confirm_h10(
+        clean_repo,
+        contract,
+        c_rej,
+        max_turns=2,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+    )
+    assert out_rej.status == VerdictStatus.PASS
+    assert out_rej.convicting_verdict is None
+    assert "Rejected H08 convention false alarm" in out_rej.reason
+
+    # 3. Stage 1 genuine hit -> Stage 2 confirm -> preserves original container witness
+    c_conf = ScriptedModelClient(
+        [convict_w, json.dumps({"action": "confirm", "reason": "real bug at run.py"})]
+    )
+    out_conf = run_h08_confirm_h10(
+        buggy_repo,
+        contract,
+        c_conf,
+        max_turns=2,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+    )
+    assert out_conf.status == VerdictStatus.CONVICT
+    assert out_conf.convicting_witness is not None
+    assert out_conf.convicting_witness.name == "blind_hit"
+
+    # 4. Stage 1 hit -> Stage 2 supplies cleaner container-verified replacement witness
+    c_rep = ScriptedModelClient([convict_w, replace_w])
+    out_rep = run_h08_confirm_h10(
+        buggy_repo,
+        contract,
+        c_rep,
+        max_turns=2,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+    )
+    assert out_rep.status == VerdictStatus.CONVICT
+    assert out_rep.convicting_witness is not None
+    assert out_rep.convicting_witness.name == "clean_refined_witness"
+    assert out_rep.convicting_verdict is not None
+    assert out_rep.convicting_verdict.metrics["diff"] == pytest.approx(2.5)

@@ -420,3 +420,52 @@ def test_cross_vendor_blindness_uses_pair_name_on_shared_repo_basenames_and_spli
     assert out["valid_fault_count"] == 3
     # On valid subset {p1, p3, p4}: ka={p1}, kb={p1, p3} -> v11=1, v10=0, v01=1, v00=1
     assert out["cohens_kappa_valid_only"] == pytest.approx(0.4, abs=1e-3)
+
+
+def test_compare_auditors_runs_h08_confirm_h10_end_to_end(tmp_path: Path) -> None:
+    """H08_confirm_H10 is wired in compare_auditors and filters clean false alarms."""
+    pairs = materialize_starter_benchmark(tmp_path / "b6")[:1]
+    convict_w = json.dumps(
+        {
+            "action": "witness",
+            "name": "cand_w",
+            "failure_class": "identity_violation",
+            "description": "Candidate witness.",
+            "code": (
+                "import json, os, subprocess, sys, tempfile\nfrom pathlib import Path\n"
+                "td = Path(os.environ['BLINDTRIAL_TARGET_DIR'])\n"
+                "with tempfile.TemporaryDirectory() as od:\n"
+                "    op = Path(od) / 'm.json'\n"
+                "    p = subprocess.run([sys.executable, '-I', str(td / 'run.py'), "
+                "'--data', str(td / 'data.csv'), '--out', str(op), '--seed', '0'], "
+                "cwd=str(td), capture_output=True, text=True, check=False)\n"
+                "    if p.returncode != 0: raise RuntimeError(p.stderr[:100])\n"
+                "print(json.dumps({'flag': 1.0}))\nsys.exit(42)\n"
+            ),
+        }
+    )
+    # Buggy: Stage 1 convicts -> Stage 2 confirms; Clean: Stage 1 convicts -> Stage 2 rejects!
+    client = ScriptedModelClient(
+        [
+            convict_w,
+            json.dumps({"action": "confirm", "reason": "genuine bug"}),
+            convict_w,
+            json.dumps({"action": "reject_false_alarm", "reason": "unstated convention"}),
+        ]
+    )
+    rep = compare_auditors(
+        pairs,
+        client=client,
+        arms=("H08_confirm_H10",),
+        max_turns=2,
+        max_workers=1,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        prompt_version="v0.8",
+    )
+    arm = rep.arms[0]
+    assert arm.arm_name == "H08_confirm_H10"
+    assert arm.error_count == 0
+    assert arm.calibration is not None
+    assert arm.calibration.killed == 1
+    assert arm.calibration.clean_false_positives == 0

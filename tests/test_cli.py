@@ -79,7 +79,7 @@ def test_cli_compare_checking_18_h03_emits_full_provenance_and_power(
     assert data["total_pairs"] == 12
     assert data["total_pipelines"] == 18
     assert data["max_workers"] == 4
-    assert data["package_version"] == "0.7.0"
+    assert data["package_version"] == "0.8.0"
     assert data["total_wall_seconds"] > 0.0
     cal = data["arms"][0]["calibration"]
     assert cal["killed"] == 9
@@ -168,3 +168,46 @@ def test_check_look_budget_refuses_blind_after_prior_checking_look(tmp_path: Pat
     )
     with pytest.raises(SystemExit):
         main(["compare", "--arms", "H03_probes", "--h10-min-probes", "-1"])
+
+
+def test_compare_accepts_v08_prompt_and_forwards_require_digest_pin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CLI `compare` accepts --prompt-version v0.8 and threads --require-digest-pin end-to-end."""
+    from blindtrial import cli
+
+    captured: dict[str, object] = {}
+
+    def _fake_compare(*args: object, **kwargs: object) -> object:
+        captured.update(kwargs)
+        from blindtrial.auditors.runner import BenchmarkComparisonReport
+
+        return BenchmarkComparisonReport(
+            provider="none",
+            model_name="deterministic",
+            isolation_mode="subprocess_clean",
+            max_turns=3,
+            total_pairs=1,
+            total_pipelines=2,
+            arms=(),
+        )
+
+    monkeypatch.setattr(cli, "compare_auditors", _fake_compare)
+    out_p = tmp_path / "cmp_out.json"
+    rc = main(
+        [
+            "compare",
+            "--arms",
+            "H03_probes",
+            "--prompt-version",
+            "v0.8",
+            "--require-digest-pin",
+            "--allow-subprocess-clean",
+            "--out",
+            str(out_p),
+        ]
+    )
+    assert rc == 0
+    assert captured["prompt_version"] == "v0.8"
+    assert captured["require_digest_pin"] is True
+    assert out_p.is_file()

@@ -35,6 +35,7 @@ from blindtrial.auditors.runner import (  # noqa: E402
     compare_auditors,
 )
 from blindtrial.benchmark.starter import BenchmarkPair  # noqa: E402
+from blindtrial.probes import build_real_paper_probes  # noqa: E402
 from blindtrial.semantic_faults import (  # noqa: E402
     FaultFamily,
     SilentFaultCase,
@@ -983,7 +984,9 @@ def load_real40_pairs(root: Path = ROOT) -> tuple[BenchmarkPair, ...]:
                         watched_metric=row["primary_metric"],
                         min_metric_shift=shift,
                     ),
-                    witnesses=(),
+                    witnesses=build_real_paper_probes(
+                        contract, script_relpath="run.py", data_relpath="data.csv"
+                    ),
                 )
             )
     assert len(pairs) == 40, f"Expected 40 pairs, got {len(pairs)}"
@@ -1054,6 +1057,8 @@ def _stitch_chunk_reports(
     look_id: str,
     total_wall_seconds: float,
     workers: int,
+    prompt_version: str = "v0.8",
+    tag: str = "blind",
 ) -> dict[str, Any]:
     """Combine chunked BenchmarkComparisonReport dicts into one exact BenchmarkComparisonReport dict."""
     pair_by_name = {p.name: p for p in pairs}
@@ -1162,7 +1167,7 @@ def _stitch_chunk_reports(
         "timestamp_utc": datetime.now(UTC).isoformat(),
         "bank_name": bank_name,
         "look_id": look_id,
-        "blind_vs_sighted_tag": "blind",
+        "blind_vs_sighted_tag": tag,
         "actual_backend": first["actual_backend"],
         "backend_version": first["backend_version"],
         "max_workers": workers,
@@ -1172,7 +1177,7 @@ def _stitch_chunk_reports(
         "parallel_double_replay": True,
         "pass_h03_context_to_h08": False,
         "calibrated_null_guard": True,
-        "prompt_version": "v0.5",
+        "prompt_version": prompt_version,
         "opaque_broker_receipts_verified": opaque_receipts_cnt,
         "complementarity_matrix": complementarity,
         "unique_kills_over_h03": unique_over_h03,
@@ -1191,6 +1196,8 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--timeout", type=float, default=180.0)
     ap.add_argument("--arms", default=",".join(DEFAULT_REAL40_ARMS))
+    ap.add_argument("--prompt-version", default="v0.8", choices=("v0.2", "v0.3", "v0.4", "v0.5", "v0.8"))
+    ap.add_argument("--tag", default="sighted", choices=("blind", "sighted"))
     args = ap.parse_args()
 
     pairs = load_real40_pairs(ROOT)
@@ -1246,12 +1253,12 @@ def main() -> int:
             fail_loud_on_zero_valid_probes=True,
             calibrated_null_guard=True,
             check_witness_discriminability=True,
-            prompt_version="v0.5",
+            prompt_version=args.prompt_version,
             provider_label=str(args.provider),
             model_label=model_label,
             bank_name="real_papers_40",
             look_id=f"{args.look_id}_c{idx:02d}",
-            blind_vs_sighted_tag="blind",
+            blind_vs_sighted_tag=args.tag,
         )
         ch_dict = asdict(rep)
         ckpt_file.write_text(
@@ -1276,6 +1283,8 @@ def main() -> int:
         look_id=args.look_id,
         total_wall_seconds=time.monotonic() - t_start,
         workers=args.workers,
+        prompt_version=args.prompt_version,
+        tag=args.tag,
     )
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)

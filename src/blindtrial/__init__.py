@@ -1,6 +1,6 @@
 """blindtrial: auditing agent-written scientific code without reading source code."""
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
 
 from blindtrial.spec import (
     AuditCertificate,

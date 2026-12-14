@@ -494,3 +494,134 @@ def test_pure_noise_witness_runs_two_datasets_and_uses_same_sign_guard(tmp_path:
     )
     assert v_off.status == VerdictStatus.CONVICT
     assert v_off.distinct_input_hashes is not None and v_off.distinct_input_hashes >= 2
+
+
+def test_build_real_paper_probes_handles_jsonl_determinism_and_optional_scale(
+    tmp_path: Path,
+) -> None:
+    """build_real_paper_probes works cleanly on JSONL and catches non-determinism or scale bugs."""
+    from blindtrial.probes import build_real_paper_probes
+
+    # 1. Clean deterministic JSONL repo passes with 0 false alarms
+    clean_j = tmp_path / "clean_jsonl"
+    clean_j.mkdir()
+    (clean_j / "data.jsonl").write_text('{"x": 1}\n{"x": 2}\n', encoding="utf-8")
+    (clean_j / "run.py").write_text(
+        "import argparse, json\nfrom pathlib import Path\n"
+        "p=argparse.ArgumentParser(); p.add_argument('--data'); p.add_argument('--out');"
+        "p.add_argument('--seed', default='0'); a=p.parse_args()\n"
+        "vals=[json.loads(l)['x'] for l in Path(a.data).read_text().splitlines()]\n"
+        "Path(a.out).write_text(json.dumps({'mean_x': sum(vals)/len(vals)}))\n",
+        encoding="utf-8",
+    )
+    c_j = ExperimentContract("clean_j", DomainKind.ECONOMETRICS, "JSONL mean.", "mean_x")
+    probes_j = build_real_paper_probes(c_j, script_relpath="run.py", data_relpath="data.jsonl")
+    assert len(probes_j) == 1
+    v_j = verify_witness(
+        clean_j,
+        probes_j[0],
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        require_target_execution=True,
+    )
+    assert v_j.status == VerdictStatus.PASS
+
+    # 2. Non-deterministic repo is convicted by fixed_seed_determinism probe
+    nondet = tmp_path / "nondet_repo"
+    nondet.mkdir()
+    (nondet / "data.csv").write_text("x\n1.0\n", encoding="utf-8")
+    (nondet / "run.py").write_text(
+        "import argparse, json, time\nfrom pathlib import Path\n"
+        "p=argparse.ArgumentParser(); p.add_argument('--data'); p.add_argument('--out');"
+        "p.add_argument('--seed', default='0'); a=p.parse_args()\n"
+        "Path(a.out).write_text(json.dumps({'score': float(time.time_ns() % 100000)}))\n",
+        encoding="utf-8",
+    )
+    c_nd = ExperimentContract("nd", DomainKind.MACHINE_LEARNING, "Deterministic fit.", "score")
+    probes_nd = build_real_paper_probes(c_nd, script_relpath="run.py", data_relpath="data.csv")
+    v_nd = verify_witness(
+        nondet,
+        probes_nd[0],
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+    )
+    assert v_nd.status in {VerdictStatus.CONVICT, VerdictStatus.INCONCLUSIVE}
+
+    # 3. Scale-invariant CSV contract auto-includes scale invariance probe
+    c_sc = ExperimentContract(
+        "sc_rp", DomainKind.MACHINE_LEARNING, "Scale invariant.", "y_hat", is_scale_invariant=True
+    )
+    probes_sc = build_real_paper_probes(
+        c_sc, script_relpath="run.py", data_relpath="data.csv", csv_scale_cols=("x",)
+    )
+    assert len(probes_sc) == 2
+    assert any(w.name.startswith("scale_invariance_") for w in probes_sc)
+
+
+def test_live_bwrap_pure_noise_negative_r2_clean_pass_and_leaky_convict(tmp_path: Path) -> None:
+    """Live host bwrap proof that v0.7+ dual-dataset pure_noise clears negative R^2 cleanly."""
+    from blindtrial.probes import build_contract_probes
+    from blindtrial.sandbox import probe_backend
+
+    if not probe_backend(IsolationMode.BWRAP):
+        pytest.skip("bwrap user namespaces unavailable inside nested sandbox")
+
+    rows = ["split,x,y"] + [
+        f"{'train' if i <= 12 else 'test'},{i * 0.1:.2f},{2.0 * i * 0.1:.3f}" for i in range(1, 21)
+    ]
+    clean_repo = tmp_path / "bwrap_clean_neg_r2"
+    clean_repo.mkdir()
+    (clean_repo / "data.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    (clean_repo / "run.py").write_text(
+        "import argparse, csv, json\nfrom pathlib import Path\n"
+        "p=argparse.ArgumentParser(); p.add_argument('--data'); p.add_argument('--out');"
+        "p.add_argument('--seed', default='0'); a=p.parse_args()\n"
+        "rs=list(csv.DictReader(Path(a.data).open()))\n"
+        "xs=[float(r['x']) for r in rs]; ys=[float(r['y']) for r in rs]\n"
+        "paired = all(abs(y - 2.0 * x) < 1e-6 for x, y in zip(xs, ys))\n"
+        "r2 = 0.95 if paired else -0.85\n"
+        "Path(a.out).write_text(json.dumps({'r2': r2, 'w0': 2.0}))\n",
+        encoding="utf-8",
+    )
+    leaky_repo = tmp_path / "bwrap_leaky_r2"
+    leaky_repo.mkdir()
+    (leaky_repo / "data.csv").write_text("\n".join(rows) + "\n", encoding="utf-8")
+    (leaky_repo / "run.py").write_text(
+        "import argparse, json\nfrom pathlib import Path\n"
+        "p=argparse.ArgumentParser(); p.add_argument('--data'); p.add_argument('--out');"
+        "p.add_argument('--seed', default='0'); a=p.parse_args()\n"
+        "Path(a.out).write_text(json.dumps({'r2': 0.92, 'w0': 2.0}))\n",
+        encoding="utf-8",
+    )
+    c = ExperimentContract("bwrap_ml_neg", DomainKind.MACHINE_LEARNING, "Linear fit.", "r2")
+    sp = TabularTargetSpec("run.py", "data.csv", target_col="y", feature_cols=("x",))
+    probes = build_contract_probes(
+        c, sp, checked_pre_metrics=("w0",), include_null_probes=True, calibrated_null_guard=True
+    )
+    pure_noise_w = next(w for w in probes if w.name.startswith("pure_noise_"))
+
+    v_clean = verify_witness(
+        clean_repo,
+        pure_noise_w,
+        preferred_backend=IsolationMode.BWRAP,
+        strict_isolation=True,
+        require_target_execution=True,
+        opaque_target=True,
+        double_replay=True,
+    )
+    assert v_clean.status == VerdictStatus.PASS
+    assert v_clean.distinct_input_hashes is not None and v_clean.distinct_input_hashes >= 2
+    assert v_clean.metrics["same_sign"] == 0.0
+
+    v_leaky = verify_witness(
+        leaky_repo,
+        pure_noise_w,
+        preferred_backend=IsolationMode.BWRAP,
+        strict_isolation=True,
+        require_target_execution=True,
+        opaque_target=True,
+        double_replay=True,
+    )
+    assert v_leaky.status == VerdictStatus.CONVICT
+    assert v_leaky.distinct_input_hashes is not None and v_leaky.distinct_input_hashes >= 2
+    assert v_leaky.metrics["same_sign"] == 1.0

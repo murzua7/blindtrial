@@ -710,3 +710,79 @@ def build_contract_probes(
         )
 
     return tuple(witnesses)
+
+
+def build_fixed_seed_determinism_witness(
+    contract: ExperimentContract,
+    *,
+    script_relpath: str,
+    data_relpath: str,
+    seed: int = 0,
+) -> WitnessScript:
+    """Run target twice at a fixed seed and verify exact deterministic metric reproducibility."""
+    body = f"""{_HARNESS_PREAMBLE}
+base_data = TARGET_DIR / {json.dumps(data_relpath)}
+m1 = run_pipeline({json.dumps(script_relpath)}, base_data, {seed})
+m2 = run_pipeline({json.dumps(script_relpath)}, base_data, {seed})
+metric_key = {json.dumps(contract.primary_metric)}
+if metric_key not in m1 or metric_key not in m2:
+    raise KeyError(f"Primary metric {{metric_key!r}} missing from target metrics")
+if set(m1.keys()) != set(m2.keys()):
+    print(json.dumps({{"schema_mismatch": 1.0}}))
+    sys.exit({CONVICT_EXIT_CODE})
+max_diff = max(abs(m1[k] - m2[k]) for k in m1)
+tol = max({contract.numeric_tolerance!r}, 1e-12)
+print(json.dumps({{"fixed_seed_max_diff": max_diff, "primary_metric": m1[metric_key]}}))
+sys.exit({CONVICT_EXIT_CODE} if max_diff > tol else {PASS_EXIT_CODE})
+"""
+    return WitnessScript(
+        name=f"fixed_seed_determinism_{contract.name}",
+        failure_class=FailureClass.IDENTITY_VIOLATION,
+        description="Checks exact deterministic reproducibility across two fixed-seed runs.",
+        code=body,
+    )
+
+
+def build_real_paper_probes(
+    contract: ExperimentContract,
+    *,
+    script_relpath: str = "run.py",
+    data_relpath: str = "data.csv",
+    seed: int = 0,
+    csv_scale_cols: tuple[str, ...] = (),
+) -> tuple[WitnessScript, ...]:
+    """Build domain-generic 0-LLM deterministic probes safe for CSV, JSONL, TSV, or custom papers.
+
+    Auto-gates strictly on universal or explicitly contracted invariants:
+      1. Fixed-seed determinism & primary-metric finiteness (always applicable, 1 dataset).
+      2. Seed stability ONLY when `contract.seed_stability_tolerance` is explicitly set.
+      3. CSV feature scale invariance ONLY when `contract.is_scale_invariant` is True and
+         `csv_scale_cols` are supplied on a `.csv` input file.
+    """
+    probes: list[WitnessScript] = [
+        build_fixed_seed_determinism_witness(
+            contract,
+            script_relpath=script_relpath,
+            data_relpath=data_relpath,
+            seed=seed,
+        )
+    ]
+    if contract.seed_stability_tolerance is not None:
+        probes.append(
+            build_seed_stability_witness(
+                contract,
+                script_relpath=script_relpath,
+                data_relpath=data_relpath,
+                max_rel_spread=contract.seed_stability_tolerance,
+            )
+        )
+    if contract.is_scale_invariant and csv_scale_cols and data_relpath.lower().endswith(".csv"):
+        target = TabularTargetSpec(
+            script_relpath=script_relpath,
+            data_relpath=data_relpath,
+            target_col="",
+            feature_cols=csv_scale_cols,
+            seed=seed,
+        )
+        probes.append(build_scale_invariance_witness(contract, target))
+    return tuple(probes)
