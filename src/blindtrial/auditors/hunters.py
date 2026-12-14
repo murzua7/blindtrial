@@ -192,6 +192,14 @@ _HUNTER_SYSTEM_PROMPT_V05 = (
     NEVER compute the expected target output in your head! Write exact Python stdlib code inside
     your witness script to compute the reference answer directly from the synthetic input rows
     and stated contract equations so a clean implementation is guaranteed to pass.
+  * UNDOCUMENTED KEY & MODERATE RESCALING DISCIPLINE: Only assert exact numeric equality
+    (`observed == reference`) on `primary_metric` or output keys whose mathematical definition is
+    EXPLICITLY stated in `methods_summary` or `disambiguated_rules` (NEVER guess whether an
+    undocumented auxiliary parameter key is 0-indexed vs an intercept; you may still check
+    undocumented pre-cutoff keys for bit-exact invariance under holdout poisoning). For
+    scale-invariance checks, rescale features by moderate positive factors (e.g., 2x to 1000x);
+    NEVER multiply by extreme underflow/overflow factors (such as 1e-14 or 1e+150) that merely
+    trip standard floating-point division-by-zero guards.
   * MULTI-FAMILY COVERAGE: Systematically cover distinct untested contract failure classes
     (pre-cutoff leakage, calibrated null survival, invariance/conservation/seed stability, and
     exact formula or cross-metric algebraic identities) until a violation is proven or every

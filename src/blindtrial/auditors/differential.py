@@ -104,9 +104,17 @@ _DIFFERENTIAL_SYSTEM_PROMPT_V05 = (
      lag coefficient, or difference estimator), construct a small NOISELESS synthetic CSV with
      strong non-degenerate signal and all required groups/splits non-empty, compute `ref_val`
      explicitly in Python from the synthetic rows, and check `abs(target_val - ref_val)`.
-  3. Exact invariance laws: when `is_scale_invariant` is true, verify invariance under uniform
-     positive feature rescaling on the real dataset.
-  4. Respect `seed_stability_tolerance` on stochastic contracts and NEVER invent unstated
+  3. Exact invariance laws: when `is_scale_invariant` is true, verify invariance under moderate
+     uniform positive feature rescaling (e.g., 2x to 1000x, avoiding extreme underflow/overflow
+     factors like 1e-14) on the real dataset.
+  4. Partial-contract testing & undocumented keys: you do NOT need EVERY reported output metric to
+     be analytically determined in order to test ONE unambiguously stated exact quantity or
+     algebraic identity! If ANY single quantity (such as `primary_metric` or an explicit conserved
+     stock total or cross-metric equation) is uniquely specified by the contract, test THAT
+     quantity directly instead of stopping on Turn 1. Conversely, NEVER assert an exact guessed
+     numeric value on an undocumented auxiliary output key whose indexing or definition is not
+     stated in the contract!
+  5. Respect `seed_stability_tolerance` on stochastic contracts and NEVER invent unstated
      conventions; stop cleanly once every unambiguous formula and algebraic identity holds.
 """
 )
@@ -164,7 +172,7 @@ def run_differential_auditor(
         script_relpath=script_relpath,
         data_relpath=data_relpath,
         max_turns=max_turns,
-        min_probes_before_stop=0,
+        min_probes_before_stop=1 if prompt_version == "v0.5" else 0,
         preferred_backend=preferred_backend,
         strict_isolation=strict_isolation,
         require_target_execution=require_target_execution,
