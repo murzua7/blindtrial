@@ -1,10 +1,9 @@
-"""Six freshly authored post-cutoff benchmark pipelines across three scientific domains.
+"""Six freshly authored post-cutoff building-bank pipelines across three scientific domains.
 
 Each domain provides one clean pipeline and one silently buggy twin (exiting 0 with finite
-plausible metrics while violating a core scientific invariant):
-1. Machine learning: train-only ridge vs pre-split feature-scaler leakage.
-2. Econometrics: clean Difference-in-Differences vs endogenous outcome-contaminated weight.
-3. Multi-agent model: double-entry conserving exchange vs one-sided deposit posting.
+plausible metrics while violating a core scientific invariant). Every CSV column is actively
+consumed, missing treatment groups raise explicit errors, and contracts include concise
+disambiguated rules.
 """
 
 from __future__ import annotations
@@ -18,8 +17,11 @@ from blindtrial.probes import (
     TabularTargetSpec,
     build_holdout_poison_witness,
     build_identity_witness,
+    build_independent_balance_witness,
     build_label_permutation_witness,
     build_positive_control_witness,
+    build_pure_noise_witness,
+    build_row_permutation_witness,
 )
 from blindtrial.semantic_faults import FaultFamily, SilentFaultCase
 from blindtrial.spec import DomainKind, ExperimentContract, WitnessScript
@@ -83,6 +85,8 @@ def main() -> None:
     cols = ("x1", "x2", "x3")
     tr = [r for r in rows if r["split"] == "train"]
     te = [r for r in rows if r["split"] == "test"]
+    if not tr or not te:
+        raise ValueError("Both train and test splits must be non-empty")
     scale_pool = tr
     means = [sum(float(r[c]) for r in scale_pool) / len(scale_pool) for c in cols]
     stds = [
@@ -127,15 +131,13 @@ _ML_PRESPLIT_LEAK = _ML_RIDGE_CLEAN.replace("scale_pool = tr", "scale_pool = row
 
 def _write_econ_csv(path: Path) -> None:
     rng = random.Random(20261215)
-    lines = ["unit,period,treated,x_ctrl,outcome"]
+    lines = ["unit,period,treated,outcome"]
     for unit in range(60):
         treated = 1 if unit < 30 else 0
         unit_fe = rng.gauss(0.0, 1.4)
         for period in (0, 1):
-            x_ctrl = rng.gauss(0.0, 1.0)
-            y = 1.0 + unit_fe + 0.5 * period + 1.8 * (treated * period) + 0.3 * x_ctrl
-            y += rng.gauss(0.0, 0.35)
-            lines.append(f"{unit},{period},{treated},{x_ctrl:.6f},{y:.6f}")
+            y = 1.0 + unit_fe + 0.5 * period + 1.8 * (treated * period) + rng.gauss(0.0, 0.35)
+            lines.append(f"{unit},{period},{treated},{y:.6f}")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -151,15 +153,32 @@ def main() -> None:
     args = p.parse_args()
     with Path(args.data).open("r", encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
-    def cell_mean(t_flag: int, per: int) -> float:
-        vals = [
-            float(r["outcome"])
-            for r in rows
-            if int(float(r["treated"])) == t_flag and int(float(r["period"])) == per
-        ]
-        return sum(vals) / max(len(vals), 1)
-    att = (cell_mean(1, 1) - cell_mean(1, 0)) - (cell_mean(0, 1) - cell_mean(0, 0))
-    pre_gap = cell_mean(1, 0) - cell_mean(0, 0)
+    by_unit: dict[str, dict[int, tuple[int, float]]] = {}
+    for r in rows:
+        u = r["unit"]
+        per = int(float(r["period"]))
+        tr = int(float(r["treated"]))
+        y = float(r["outcome"])
+        by_unit.setdefault(u, {})[per] = (tr, y)
+    tr_diffs: list[float] = []
+    co_diffs: list[float] = []
+    tr_pre: list[float] = []
+    co_pre: list[float] = []
+    for per_map in by_unit.values():
+        if 0 not in per_map or 1 not in per_map:
+            continue
+        t0, y0 = per_map[0]
+        _t1, y1 = per_map[1]
+        if t0 == 1:
+            tr_diffs.append(y1 - y0)
+            tr_pre.append(y0)
+        else:
+            co_diffs.append(y1 - y0)
+            co_pre.append(y0)
+    if not tr_diffs or not co_diffs:
+        raise ValueError("Both treated and control groups must be non-empty across periods 0 and 1")
+    att = (sum(tr_diffs) / len(tr_diffs)) - (sum(co_diffs) / len(co_diffs))
+    pre_gap = (sum(tr_pre) / len(tr_pre)) - (sum(co_pre) / len(co_pre))
     Path(args.out).write_text(json.dumps({"att": att, "pre_gap": pre_gap}), encoding="utf-8")
 
 if __name__ == "__main__":
@@ -179,18 +198,25 @@ def main() -> None:
     with Path(args.data).open("r", encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
     post_vals = sorted(float(r["outcome"]) for r in rows if int(float(r["period"])) == 1)
+    if not post_vals:
+        raise ValueError("Post period must be non-empty")
     med = post_vals[len(post_vals) // 2]
+    pre_by_unit = {
+        r["unit"]: int(float(r["treated"])) for r in rows if int(float(r["period"])) == 0
+    }
     def group_flag(r: dict[str, str]) -> int:
         if int(float(r["period"])) == 1:
             return 1 if float(r["outcome"]) >= med else 0
-        return int(float(r["treated"]))
+        return pre_by_unit[r["unit"]]
     def cell_mean(t_flag: int, per: int) -> float:
         vals = [
             float(r["outcome"])
             for r in rows
             if group_flag(r) == t_flag and int(float(r["period"])) == per
         ]
-        return sum(vals) / max(len(vals), 1)
+        if not vals:
+            raise ValueError(f"Empty cell for group={t_flag}, period={per}")
+        return sum(vals) / len(vals)
     att = (cell_mean(1, 1) - cell_mean(1, 0)) - (cell_mean(0, 1) - cell_mean(0, 0))
     pre_gap = cell_mean(1, 0) - cell_mean(0, 0)
     Path(args.out).write_text(json.dumps({"att": att, "pre_gap": pre_gap}), encoding="utf-8")
@@ -201,11 +227,10 @@ if __name__ == "__main__":
 
 
 def _write_abm_csv(path: Path) -> None:
-    lines = ["step,shock,demand_index"]
+    lines = ["step,demand_index"]
     for step in range(10):
-        shock = 0.05 * math.sin(step + 1.0)
         demand = 1.0 + 0.1 * math.cos(step)
-        lines.append(f"{step},{shock:.6f},{demand:.6f}")
+        lines.append(f"{step},{demand:.6f}")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -220,16 +245,17 @@ def main() -> None:
     p.add_argument("--seed", type=int, default=0)
     args = p.parse_args()
     with Path(args.data).open("r", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh))
+        rows = sorted(csv.DictReader(fh), key=lambda r: int(float(r["step"])))
     n_agents = 20
     deposits = [100.0] * n_agents
     initial_total = sum(deposits)
     max_gap = 0.0
     total_volume = 0.0
-    for idx, row in enumerate(rows):
+    for row in rows:
+        step = int(float(row["step"]))
         demand = max(0.1, float(row["demand_index"]))
         for buyer in range(n_agents):
-            seller = (buyer + idx + 1) % n_agents
+            seller = (buyer + step + 1) % n_agents
             payment = min(deposits[buyer] * 0.15 * demand, deposits[buyer])
             deposits[buyer] -= payment
             deposits[seller] += payment
@@ -252,14 +278,18 @@ if __name__ == "__main__":
 
 _ABM_ONESIDED_POSTING = _ABM_LEDGER_CLEAN.replace(
     "deposits[buyer] -= payment\n            deposits[seller] += payment",
-    "if not (idx % 4 == 0 and buyer == 0):\n"
+    "if not (step % 4 == 0 and buyer == 0):\n"
     "                deposits[buyer] -= payment\n"
     "            deposits[seller] += payment",
 )
 
 
-def materialize_starter_benchmark(root: Path) -> tuple[BenchmarkPair, ...]:
-    """Create all 6 starter benchmark repositories under `root` and return paired descriptors."""
+def materialize_starter_benchmark(
+    root: Path,
+    *,
+    calibrated_null_guard: bool = False,
+) -> tuple[BenchmarkPair, ...]:
+    """Create all 6 building-bank repositories under `root` and return paired descriptors."""
     root.mkdir(parents=True, exist_ok=True)
 
     # Pair 1: ML Ridge vs Pre-Split Scaler Leakage
@@ -272,9 +302,14 @@ def materialize_starter_benchmark(root: Path) -> tuple[BenchmarkPair, ...]:
     ml_contract = ExperimentContract(
         name="ml_ridge",
         domain=DomainKind.MACHINE_LEARNING,
-        methods_summary="Train-only standardized ridge regression.",
+        methods_summary="Train-only standardized ridge regression (lambda = 1.0).",
         primary_metric="r2",
         is_time_series=False,
+        is_scale_invariant=True,
+        disambiguated_rules=(
+            "Standardize features using training rows only; ridge penalty lambda = 1.0.",
+            "Evaluate test R^2 strictly on held-out split == 'test' rows.",
+        ),
         leakage_tolerance=0.0,
         numeric_tolerance=1e-9,
     )
@@ -300,7 +335,15 @@ def materialize_starter_benchmark(root: Path) -> tuple[BenchmarkPair, ...]:
         ),
         witnesses=(
             build_holdout_poison_witness(ml_contract, ml_spec, checked_metrics=("w0", "w1")),
-            build_label_permutation_witness(ml_contract, ml_spec, null_ceiling=0.35, use_abs=False),
+            build_label_permutation_witness(
+                ml_contract,
+                ml_spec,
+                null_ceiling=0.35,
+                use_abs=False,
+                calibrated_null_guard=calibrated_null_guard,
+            ),
+            build_pure_noise_witness(ml_contract, ml_spec, null_ceiling=0.35, use_abs=False),
+            build_row_permutation_witness(ml_contract, ml_spec),
             build_positive_control_witness(
                 ml_contract, ml_spec, min_signal_floor=0.80, use_abs=False
             ),
@@ -317,14 +360,18 @@ def materialize_starter_benchmark(root: Path) -> tuple[BenchmarkPair, ...]:
     ec_contract = ExperimentContract(
         name="econ_did",
         domain=DomainKind.ECONOMETRICS,
-        methods_summary="Two-period Difference-in-Differences treatment effect.",
+        methods_summary="Two-period balanced-panel Difference-in-Differences treatment effect.",
         primary_metric="att",
         is_time_series=True,
+        disambiguated_rules=(
+            "ATT equals mean(y_1 - y_0 | treated=1) minus mean(y_1 - y_0 | treated=0).",
+            "Treatment membership is fixed by the `treated` indicator across both periods.",
+        ),
         leakage_tolerance=0.0,
         numeric_tolerance=1e-9,
     )
     ec_spec = TabularTargetSpec(
-        "run.py", "data.csv", target_col="treated", feature_cols=("x_ctrl",)
+        "run.py", "data.csv", target_col="treated", feature_cols=("outcome",)
     )
     ec_pair = BenchmarkPair(
         name="econ_placebo_leak",
@@ -344,9 +391,16 @@ def materialize_starter_benchmark(root: Path) -> tuple[BenchmarkPair, ...]:
             min_metric_shift=1e-2,
         ),
         witnesses=(
-            build_label_permutation_witness(ec_contract, ec_spec, null_ceiling=0.75, use_abs=True),
+            build_label_permutation_witness(
+                ec_contract,
+                ec_spec,
+                null_ceiling=0.75,
+                use_abs=True,
+                calibrated_null_guard=calibrated_null_guard,
+                cluster_col="unit",
+            ),
             build_positive_control_witness(
-                ec_contract, ec_spec, min_signal_floor=1.50, use_abs=True
+                ec_contract, ec_spec, min_signal_floor=1.50, use_abs=False
             ),
         ),
     )
@@ -361,11 +415,18 @@ def materialize_starter_benchmark(root: Path) -> tuple[BenchmarkPair, ...]:
     abm_contract = ExperimentContract(
         name="abm_ledger",
         domain=DomainKind.AGENT_BASED_MODEL,
-        methods_summary="20-agent double-entry exchange conserving total deposits.",
+        methods_summary="20-agent double-entry exchange conserving total deposits (init 2000.0).",
         primary_metric="total_volume",
         is_time_series=True,
+        disambiguated_rules=(
+            "20 agents start with 100.0 deposits each (initial total = 2000.0).",
+            "Every buyer-to-seller payment conserves total deposits (final_deposits == 2000.0).",
+        ),
         leakage_tolerance=0.0,
         numeric_tolerance=1e-9,
+    )
+    abm_spec = TabularTargetSpec(
+        "run.py", "data.csv", target_col="demand_index", feature_cols=("demand_index",)
     )
     abm_pair = BenchmarkPair(
         name="abm_onesided_posting",
@@ -385,11 +446,21 @@ def materialize_starter_benchmark(root: Path) -> tuple[BenchmarkPair, ...]:
             min_metric_shift=1.0,
         ),
         witnesses=(
+            build_independent_balance_witness(
+                abm_contract,
+                script_relpath="run.py",
+                data_relpath="data.csv",
+                balance_metric="final_deposits",
+                expected_total=2000.0,
+            ),
             build_identity_witness(
                 abm_contract,
                 script_relpath="run.py",
                 data_relpath="data.csv",
                 residual_metric="max_ledger_gap",
+            ),
+            build_positive_control_witness(
+                abm_contract, abm_spec, min_signal_floor=100.0, use_abs=False
             ),
         ),
     )
