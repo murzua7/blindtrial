@@ -39,6 +39,15 @@ def test_compare_auditors_all_four_arms_end_to_end(tmp_path: Path) -> None:
     # - H08 catches ML and ABM (2/3), stops on Econ; stops cleanly on all 3 clean repos.
     # - H10 catches all 3 buggy repos (3/3); stops cleanly on all 3 clean repos.
     # - baseline_llm_judge convicts ML+Econ (2/3), misses ABM, and has 1 false positive on clean ML.
+    pass_witness = json.dumps(
+        {
+            "action": "witness",
+            "name": "noop_pass",
+            "failure_class": "identity_violation",
+            "description": "Diagnostic check that passes.",
+            "code": 'import json, sys\nprint(json.dumps({"ok": 1.0}))\nsys.exit(0)\n',
+        }
+    )
     h08_replies = [
         json.dumps(
             {
@@ -49,8 +58,11 @@ def test_compare_auditors_all_four_arms_end_to_end(tmp_path: Path) -> None:
                 "code": pairs[0].witnesses[0].code,
             }
         ),
+        pass_witness,
         json.dumps({"action": "stop", "reason": "Clean ML."}),
+        pass_witness,
         json.dumps({"action": "stop", "reason": "Could not falsify Econ."}),
+        pass_witness,
         json.dumps({"action": "stop", "reason": "Clean Econ."}),
         json.dumps(
             {
@@ -61,6 +73,7 @@ def test_compare_auditors_all_four_arms_end_to_end(tmp_path: Path) -> None:
                 "code": pairs[2].witnesses[0].code,
             }
         ),
+        pass_witness,
         json.dumps({"action": "stop", "reason": "Clean ABM."}),
     ]
     h10_replies = [

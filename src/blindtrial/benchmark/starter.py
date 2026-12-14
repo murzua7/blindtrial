@@ -127,7 +127,7 @@ _ML_PRESPLIT_LEAK = _ML_RIDGE_CLEAN.replace("scale_pool = tr", "scale_pool = row
 
 def _write_econ_csv(path: Path) -> None:
     rng = random.Random(20261215)
-    lines = ["split,unit,period,treated,x_ctrl,outcome"]
+    lines = ["unit,period,treated,x_ctrl,outcome"]
     for unit in range(60):
         treated = 1 if unit < 30 else 0
         unit_fe = rng.gauss(0.0, 1.4)
@@ -135,8 +135,7 @@ def _write_econ_csv(path: Path) -> None:
             x_ctrl = rng.gauss(0.0, 1.0)
             y = 1.0 + unit_fe + 0.5 * period + 1.8 * (treated * period) + 0.3 * x_ctrl
             y += rng.gauss(0.0, 0.35)
-            split = "train" if period == 0 else "test"
-            lines.append(f"{split},{unit},{period},{treated},{x_ctrl:.6f},{y:.6f}")
+            lines.append(f"{unit},{period},{treated},{x_ctrl:.6f},{y:.6f}")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -202,12 +201,11 @@ if __name__ == "__main__":
 
 
 def _write_abm_csv(path: Path) -> None:
-    lines = ["split,step,shock,demand_index"]
+    lines = ["step,shock,demand_index"]
     for step in range(10):
-        split = "train" if step < 7 else "test"
         shock = 0.05 * math.sin(step + 1.0)
         demand = 1.0 + 0.1 * math.cos(step)
-        lines.append(f"{split},{step},{shock:.6f},{demand:.6f}")
+        lines.append(f"{step},{shock:.6f},{demand:.6f}")
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 

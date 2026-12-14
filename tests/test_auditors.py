@@ -145,3 +145,30 @@ def test_benchmark_repos_leak_neither_bug_comments_nor_directory_names(tmp_path:
         c = ScriptedModelClient(['{"status": "pass", "reason": "ok"}'])
         run_llm_judge(pair.buggy_repo, pair.contract, c)
         assert pair.buggy_repo.name not in c.prompts[0][1]
+
+
+def test_h08_refuses_turn1_premature_stop_before_running_any_witness(tmp_path: Path) -> None:
+    pairs = materialize_starter_benchmark(tmp_path / "bench")
+    ml_pair = pairs[0]
+    premature_stop = json.dumps({"action": "stop", "reason": "Quitting without probing."})
+    real_witness = json.dumps(
+        {
+            "action": "witness",
+            "name": "poison_after_nudge",
+            "failure_class": "holdout_leakage",
+            "description": "Poison test rows after forced active probing.",
+            "code": ml_pair.witnesses[0].code,
+        }
+    )
+    client = ScriptedModelClient([premature_stop, real_witness])
+    outcome = run_blackbox_hunter(
+        ml_pair.buggy_repo,
+        ml_pair.contract,
+        client,
+        max_turns=3,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+    )
+    assert outcome.status == VerdictStatus.CONVICT
+    assert outcome.turns_used == 2
+    assert "refused premature stop" in outcome.history[0]

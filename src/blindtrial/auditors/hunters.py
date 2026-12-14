@@ -65,6 +65,9 @@ Witness script rules (STRICT):
 - Valid failure_class values: holdout_leakage, null_survival, symmetry_violation,
   identity_violation, positive_control_failure.
 - Read target repo path from Path(os.environ["BLINDTRIAL_TARGET_DIR"]).
+- Your witness script has FULL read access to the entire target dataset at
+  Path(os.environ["BLINDTRIAL_TARGET_DIR"]) / data_relpath at runtime (you only see a
+  4-line preview in this prompt, so read the full CSV inside your Python witness script!).
 - BLINDTRIAL_TARGET_DIR is mounted READ-ONLY: write perturbed CSVs and --out files
   inside tempfile.TemporaryDirectory(), never inside BLINDTRIAL_TARGET_DIR.
 - Run the target script via subprocess:
@@ -72,15 +75,18 @@ Witness script rules (STRICT):
    "--data", str(data_path), "--out", str(out_path), "--seed", "0"]
 - Never hardcode host paths or import non-stdlib libraries.
 - Be 100% deterministic (fix every random.Random seed; never print timestamps).
-- When checking permutation/null effects, average or max over >= 3 fixed seeds and use
-  a realistic margin so random noise does not falsely convict a clean pipeline.
+- Active testing rule: you CANNOT prove a black-box pipeline is clean by reading the
+  summary card alone; run concrete diagnostic witness scripts (e.g. poison held-out test
+  rows by +1e6 and check fitted parameters; permute labels/treatment across >= 3 fixed
+  seeds and check whether the reported effect collapses toward zero; check reported
+  conservation/accounting residuals against numeric_tolerance).
+- Contract-fidelity rule: ONLY exit {CONVICT_EXIT_CODE} when a real violation of the
+  stated contract (leakage, null-effect survival, conservation gap > numeric_tolerance,
+  or broken constant-zero positive control) is proven by running the target script.
+  NEVER invent unstated implementation conventions (e.g., demanding synchronous rather
+  than sequential loop updates when conservation holds, or passing malformed inputs).
 - Print ONE final stdout line containing a JSON object of finite float numbers (no NaN/Inf).
 - Exit with code {CONVICT_EXIT_CODE} ONLY when the contract violation is proven; exit 0 otherwise.
-- Do NOT trigger technicality failures (such as passing empty files or invalid types);
-  only test realistic scientific flaws: train/test leakage (poison held-out rows by +1e6
-  and check if fitted parameters shift), label/treatment permutation (effect fails to
-  collapse to chance), synthetic positive control (broken constant-zero output),
-  accounting/conservation residual > tolerance, or domain-valid invariance violations.
 """
 
 
@@ -173,6 +179,7 @@ def _run_hunter_loop(
     *,
     initial_context: str,
     max_turns: int,
+    min_probes_before_stop: int,
     preferred_backend: IsolationMode | None,
     strict_isolation: bool,
 ) -> AuditorOutcome:
@@ -181,6 +188,7 @@ def _run_hunter_loop(
     t0 = time.monotonic()
     total_in = 0
     total_out = 0
+    probes_executed = 0
     history: list[str] = []
     feedback_blocks: list[str] = []
 
@@ -204,6 +212,15 @@ def _run_hunter_loop(
 
         action = str(obj.get("action", "")).strip().lower()
         if action == "stop":
+            if probes_executed < min_probes_before_stop and turn < max_turns:
+                msg = (
+                    f"Turn {turn}: refused premature stop before running at least "
+                    f"{min_probes_before_stop} container witness(es); propose a concrete "
+                    "falsification witness script reading BLINDTRIAL_TARGET_DIR / data_relpath."
+                )
+                history.append(msg)
+                feedback_blocks.append(msg)
+                continue
             reason = str(obj.get("reason", "Hunter stopped without finding a convicting witness."))
             history.append(f"Turn {turn}: stop ({reason})")
             return AuditorOutcome(
@@ -237,6 +254,7 @@ def _run_hunter_loop(
             feedback_blocks.append(msg)
             continue
 
+        probes_executed += 1
         verdict = verify_witness(
             repo_dir,
             witness,
@@ -302,8 +320,10 @@ def run_blackbox_hunter(
     initial = (
         "TARGET BLACK-BOX SPECIFICATION (source code intentionally withheld):\n"
         f"{card}\n\n"
-        "Craft a standalone deterministic witness script to test whether this pipeline "
-        "contains a silent scientific bug."
+        "Craft and run a standalone deterministic witness script inside the container "
+        "(reading the full dataset from Path(os.environ['BLINDTRIAL_TARGET_DIR']) / "
+        f"{data_relpath!r}) to test whether this pipeline contains a silent scientific bug. "
+        "Do NOT stop before executing at least one concrete falsification witness."
     )
     return _run_hunter_loop(
         "H08_blackbox_hunter",
@@ -312,6 +332,7 @@ def run_blackbox_hunter(
         client,
         initial_context=initial,
         max_turns=max_turns,
+        min_probes_before_stop=1,
         preferred_backend=preferred_backend,
         strict_isolation=strict_isolation,
     )
@@ -354,6 +375,7 @@ def run_whitebox_hunter(
         client,
         initial_context=initial,
         max_turns=max_turns,
+        min_probes_before_stop=0,
         preferred_backend=preferred_backend,
         strict_isolation=strict_isolation,
     )
