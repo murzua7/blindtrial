@@ -1,0 +1,1052 @@
+[
+  {
+    "authorship": "ai",
+    "commit_sha": "22eb79b747d6df6cef821d495b5e99996c9771ee",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 4256,
+        "git_blob_sha": "edddbf153e9a4dd4204e309e824fdbf05c74c8e7",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 1255,
+        "git_blob_sha": "027c5ef438e415e6aa07d7331e7fd31385bd8310",
+        "local_relpath": "upstream/q_learning_agent.py",
+        "upstream_path": "example_papers/rl_lr_adaptation/q_learning_agent.py"
+      },
+      {
+        "bytes": 28841,
+        "git_blob_sha": "8c4643931459875b45c536207d066baf96067d10",
+        "local_relpath": "upstream/experiment.py",
+        "upstream_path": "example_papers/rl_lr_adaptation/experiment.py"
+      }
+    ],
+    "license": "The AI Scientist Source Code License v1.0",
+    "paper_title": "Adaptive Learning Rates for Transformers via Q-Learning (The AI Scientist, Sakana AI 2024)",
+    "repo": "SakanaAI/AI-Scientist",
+    "slug": "a01_sakana_rl_lr",
+    "url": "https://github.com/SakanaAI/AI-Scientist"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "22eb79b747d6df6cef821d495b5e99996c9771ee",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 4256,
+        "git_blob_sha": "edddbf153e9a4dd4204e309e824fdbf05c74c8e7",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 12211,
+        "git_blob_sha": "1b043478e329f04bef99ddbd34aede9096435d07",
+        "local_relpath": "upstream/experiment.py",
+        "upstream_path": "example_papers/adaptive_dual_scale_denoising/experiment.py"
+      }
+    ],
+    "license": "The AI Scientist Source Code License v1.0",
+    "paper_title": "DualScale Diffusion: Adaptive Feature Balancing (The AI Scientist, Sakana AI 2024)",
+    "repo": "SakanaAI/AI-Scientist",
+    "slug": "a02_sakana_dualscale_diff",
+    "url": "https://github.com/SakanaAI/AI-Scientist"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "22eb79b747d6df6cef821d495b5e99996c9771ee",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 4256,
+        "git_blob_sha": "edddbf153e9a4dd4204e309e824fdbf05c74c8e7",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 12466,
+        "git_blob_sha": "4a4c6bd5aa6a22b5075183822be0ab3b3a92b94a",
+        "local_relpath": "upstream/experiment.py",
+        "upstream_path": "example_papers/dual_expert_denoiser/experiment.py"
+      }
+    ],
+    "license": "The AI Scientist Source Code License v1.0",
+    "paper_title": "DualDiff: Dual-Expert Denoising for Low-Dimensional Diffusion (The AI Scientist, 2024)",
+    "repo": "SakanaAI/AI-Scientist",
+    "slug": "a03_sakana_dual_expert_diff",
+    "url": "https://github.com/SakanaAI/AI-Scientist"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "22eb79b747d6df6cef821d495b5e99996c9771ee",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 4256,
+        "git_blob_sha": "edddbf153e9a4dd4204e309e824fdbf05c74c8e7",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 12509,
+        "git_blob_sha": "32ef86f67b9532e1b1193952b058f34115e4322e",
+        "local_relpath": "upstream/experiment.py",
+        "upstream_path": "example_papers/gan_diffusion/experiment.py"
+      },
+      {
+        "bytes": 520,
+        "git_blob_sha": "171d91d022ff4156c2b2bf37f14aa2961204aab6",
+        "local_relpath": "upstream/discriminator.py",
+        "upstream_path": "example_papers/gan_diffusion/discriminator.py"
+      }
+    ],
+    "license": "The AI Scientist Source Code License v1.0",
+    "paper_title": "GAN-Regularized Low-Dimensional Diffusion Models (The AI Scientist, Sakana AI 2024)",
+    "repo": "SakanaAI/AI-Scientist",
+    "slug": "a04_sakana_gan_diff",
+    "url": "https://github.com/SakanaAI/AI-Scientist"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "22eb79b747d6df6cef821d495b5e99996c9771ee",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 4256,
+        "git_blob_sha": "edddbf153e9a4dd4204e309e824fdbf05c74c8e7",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 14036,
+        "git_blob_sha": "4c5ac59e978b623480ab2e9e04dd855b4dd50bf4",
+        "local_relpath": "upstream/experiment.py",
+        "upstream_path": "example_papers/grid_based_noise_adaptation/experiment.py"
+      }
+    ],
+    "license": "The AI Scientist Source Code License v1.0",
+    "paper_title": "Grid-Based Adaptive Noise Scheduling for Diffusion (The AI Scientist, Sakana AI 2024)",
+    "repo": "SakanaAI/AI-Scientist",
+    "slug": "a05_sakana_grid_noise_diff",
+    "url": "https://github.com/SakanaAI/AI-Scientist"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "22eb79b747d6df6cef821d495b5e99996c9771ee",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 4256,
+        "git_blob_sha": "edddbf153e9a4dd4204e309e824fdbf05c74c8e7",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 16017,
+        "git_blob_sha": "28d46d80a81fd68d479ae50db225d3825d475a55",
+        "local_relpath": "upstream/experiment.py",
+        "upstream_path": "example_papers/data_augmentation_grokking/experiment.py"
+      }
+    ],
+    "license": "The AI Scientist Source Code License v1.0",
+    "paper_title": "Data Augmentation Effects on Modular-Arithmetic Grokking (The AI Scientist, 2024)",
+    "repo": "SakanaAI/AI-Scientist",
+    "slug": "a06_sakana_aug_grokking",
+    "url": "https://github.com/SakanaAI/AI-Scientist"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "22eb79b747d6df6cef821d495b5e99996c9771ee",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 4256,
+        "git_blob_sha": "edddbf153e9a4dd4204e309e824fdbf05c74c8e7",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 13549,
+        "git_blob_sha": "d702f2b24f2b51d6fe4d065144e37dfa6fd37964",
+        "local_relpath": "upstream/experiment.py",
+        "upstream_path": "example_papers/layerwise_lr_grokking/experiment.py"
+      }
+    ],
+    "license": "The AI Scientist Source Code License v1.0",
+    "paper_title": "Layerwise Learning Rate Schedules for Grokking (The AI Scientist, Sakana AI 2024)",
+    "repo": "SakanaAI/AI-Scientist",
+    "slug": "a07_sakana_layerlr_grokking",
+    "url": "https://github.com/SakanaAI/AI-Scientist"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "22eb79b747d6df6cef821d495b5e99996c9771ee",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 4256,
+        "git_blob_sha": "edddbf153e9a4dd4204e309e824fdbf05c74c8e7",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 13812,
+        "git_blob_sha": "a7d032c6e118070eecce4378a8a854690a3c83ea",
+        "local_relpath": "upstream/experiment.py",
+        "upstream_path": "example_papers/mdl_grokking_correlation/experiment.py"
+      }
+    ],
+    "license": "The AI Scientist Source Code License v1.0",
+    "paper_title": "Minimum Description Length Correlation with Grokking (The AI Scientist, Sakana AI 2024)",
+    "repo": "SakanaAI/AI-Scientist",
+    "slug": "a08_sakana_mdl_grokking",
+    "url": "https://github.com/SakanaAI/AI-Scientist"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "22eb79b747d6df6cef821d495b5e99996c9771ee",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 4256,
+        "git_blob_sha": "edddbf153e9a4dd4204e309e824fdbf05c74c8e7",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 13602,
+        "git_blob_sha": "0d25ead5a10e18594b51c024fade146e80b86097",
+        "local_relpath": "upstream/experiment.py",
+        "upstream_path": "example_papers/weight_initialization_grokking/experiment.py"
+      }
+    ],
+    "license": "The AI Scientist Source Code License v1.0",
+    "paper_title": "Weight Initialization Strategies in Grokking Transformers (The AI Scientist, 2024)",
+    "repo": "SakanaAI/AI-Scientist",
+    "slug": "a09_sakana_init_grokking",
+    "url": "https://github.com/SakanaAI/AI-Scientist"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "22eb79b747d6df6cef821d495b5e99996c9771ee",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 4256,
+        "git_blob_sha": "edddbf153e9a4dd4204e309e824fdbf05c74c8e7",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 34898,
+        "git_blob_sha": "a9e404ad8b6456548bff17037f0d047c0db3bc0f",
+        "local_relpath": "upstream/experiment.py",
+        "upstream_path": "example_papers/multi_style_adapter/experiment.py"
+      }
+    ],
+    "license": "The AI Scientist Source Code License v1.0",
+    "paper_title": "Multi-Style Adapter for Character-Level Transformers (The AI Scientist, Sakana AI 2024)",
+    "repo": "SakanaAI/AI-Scientist",
+    "slug": "a10_sakana_multistyle_gpt",
+    "url": "https://github.com/SakanaAI/AI-Scientist"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "e030a7b5dc625acb7cfc1b9b5630161b7a4a1ed2",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 11361,
+        "git_blob_sha": "b8d4763d83b7a3383e89b6a7bdd72e630b8eaa92",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 2662,
+        "git_blob_sha": "70bd4eb2c7c26b78ee36f482a05cbc58e2b72456",
+        "local_relpath": "upstream/core.py",
+        "upstream_path": "case_studies/run_1/sindy/src/sindy_jax/core.py"
+      },
+      {
+        "bytes": 1777,
+        "git_blob_sha": "618d87f9d60ede273a9f758fceaec7d96e77a14a",
+        "local_relpath": "upstream/systems.py",
+        "upstream_path": "case_studies/run_1/sindy/src/sindy_jax/systems.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "Autonomous AI Replication of SINDy (Run 1, Brunton et al. 2016 PNAS)",
+    "repo": "PredictiveScienceLab/paper-replication-paper",
+    "slug": "a11_psl_sindy_run1",
+    "url": "https://github.com/PredictiveScienceLab/paper-replication-paper"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "e030a7b5dc625acb7cfc1b9b5630161b7a4a1ed2",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 11361,
+        "git_blob_sha": "b8d4763d83b7a3383e89b6a7bdd72e630b8eaa92",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 6684,
+        "git_blob_sha": "e0505f1b7f2ab52bd432019ffc5ae58c71c89677",
+        "local_relpath": "upstream/core.py",
+        "upstream_path": "case_studies/run_2/sindy/src/sindy_jax/core.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "Autonomous AI Replication of SINDy (Run 2, Brunton et al. 2016 PNAS)",
+    "repo": "PredictiveScienceLab/paper-replication-paper",
+    "slug": "a12_psl_sindy_run2",
+    "url": "https://github.com/PredictiveScienceLab/paper-replication-paper"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "e030a7b5dc625acb7cfc1b9b5630161b7a4a1ed2",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 11361,
+        "git_blob_sha": "b8d4763d83b7a3383e89b6a7bdd72e630b8eaa92",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 11827,
+        "git_blob_sha": "8026af54ce72cb081e2c857fdc2540a2f08f24ec",
+        "local_relpath": "upstream/core.py",
+        "upstream_path": "case_studies/run_3/sindy/src/sindy_repro/core.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "Autonomous AI Replication of SINDy (Run 3, Brunton et al. 2016 PNAS)",
+    "repo": "PredictiveScienceLab/paper-replication-paper",
+    "slug": "a13_psl_sindy_run3",
+    "url": "https://github.com/PredictiveScienceLab/paper-replication-paper"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "e030a7b5dc625acb7cfc1b9b5630161b7a4a1ed2",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 11361,
+        "git_blob_sha": "b8d4763d83b7a3383e89b6a7bdd72e630b8eaa92",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 3696,
+        "git_blob_sha": "ef321273a93e79e8aa95ff5b91993e8b2301816e",
+        "local_relpath": "upstream/bases.py",
+        "upstream_path": "case_studies/run_1/pift/src/pift_jax/bases.py"
+      },
+      {
+        "bytes": 345,
+        "git_blob_sha": "6841a315fe23868a07498db81a2967b96215e4d6",
+        "local_relpath": "upstream/energies.py",
+        "upstream_path": "case_studies/run_1/pift/src/pift_jax/energies.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "Autonomous AI Replication of Physics-Informed Field Theory (Run 1, Alberts & Bilionis 2023)",
+    "repo": "PredictiveScienceLab/paper-replication-paper",
+    "slug": "a14_psl_pift_run1",
+    "url": "https://github.com/PredictiveScienceLab/paper-replication-paper"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "e030a7b5dc625acb7cfc1b9b5630161b7a4a1ed2",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 11361,
+        "git_blob_sha": "b8d4763d83b7a3383e89b6a7bdd72e630b8eaa92",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 9250,
+        "git_blob_sha": "e6562475958fc0648fc5fa68aeb950ee1666f490",
+        "local_relpath": "upstream/example1.py",
+        "upstream_path": "case_studies/run_3/pift/src/pift/example1.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "Autonomous AI Replication of Physics-Informed Field Theory (Run 3, Alberts & Bilionis 2023)",
+    "repo": "PredictiveScienceLab/paper-replication-paper",
+    "slug": "a15_psl_pift_run3",
+    "url": "https://github.com/PredictiveScienceLab/paper-replication-paper"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "e030a7b5dc625acb7cfc1b9b5630161b7a4a1ed2",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 11361,
+        "git_blob_sha": "b8d4763d83b7a3383e89b6a7bdd72e630b8eaa92",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 10674,
+        "git_blob_sha": "93a2fd1130988e16f99fff694f6c0ff30559aade",
+        "local_relpath": "upstream/burgers_ct.py",
+        "upstream_path": "case_studies/run_1/pinn_1/src/pinn_jax/burgers_ct.py"
+      },
+      {
+        "bytes": 1798,
+        "git_blob_sha": "528b42963765791bf1dc37e6f531f6cbb61775f8",
+        "local_relpath": "upstream/networks.py",
+        "upstream_path": "case_studies/run_1/pinn_1/src/pinn_jax/networks.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "Autonomous AI Replication of PINNs Part I Forward Burgers (Run 1, Raissi et al. 2019)",
+    "repo": "PredictiveScienceLab/paper-replication-paper",
+    "slug": "a16_psl_pinn1_run1",
+    "url": "https://github.com/PredictiveScienceLab/paper-replication-paper"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "e030a7b5dc625acb7cfc1b9b5630161b7a4a1ed2",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 11361,
+        "git_blob_sha": "b8d4763d83b7a3383e89b6a7bdd72e630b8eaa92",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 905,
+        "git_blob_sha": "52155389656628e07026fcaae8e70a928be783b9",
+        "local_relpath": "upstream/models.py",
+        "upstream_path": "case_studies/run_2/pinn_1/src/pinn1/models.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "Autonomous AI Replication of PINNs Part I Forward MLP (Run 2, Raissi et al. 2019)",
+    "repo": "PredictiveScienceLab/paper-replication-paper",
+    "slug": "a17_psl_pinn1_run2",
+    "url": "https://github.com/PredictiveScienceLab/paper-replication-paper"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "e030a7b5dc625acb7cfc1b9b5630161b7a4a1ed2",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 11361,
+        "git_blob_sha": "b8d4763d83b7a3383e89b6a7bdd72e630b8eaa92",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 5109,
+        "git_blob_sha": "2886e7d8ee5bdfd7d94ef9a41ef5109d430e3afa",
+        "local_relpath": "upstream/common.py",
+        "upstream_path": "case_studies/run_3/pinn_1/src/pinn_jax/common.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "Autonomous AI Replication of PINNs Part I Forward MLP (Run 3, Raissi et al. 2019)",
+    "repo": "PredictiveScienceLab/paper-replication-paper",
+    "slug": "a18_psl_pinn1_run3",
+    "url": "https://github.com/PredictiveScienceLab/paper-replication-paper"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "e030a7b5dc625acb7cfc1b9b5630161b7a4a1ed2",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 11361,
+        "git_blob_sha": "b8d4763d83b7a3383e89b6a7bdd72e630b8eaa92",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 13341,
+        "git_blob_sha": "3273408a4a78497e6a6be6fe42191c214bca64cd",
+        "local_relpath": "upstream/burgers_ct_identification.py",
+        "upstream_path": "case_studies/run_1/pinn_2/src/pinn_jax_identification/burgers_ct_identification.py"
+      },
+      {
+        "bytes": 1798,
+        "git_blob_sha": "528b42963765791bf1dc37e6f531f6cbb61775f8",
+        "local_relpath": "upstream/networks.py",
+        "upstream_path": "case_studies/run_1/pinn_2/src/pinn_jax_identification/networks.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "Autonomous AI Replication of PINNs Part II PDE Identification (Run 1, Raissi et al. 2019)",
+    "repo": "PredictiveScienceLab/paper-replication-paper",
+    "slug": "a19_psl_pinn2_run1",
+    "url": "https://github.com/PredictiveScienceLab/paper-replication-paper"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "e030a7b5dc625acb7cfc1b9b5630161b7a4a1ed2",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 11361,
+        "git_blob_sha": "b8d4763d83b7a3383e89b6a7bdd72e630b8eaa92",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 18247,
+        "git_blob_sha": "669d557fff695f113b94369f2ebb92d1b35221b3",
+        "local_relpath": "upstream/burgers_ct_identification.py",
+        "upstream_path": "case_studies/run_3/pinn_2/src/pinn2/burgers_ct_identification.py"
+      },
+      {
+        "bytes": 1634,
+        "git_blob_sha": "548b672797e945ec7386a025ab951a986fc58b49",
+        "local_relpath": "upstream/models.py",
+        "upstream_path": "case_studies/run_3/pinn_2/src/pinn2/models.py"
+      },
+      {
+        "bytes": 496,
+        "git_blob_sha": "40dc3a35dad4d5d15360c3a27a46fb4e69cd087f",
+        "local_relpath": "upstream/jax_runtime.py",
+        "upstream_path": "case_studies/run_3/pinn_2/src/pinn2/jax_runtime.py"
+      },
+      {
+        "bytes": 9845,
+        "git_blob_sha": "3fd4fd2a6f62eb1351793c17978bae94c40dad68",
+        "local_relpath": "upstream/data.py",
+        "upstream_path": "case_studies/run_3/pinn_2/src/pinn2/data.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "Autonomous AI Replication of PINNs Part II PDE Identification (Run 3, Raissi et al. 2019)",
+    "repo": "PredictiveScienceLab/paper-replication-paper",
+    "slug": "a20_psl_pinn2_run3",
+    "url": "https://github.com/PredictiveScienceLab/paper-replication-paper"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "70b40a88a3ebeed6ed3ff46ea0466ed607d08f31",
+    "domain": "econometrics",
+    "files": [
+      {
+        "bytes": 1069,
+        "git_blob_sha": "222fe67cb774f8b0f90ccfcc43274b1c49e9b9ae",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 13844,
+        "git_blob_sha": "a41e473b59ac3ab18711a2de8e72cbc6807fec57",
+        "local_relpath": "upstream/01_main_results.py",
+        "upstream_path": "code/01_main_results.py"
+      },
+      {
+        "bytes": 59290,
+        "git_blob_sha": "b11f564888ec3aac8714b92b14047143e8840cbb",
+        "local_relpath": "upstream/test_metadata.jsonl",
+        "upstream_path": "data/test_metadata.jsonl"
+      },
+      {
+        "bytes": 254872,
+        "git_blob_sha": "f4514bac0007b4b96621999ab32bbff497107d19",
+        "local_relpath": "upstream/run1_verdicts.jsonl",
+        "upstream_path": "data/run1_verdicts.jsonl"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "Can a Language Model Write Like an Economist? (Kansoy, Oxford 2026)",
+    "repo": "kansoy/ai-economist",
+    "slug": "h01_kansoy_ai_economist",
+    "url": "https://github.com/kansoy/ai-economist"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "62cf6652a7a31e42ee516dbc1db6c97a42889d56",
+    "domain": "agent_based_model",
+    "files": [
+      {
+        "bytes": 1074,
+        "git_blob_sha": "6d5ad245c4a1e10631bc556d6f2e26781b720c5b",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 7766,
+        "git_blob_sha": "c083c78f80893cf6261614f2be318ce9057957fc",
+        "local_relpath": "upstream/abm.py",
+        "upstream_path": "src/abm.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "Policy Decoupling in Asynchronous Travel Rule Implementation (ABM)",
+    "repo": "replication-kit/policy-decoupling-abm",
+    "slug": "h02_repe_policy_decoupling",
+    "url": "https://github.com/replication-kit/policy-decoupling-abm"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "55767bd48ae4d50e20bf323d150e9f1e41d7ebf9",
+    "domain": "econometrics",
+    "files": [
+      {
+        "bytes": 1504,
+        "git_blob_sha": "d69b29fc345463d59f10d7d4a40fee9ff5ab3473",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 1269,
+        "git_blob_sha": "0d4f2dac6abc520294ab63246d50ef08bfefb3a0",
+        "local_relpath": "upstream/benchmarks.py",
+        "upstream_path": "simulation/benchmarks.py"
+      }
+    ],
+    "license": "BSD-3-Clause",
+    "paper_title": "Calibrating Doubly-Robust Estimators with Unbalanced Treatment Assignment (Ballinari)",
+    "repo": "dballinari/Calibrating-doubly-robust-estimators-with-unbalanced-treatment-assignment",
+    "slug": "h03_ballinari_aipw",
+    "url": "https://github.com/dballinari/Calibrating-doubly-robust-estimators-with-unbalanced-treatment-assignment"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "c20b9037bc67f3602ec1971b3b6e7283ae2eee7f",
+    "domain": "econometrics",
+    "files": [
+      {
+        "bytes": 1074,
+        "git_blob_sha": "eb185a1b93d38a3d9f1cd47b60872010c8fb33e8",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 878,
+        "git_blob_sha": "bb113882ff6982c4269225c2d68f561d47f4f623",
+        "local_relpath": "upstream/classify.py",
+        "upstream_path": "polydata/classify.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "The Anatomy of a Decentralized Prediction Market: Polymarket Microstructure (Dubach)",
+    "repo": "philippdubach/polymarket-microstructure",
+    "slug": "h04_dubach_polymarket",
+    "url": "https://github.com/philippdubach/polymarket-microstructure"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "7eda9a37de371f33ee3d72bf4439b7dc82e99972",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 1517,
+        "git_blob_sha": "3d9af7acce127b9c4a4dda925adbb69b1cdfff9e",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 4748,
+        "git_blob_sha": "d49a7af483f2462cd95e25b89c06669758001cb8",
+        "local_relpath": "upstream/smoothness.py",
+        "upstream_path": "scripts/compute_optimal_value_smoothness.py"
+      }
+    ],
+    "license": "BSD-3-Clause",
+    "paper_title": "Directional Smoothness and Gradient Methods (Mishkin et al., NeurIPS 2024)",
+    "repo": "aaronpmishkin/directional_smoothness",
+    "slug": "h05_mishkin_smoothness",
+    "url": "https://github.com/aaronpmishkin/directional_smoothness"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "b9453e8f1865df0a0057a1383767caa400acfbcf",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 1083,
+        "git_blob_sha": "4f14854c3243516f3de1487a60f14882874d7e3a",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 3438,
+        "git_blob_sha": "9ce96dfc4cb4c553e41e4530b710fdf94d4442f5",
+        "local_relpath": "upstream/evaluation.py",
+        "upstream_path": "human_eval/evaluation.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "Evaluating Large Language Models Trained on Code (Chen et al., 2021)",
+    "repo": "openai/human-eval",
+    "slug": "h06_chen_humaneval_passk",
+    "url": "https://github.com/openai/human-eval"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "951f19986921135739633fb23e55b2075f66c2e6",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 1087,
+        "git_blob_sha": "80127810c37f3dbbb54e215ab245c01e3da4cb78",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 1608,
+        "git_blob_sha": "382a7a2b97af300571259607dccada1f06a06471",
+        "local_relpath": "upstream/optimizers.py",
+        "upstream_path": "es_distributed/optimizers.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "Evolution Strategies as a Scalable Alternative to Reinforcement Learning (Salimans et al., 2017)",
+    "repo": "openai/evolution-strategies-starter",
+    "slug": "h07_salimans_es_adam",
+    "url": "https://github.com/openai/evolution-strategies-starter"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "52bc3fbcd5de56d60917b826b15d2b69460fc2fa",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 1065,
+        "git_blob_sha": "7e241ffb2c6a9359cec31afe3a4950bb9a3a39ea",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 68207,
+        "git_blob_sha": "a87f152687da517dca2c0058576351733a0b2d6d",
+        "local_relpath": "upstream/dpm_solver_pytorch.py",
+        "upstream_path": "dpm_solver_pytorch.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "DPM-Solver: A Fast ODE Solver for Diffusion Probabilistic Models (Lu et al., NeurIPS 2022)",
+    "repo": "LuChengTHU/dpm-solver",
+    "slug": "h08_lu_dpmsolver_vp",
+    "url": "https://github.com/LuChengTHU/dpm-solver"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "af18b7263475d725ed258723e72eb80efea8f104",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 1502,
+        "git_blob_sha": "90c1c032a3c2972d6249023f7224e3cf37135bcc",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 2912,
+        "git_blob_sha": "c18e1bf12544a40ea93523b6eeaf1a2489238f1d",
+        "local_relpath": "upstream/basic_multi_task_metric.py",
+        "upstream_path": "src/basic_multi_task_metric.py"
+      }
+    ],
+    "license": "BSD-3-Clause",
+    "paper_title": "Can Robots Taste Grapes? Multi-Task Brix/Color Estimation (Smart-Agri-DIAG)",
+    "repo": "Smart-Agri-DIAG/robots-tasting-grapes",
+    "slug": "h09_smartagri_brix_loss",
+    "url": "https://github.com/Smart-Agri-DIAG/robots-tasting-grapes"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "928659e5f17c872fed96581583dc520ca1fd0769",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 1066,
+        "git_blob_sha": "5a04ded0df9995a490ac5378cc79e9481bf90ad8",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 6385,
+        "git_blob_sha": "8350be1942545da27d7eccb0a2a896ce6fb1242b",
+        "local_relpath": "upstream/distance.py",
+        "upstream_path": "npc_gzip/distance.py"
+      },
+      {
+        "bytes": 5185,
+        "git_blob_sha": "dd5c36347a9f5bd9ab3272850fdc5c277c856be7",
+        "local_relpath": "upstream/exceptions.py",
+        "upstream_path": "npc_gzip/exceptions.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "Low-Resource Text Classification with Compressors (Jiang et al., ACL 2023)",
+    "repo": "bazingagin/npc_gzip",
+    "slug": "h10_jiang_npc_gzip",
+    "url": "https://github.com/bazingagin/npc_gzip"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "817292baea75f194fb0bb8ba2aa5f947af4e45ee",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 1065,
+        "git_blob_sha": "53bc65207316ac8a78a31d1571b361584f07d922",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 2330,
+        "git_blob_sha": "762ed120bb0b4cc9a2480ed2f751309d63a866d0",
+        "local_relpath": "upstream/gpt2_pico.py",
+        "upstream_path": "gpt2_pico.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "picoGPT: Minimal NumPy GPT-2 Transformer Implementation (Mody, 2023)",
+    "repo": "jaymody/picoGPT",
+    "slug": "h11_mody_picogpt",
+    "url": "https://github.com/jaymody/picoGPT"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "df08c6d49dda9c8588f006d576ca74f5cfeb3cb1",
+    "domain": "econometrics",
+    "files": [
+      {
+        "bytes": 11357,
+        "git_blob_sha": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 17102,
+        "git_blob_sha": "9ac7e24e021353a769c7c4aaa98013097fb68e30",
+        "local_relpath": "upstream/analyze_repos.py",
+        "upstream_path": "scripts/analyze_repos.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "Speed at the Cost of Quality: Cursor AI Empirical Panel Study (He et al., MSR 2026)",
+    "repo": "hehao98/CursorStudy",
+    "slug": "h12_he_cursor_study",
+    "url": "https://github.com/hehao98/CursorStudy"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "f7ab5215e69b1a32e9e289159d2fd55d078fa051",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 1074,
+        "git_blob_sha": "ce4c15e2ac82dfdea44edeb1a802804949d5e5eb",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 5780,
+        "git_blob_sha": "9c13cba39e70ff19b115b5689e1e7bac3dd911e4",
+        "local_relpath": "upstream/KAN.py",
+        "upstream_path": "KAN.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "Wav-KAN: Wavelet Kolmogorov-Arnold Networks (Bozorgasl & Chen, 2024)",
+    "repo": "zavareh1/Wav-KAN",
+    "slug": "h13_zavareh_wavkan",
+    "url": "https://github.com/zavareh1/Wav-KAN"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "f219cdb7559b22a4adf0c0f92533f2f3940b9bc6",
+    "domain": "econometrics",
+    "files": [
+      {
+        "bytes": 1111,
+        "git_blob_sha": "fa86b95d11f43c663035060112f6660ba14fc72b",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE.txt"
+      },
+      {
+        "bytes": 20745,
+        "git_blob_sha": "c518404b19338636ca72a71580da8cb7077f164a",
+        "local_relpath": "upstream/stochastic_growth_pytorch.py",
+        "upstream_path": "stochastic_growth_pytorch.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "Taming the Curse of Dimensionality in Quantitative Economics (Fernandez-Villaverde, Nuno, Perla)",
+    "repo": "HighDimensionalEconLab/taming",
+    "slug": "h14_villaverde_taming",
+    "url": "https://github.com/HighDimensionalEconLab/taming"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "c4421fcec275c8f4cc5c1e93bebb961b212067ae",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 1239,
+        "git_blob_sha": "b7f45c563725335d49f91d97d4cf418241bf1f63",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 12114,
+        "git_blob_sha": "9cbddd1b05765974263e5721227e6c2d281eeec5",
+        "local_relpath": "upstream/stlsq.py",
+        "upstream_path": "pysindy/optimizers/stlsq.py"
+      },
+      {
+        "bytes": 16318,
+        "git_blob_sha": "40afe457dcd875e02bb06caf5591373cc60bb4b7",
+        "local_relpath": "upstream/base.py",
+        "upstream_path": "pysindy/optimizers/base.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "PySINDy: Official Sparse Identification of Nonlinear Dynamics (de Silva, Brunton, Kutz, JOSS)",
+    "repo": "dynamicslab/pysindy",
+    "slug": "h15_brunton_pysindy",
+    "url": "https://github.com/dynamicslab/pysindy"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "104d7f79eb9a386b5efae3f148365cf777d3f7fb",
+    "domain": "econometrics",
+    "files": [
+      {
+        "bytes": 1074,
+        "git_blob_sha": "4ae0fecb59db4f055d253f25221647cd92cafcdb",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 27008,
+        "git_blob_sha": "179e4b446fab3414b26ba647a2df3bf6972a8279",
+        "local_relpath": "upstream/_dr_scores.py",
+        "upstream_path": "diff_diff/_dr_scores.py"
+      },
+      {
+        "bytes": 267386,
+        "git_blob_sha": "72394f9cd735e2084f8f10f31b5abfa94dd6b6d7",
+        "local_relpath": "upstream/linalg.py",
+        "upstream_path": "diff_diff/linalg.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "Doubly-Robust Difference-in-Differences Scores (diff-diff / Sant'Anna & Zhao 2020)",
+    "repo": "igerber/diff-diff",
+    "slug": "h16_gerber_diffdiff_dr",
+    "url": "https://github.com/igerber/diff-diff"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "bfcd98e1fe17b2d17817fc0a68796ac3ff219955",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 1068,
+        "git_blob_sha": "7a0a000ba7fc0e5dcdaf653b8f38d4a898ef5479",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 14538,
+        "git_blob_sha": "2ea2687c5fdce48e2f130f3f9ab1c58025849b75",
+        "local_relpath": "upstream/scoring.py",
+        "upstream_path": "bm25s/scoring.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "BM25S: Orders of Magnitude Faster Lexical Search via Eager Sparse Scoring (Lu, 2024)",
+    "repo": "xhluca/bm25s",
+    "slug": "h17_lu_bm25s_scoring",
+    "url": "https://github.com/xhluca/bm25s"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "d77ef50a2e7ecdd4f3354148205666970ba809b6",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 1069,
+        "git_blob_sha": "0ed54881e6f800f063178176d408f7ec815d77dd",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 1241,
+        "git_blob_sha": "79bc5b62cf2d4239c998b02eb4cb1f1bff7ebbb3",
+        "local_relpath": "upstream/coral_pytorch.py",
+        "upstream_path": "code/distance/coral_pytorch.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "Deep CORAL: Correlation Alignment for Deep Domain Adaptation (TransferLearning Library)",
+    "repo": "jindongwang/transferlearning",
+    "slug": "h18_wang_transfer_coral",
+    "url": "https://github.com/jindongwang/transferlearning"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "37baab71b9abea1b76ab957409a1cc2fbfba8a26",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 1081,
+        "git_blob_sha": "3d89960112452062baf36bb13d43a92028fc0f0e",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 14686,
+        "git_blob_sha": "83ee22dc07707fd9cb62eb3215c1c1e4b150b5c9",
+        "local_relpath": "upstream/model.py",
+        "upstream_path": "mingpt/model.py"
+      },
+      {
+        "bytes": 3596,
+        "git_blob_sha": "af864ecbd61b73659731b2cc762802fce097a981",
+        "local_relpath": "upstream/utils.py",
+        "upstream_path": "mingpt/utils.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "minGPT: Minimal PyTorch Causal Transformer Reference (Karpathy)",
+    "repo": "karpathy/minGPT",
+    "slug": "h19_karpathy_mingpt",
+    "url": "https://github.com/karpathy/minGPT"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "c4593f060e6a368d7bb5af5273b8e42810cdef90",
+    "domain": "machine_learning",
+    "files": [
+      {
+        "bytes": 1141,
+        "git_blob_sha": "9e841e7a26e4eb057b24511e7b92d42b257a80e5",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE.md"
+      },
+      {
+        "bytes": 12651,
+        "git_blob_sha": "637865600fc9afbf76831e99e3d71eaca6871bda",
+        "local_relpath": "upstream/layers.py",
+        "upstream_path": "loralib/layers.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "LoRA: Low-Rank Adaptation of Large Language Models (Hu et al., ICLR 2022)",
+    "repo": "microsoft/LoRA",
+    "slug": "h20_hu_lora_linear",
+    "url": "https://github.com/microsoft/LoRA"
+  }
+]

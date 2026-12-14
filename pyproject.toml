@@ -29,6 +29,11 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "F", "I", "W", "UP", "B"]
 
+[tool.ruff.lint.per-file-ignores]
+"tools/fetch_real40_upstream.py" = ["E501"]
+"tools/materialize_real40.py" = ["E501"]
+"tools/run_real40.py" = ["E501"]
+
 [tool.mypy]
 python_version = "3.12"
 strict = true

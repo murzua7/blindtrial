@@ -257,7 +257,8 @@ def _collect_blackbox_card(
             "    )\n"
             "    if p.returncode != 0:\n"
             "        raise RuntimeError(p.stderr[:200])\n"
-            "    print(op.read_text(encoding='utf-8').strip())\n"
+            "    raw_m = json.loads(op.read_text(encoding='utf-8'))\n"
+            "    print(json.dumps(raw_m, sort_keys=True))\n"
             "sys.exit(0)\n"
         ),
     )

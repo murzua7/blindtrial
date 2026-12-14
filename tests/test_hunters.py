@@ -280,3 +280,41 @@ def test_h10_min_probes_anti_rationalization_switch_and_zero_nesting(tmp_path: P
     assert out_on.status == VerdictStatus.PASS
     assert out_on.turns_used == 3
     assert any("refused premature stop" in h for h in out_on.history)
+
+
+def test_collect_blackbox_card_handles_pretty_printed_json(tmp_path: Path) -> None:
+    """Real research pipelines emitting indented multi-line JSON must parse cleanly in H08 card."""
+    from blindtrial.auditors.hunters import _collect_blackbox_card
+    from blindtrial.spec import DomainKind, ExperimentContract
+
+    repo = tmp_path / "pretty_repo"
+    repo.mkdir()
+    (repo / "data.csv").write_text("x\n1.0\n2.0\n", encoding="utf-8")
+    (repo / "run.py").write_text(
+        "import argparse, json\n"
+        "from pathlib import Path\n"
+        "ap = argparse.ArgumentParser()\n"
+        "ap.add_argument('--data')\n"
+        "ap.add_argument('--out')\n"
+        "ap.add_argument('--seed', type=int, default=0)\n"
+        "a = ap.parse_args()\n"
+        "Path(a.out).write_text(json.dumps({'score': 1.25, 'n': 2.0}, indent=2) + '\\n')\n",
+        encoding="utf-8",
+    )
+    contract = ExperimentContract(
+        name="pretty_json_test",
+        domain=DomainKind.MACHINE_LEARNING,
+        methods_summary="Pretty-printed JSON smoke test.",
+        primary_metric="score",
+    )
+    card_text, _ = _collect_blackbox_card(
+        repo,
+        contract,
+        script_relpath="run.py",
+        data_relpath="data.csv",
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        opaque_target=False,
+    )
+    card = json.loads(card_text)
+    assert card["baseline_metrics"] == {"n": 2.0, "score": 1.25}

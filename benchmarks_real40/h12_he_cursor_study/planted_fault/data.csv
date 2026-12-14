@@ -1,0 +1,13 @@
+commit_date,path
+2024-06-03,.cursorrules
+2024-06-10,.cursorignore
+2024-06-12,src/main.py
+2024-06-15,.cursor/rules/style.mdc
+2024-06-20,docs/cursor_guide.md
+2024-07-02,app/.cursorignore
+2024-07-08,sub/.cursor/config.json
+2024-07-14,README.md
+2024-07-18,pkg/.cursorignore
+2024-07-22,tests/test_cursor.py
+2024-08-01,.cursorrules
+2024-08-05,nested/.cursorignore
