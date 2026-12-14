@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from blindtrial import __version__
 from blindtrial.auditors.client import ModelClient
@@ -137,6 +138,7 @@ class BenchmarkComparisonReport:
     pass_h03_context_to_h08: bool = False
     calibrated_null_guard: bool = False
     prompt_version: str = "v0.2"
+    opaque_broker_receipts_verified: int = 0
     complementarity_matrix: dict[str, dict[str, int]] = field(default_factory=dict)
     unique_kills_over_h03: dict[str, list[str]] = field(default_factory=dict)
 
@@ -321,6 +323,7 @@ def _run_single_arm_on_repo(
     pass_h03_context_to_h08: bool = False,
     h08_min_probes_before_stop: int = 1,
     h08_min_distinct_classes_before_stop: int = 1,
+    h10_min_probes_before_stop: int = 0,
     fail_loud_on_zero_valid_probes: bool,
     prompt_version: str,
 ) -> AuditorOutcome:
@@ -337,7 +340,7 @@ def _run_single_arm_on_repo(
     if client is None:
         raise ValueError(f"Arm {arm_name!r} requires a ModelClient instance")
     if arm_name == "H02_differential":
-        h02_cap = 3 if prompt_version == "v0.4" else 2
+        h02_cap = 3 if prompt_version in {"v0.4", "v0.5"} else 2
         return run_differential_auditor(
             repo_dir,
             pair.contract,
@@ -394,6 +397,7 @@ def _run_single_arm_on_repo(
             script_relpath=pair.fault_case.script_relpath,
             data_relpath=pair.fault_case.data_relpath,
             max_turns=min(max_turns, 3),
+            min_probes_before_stop=h10_min_probes_before_stop,
             preferred_backend=preferred_backend,
             strict_isolation=strict_isolation,
             require_target_execution=require_target_execution,
@@ -467,6 +471,7 @@ def compare_auditors(
     pass_h03_context_to_h08: bool = False,
     h08_min_probes_before_stop: int = 1,
     h08_min_distinct_classes_before_stop: int = 1,
+    h10_min_probes_before_stop: int = 0,
     fail_loud_on_zero_valid_probes: bool = False,
     calibrated_null_guard: bool = False,
     check_witness_discriminability: bool = False,
@@ -538,6 +543,7 @@ def compare_auditors(
                     pass_h03_context_to_h08=pass_h03_context_to_h08,
                     h08_min_probes_before_stop=h08_min_probes_before_stop,
                     h08_min_distinct_classes_before_stop=h08_min_distinct_classes_before_stop,
+                    h10_min_probes_before_stop=h10_min_probes_before_stop,
                     fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
                     prompt_version=prompt_version,
                 )
@@ -661,6 +667,14 @@ def compare_auditors(
         for arm_name, repos in killed_repos_by_arm.items()
         if arm_name != "H03_probes"
     }
+    opaque_receipts_cnt = 0
+    if opaque_target:
+        for arm_res in arm_results:
+            if arm_res.arm_name == "baseline_llm_judge":
+                continue
+            for v in arm_res.verdicts:
+                if v.status == VerdictStatus.CONVICT.value and (v.target_invocations or 0) >= 1:
+                    opaque_receipts_cnt += 1
 
     git_sha, git_dirty = _detect_git_provenance()
     iso_label = "strict_container" if strict_isolation else "subprocess_clean"
@@ -689,6 +703,74 @@ def compare_auditors(
         pass_h03_context_to_h08=pass_h03_context_to_h08,
         calibrated_null_guard=calibrated_null_guard,
         prompt_version=prompt_version,
+        opaque_broker_receipts_verified=opaque_receipts_cnt,
         complementarity_matrix=complementarity,
         unique_kills_over_h03=unique_over_h03,
     )
+
+
+def compute_cross_vendor_blindness(
+    report_a: dict[str, Any],
+    report_b: dict[str, Any],
+) -> dict[str, Any]:
+    """Measure per-arm agreement, unique kills, and shared-model blindness across two vendors."""
+    arms_a = {str(a["arm_name"]): a for a in report_a.get("arms", []) if isinstance(a, dict)}
+    arms_b = {str(a["arm_name"]): a for a in report_b.get("arms", []) if isinstance(a, dict)}
+    shared_arms = [name for name in arms_a if name in arms_b]
+    per_arm: dict[str, dict[str, Any]] = {}
+
+    for arm_name in shared_arms:
+        va = arms_a[arm_name].get("verdicts", [])
+        vb = arms_b[arm_name].get("verdicts", [])
+        faults_a = {str(v["repo_name"]) for v in va if v.get("is_buggy") is True}
+        faults_b = {str(v["repo_name"]) for v in vb if v.get("is_buggy") is True}
+        all_faults = sorted(faults_a & faults_b)
+        n = len(all_faults)
+        if n == 0:
+            continue
+        ka = {
+            str(v["repo_name"])
+            for v in va
+            if v.get("is_buggy") is True
+            and v.get("status") == "convict"
+            and v.get("discriminates_clean_twin") is not False
+        }
+        kb = {
+            str(v["repo_name"])
+            for v in vb
+            if v.get("is_buggy") is True
+            and v.get("status") == "convict"
+            and v.get("discriminates_clean_twin") is not False
+        }
+        f_set = set(all_faults)
+        ka &= f_set
+        kb &= f_set
+        both = sorted(ka & kb)
+        only_a = sorted(ka - kb)
+        only_b = sorted(kb - ka)
+        neither = sorted(f_set - (ka | kb))
+        n11, n10, n01, n00 = len(both), len(only_a), len(only_b), len(neither)
+        p_o = (n11 + n00) / n
+        p_a = (n11 + n10) / n
+        p_b = (n11 + n01) / n
+        p_e = p_a * p_b + (1.0 - p_a) * (1.0 - p_b)
+        kappa = 1.0 if abs(1.0 - p_e) < 1e-12 else (p_o - p_e) / (1.0 - p_e)
+        per_arm[arm_name] = {
+            "total_faults": n,
+            "vendor_a_kills": len(ka),
+            "vendor_b_kills": len(kb),
+            "joint_kills": n11,
+            "union_kills": len(ka | kb),
+            "only_vendor_a": only_a,
+            "only_vendor_b": only_b,
+            "shared_misses": neither,
+            "observed_agreement": round(p_o, 4),
+            "cohens_kappa": round(kappa, 4),
+        }
+
+    return {
+        "vendor_a": f"{report_a.get('provider', '?')}:{report_a.get('model_name', '?')}",
+        "vendor_b": f"{report_b.get('provider', '?')}:{report_b.get('model_name', '?')}",
+        "bank_name": str(report_a.get("bank_name", "")),
+        "arms": per_arm,
+    }

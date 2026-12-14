@@ -33,6 +33,16 @@ def _positive_finite_float(raw: str) -> float:
     return val
 
 
+def _non_negative_int(raw: str) -> int:
+    try:
+        val = int(raw)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"Expected integer >= 0, got {raw!r}") from exc
+    if val < 0:
+        raise argparse.ArgumentTypeError(f"Expected integer >= 0, got {raw!r}")
+    return val
+
+
 def _positive_int(raw: str) -> int:
     try:
         val = int(raw)
@@ -49,8 +59,10 @@ def check_look_budget(
     bank_name: str,
     round_name: str,
     look_id: str,
+    tag: str = "sighted",
+    allow_post_edit_blind: bool = False,
 ) -> None:
-    """Enforce RMI checking look-budget caps before launching compute (raises ValueError)."""
+    """Enforce RMI checking look-budget caps and blind/sighted tag discipline before compute."""
     if bank_name != "checking_18":
         return
     clean_look_id = look_id.strip()
@@ -69,6 +81,11 @@ def check_look_budget(
     if len(chk_rows) >= MAX_CHECKING_LOOKS_TOTAL:
         raise ValueError(
             f"Total checking look cap ({MAX_CHECKING_LOOKS_TOTAL}) reached ({len(chk_rows)} spent)"
+        )
+    if tag.strip().lower() == "blind" and len(chk_rows) >= 1 and not allow_post_edit_blind:
+        raise ValueError(
+            f"Refusing --tag blind after {len(chk_rows)} prior checking_18 look(s) in "
+            f"{ledger_path}; pass --tag sighted (or explicit --allow-post-edit-blind)"
         )
     if round_name.strip():
         rnd_cnt = sum(
@@ -152,6 +169,7 @@ def _cmd_verify_witness(args: argparse.Namespace) -> int:
         parallel_double_replay=args.parallel_double_replay,
         require_target_execution=args.require_target_execution,
         opaque_target=args.opaque_target,
+        require_digest_pin=args.require_digest_pin,
     )
     print(json.dumps(asdict(verdict), indent=2, sort_keys=True, allow_nan=False))
     if verdict.status == VerdictStatus.PASS:
@@ -180,6 +198,8 @@ def _cmd_compare(args: argparse.Namespace) -> int:
                 bank_name=args.bank,
                 round_name=args.round_name,
                 look_id=args.look_id,
+                tag=args.tag,
+                allow_post_edit_blind=args.allow_post_edit_blind,
             )
         except ValueError as exc:
             raise SystemExit(f"Look-budget custody gate blocked run: {exc}") from exc
@@ -223,6 +243,7 @@ def _cmd_compare(args: argparse.Namespace) -> int:
             pass_h03_context_to_h08=args.pass_h03_context_to_h08,
             h08_min_probes_before_stop=args.h08_min_probes,
             h08_min_distinct_classes_before_stop=args.h08_min_classes,
+            h10_min_probes_before_stop=args.h10_min_probes,
             fail_loud_on_zero_valid_probes=args.fail_loud_on_zero_valid_probes,
             calibrated_null_guard=args.calibrated_null_guard,
             check_witness_discriminability=args.check_discriminability,
@@ -270,6 +291,7 @@ def build_parser() -> argparse.ArgumentParser:
     vw.add_argument("--require-target-execution", action="store_true")
     vw.add_argument("--opaque-target", action="store_true")
     vw.add_argument("--parallel-double-replay", action="store_true")
+    vw.add_argument("--require-digest-pin", action="store_true")
     vw.add_argument("--allow-subprocess-clean", action="store_true")
     vw.set_defaults(func=_cmd_verify_witness)
 
@@ -286,7 +308,7 @@ def build_parser() -> argparse.ArgumentParser:
     cmp_p.add_argument(
         "--provider",
         default=None,
-        help="Model provider: cli:claude, cli:gemini, cli:codex, anthropic, openai, or gemini.",
+        help="Provider: cli:claude, cli:gemini, cli:codex, cli:agy, anthropic, openai, gemini.",
     )
     cmp_p.add_argument("--model", default=None, help="Optional model override for the provider.")
     cmp_p.add_argument(
@@ -308,11 +330,15 @@ def build_parser() -> argparse.ArgumentParser:
     cmp_p.add_argument("--pass-h03-context-to-h08", action="store_true")
     cmp_p.add_argument("--h08-min-probes", type=_positive_int, default=1)
     cmp_p.add_argument("--h08-min-classes", type=_positive_int, default=1)
+    cmp_p.add_argument("--h10-min-probes", type=_non_negative_int, default=0)
     cmp_p.add_argument("--fail-loud-on-zero-valid-probes", action="store_true")
     cmp_p.add_argument("--calibrated-null-guard", action="store_true")
     cmp_p.add_argument("--check-discriminability", action="store_true")
-    cmp_p.add_argument("--prompt-version", default="v0.2", choices=("v0.2", "v0.3", "v0.4"))
+    cmp_p.add_argument(
+        "--prompt-version", default="v0.2", choices=("v0.2", "v0.3", "v0.4", "v0.5")
+    )
     cmp_p.add_argument("--enforce-look-budget", action="store_true")
+    cmp_p.add_argument("--allow-post-edit-blind", action="store_true")
     cmp_p.add_argument("--ledger-path", default=None)
     cmp_p.add_argument("--round-name", default="")
     cmp_p.add_argument("--look-id", default="")

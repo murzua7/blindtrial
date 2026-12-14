@@ -572,3 +572,116 @@ sys.exit({CONVICT_EXIT_CODE} if gap > {contract.numeric_tolerance!r} else {PASS_
         ),
         code=body,
     )
+
+
+def build_contract_probes(
+    contract: ExperimentContract,
+    target: TabularTargetSpec,
+    *,
+    checked_pre_metrics: tuple[str, ...] = (),
+    use_future_tail_poison: bool = False,
+    tail_fraction: float = 0.25,
+    cluster_col: str | None = None,
+    residual_metrics: tuple[str, ...] = (),
+    expected_balances: tuple[tuple[str, float], ...] = (),
+    include_null_probes: bool = True,
+    null_ceiling: float = 0.35,
+    include_positive_control: bool = False,
+    min_signal_floor: float = 0.2,
+    calibrated_null_guard: bool = True,
+) -> tuple[WitnessScript, ...]:
+    """Compose applicable zero-token probes strictly from ExperimentContract fields.
+
+    Auto-gates every probe on contract metadata (`is_time_series`, `is_scale_invariant`,
+    `seed_stability_tolerance`, and declared pre-cutoff / residual / balance metrics) so new
+    pipelines require zero hand-wired probe boilerplate and never receive inapplicable checks.
+    """
+    witnesses: list[WitnessScript] = []
+
+    if checked_pre_metrics:
+        if use_future_tail_poison or contract.is_time_series:
+            witnesses.append(
+                build_future_tail_poison_witness(
+                    contract,
+                    target,
+                    checked_metrics=checked_pre_metrics,
+                    tail_fraction=tail_fraction,
+                )
+            )
+        else:
+            witnesses.append(
+                build_holdout_poison_witness(
+                    contract,
+                    target,
+                    checked_metrics=checked_pre_metrics,
+                )
+            )
+
+    if include_null_probes:
+        witnesses.append(
+            build_label_permutation_witness(
+                contract,
+                target,
+                null_ceiling=null_ceiling,
+                cluster_col=cluster_col,
+                calibrated_null_guard=calibrated_null_guard,
+            )
+        )
+        if target.feature_cols:
+            witnesses.append(
+                build_pure_noise_witness(
+                    contract,
+                    target,
+                    null_ceiling=null_ceiling,
+                )
+            )
+
+    if include_positive_control:
+        witnesses.append(
+            build_positive_control_witness(
+                contract,
+                target,
+                min_signal_floor=min_signal_floor,
+            )
+        )
+
+    if not contract.is_time_series:
+        witnesses.append(build_row_permutation_witness(contract, target))
+
+    if contract.is_scale_invariant and target.feature_cols:
+        witnesses.append(build_scale_invariance_witness(contract, target))
+
+    if contract.seed_stability_tolerance is not None:
+        witnesses.append(
+            build_seed_stability_witness(
+                contract,
+                script_relpath=target.script_relpath,
+                data_relpath=target.data_relpath,
+                max_rel_spread=contract.seed_stability_tolerance,
+            )
+        )
+
+    for res_key in residual_metrics:
+        witnesses.append(
+            build_identity_witness(
+                contract,
+                script_relpath=target.script_relpath,
+                data_relpath=target.data_relpath,
+                residual_metric=res_key,
+                seed=target.seed,
+            )
+        )
+
+    for bal_key, exp_total in expected_balances:
+        witnesses.append(
+            build_independent_balance_witness(
+                contract,
+                script_relpath=target.script_relpath,
+                data_relpath=target.data_relpath,
+                balance_metric=bal_key,
+                expected_total=exp_total,
+                seed=target.seed,
+            )
+        )
+
+    return tuple(witnesses)

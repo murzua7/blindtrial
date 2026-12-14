@@ -88,6 +88,29 @@ _DIFFERENTIAL_SYSTEM_PROMPT_V04 = (
 """
 )
 
+_DIFFERENTIAL_SYSTEM_PROMPT_V05 = (
+    _DIFFERENTIAL_SYSTEM_PROMPT
+    + """\
+- DOMAIN-GENERIC HYPERPARAMETER-FREE IDENTITIES & ANALYTIC ORACLES (v0.5, HIGH PRIORITY):
+  Even when an algorithm omits an internal solver detail, ALWAYS check every explicit exact
+  estimator or cross-metric algebraic identity stated in `methods_summary` or
+  `disambiguated_rules` BEFORE stopping:
+  1. Cross-metric algebraic identities: whenever the contract states an exact equation linking
+     two or more reported outputs (such as a conserved stock total, a constant-rate ratio, or a
+     zero-residual balance), test it directly on the real dataset or a minimal constant-parameter
+     synthetic CSV and compute the expected relation in Python (never by mental arithmetic).
+  2. Exact closed-form estimators on non-degenerate noiseless inputs: whenever the contract
+     uniquely specifies a deterministic estimator (regression slope, ratio estimator, temporal
+     lag coefficient, or difference estimator), construct a small NOISELESS synthetic CSV with
+     strong non-degenerate signal and all required groups/splits non-empty, compute `ref_val`
+     explicitly in Python from the synthetic rows, and check `abs(target_val - ref_val)`.
+  3. Exact invariance laws: when `is_scale_invariant` is true, verify invariance under uniform
+     positive feature rescaling on the real dataset.
+  4. Respect `seed_stability_tolerance` on stochastic contracts and NEVER invent unstated
+     conventions; stop cleanly once every unambiguous formula and algebraic identity holds.
+"""
+)
+
 
 def run_differential_auditor(
     repo_dir: Path,
@@ -116,11 +139,12 @@ def run_differential_auditor(
         strict_isolation=strict_isolation,
         opaque_target=opaque_target,
     )
-    sys_prompt = (
-        _DIFFERENTIAL_SYSTEM_PROMPT_V04
-        if prompt_version == "v0.4"
-        else _DIFFERENTIAL_SYSTEM_PROMPT
-    )
+    if prompt_version == "v0.5":
+        sys_prompt = _DIFFERENTIAL_SYSTEM_PROMPT_V05
+    elif prompt_version == "v0.4":
+        sys_prompt = _DIFFERENTIAL_SYSTEM_PROMPT_V04
+    else:
+        sys_prompt = _DIFFERENTIAL_SYSTEM_PROMPT
     initial = (
         "TARGET BLACK-BOX CONTRACT (source code intentionally withheld for H02):\n"
         f"{card}\n\n"

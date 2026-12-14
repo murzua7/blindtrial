@@ -342,3 +342,60 @@ def test_new_probes_convict_scale_seed_future_tail_and_independent_balance_fault
         strict_isolation=False,
     )
     assert v_row.status == VerdictStatus.CONVICT
+
+
+def test_build_contract_probes_auto_gating_and_zero_fp(tmp_path: Path) -> None:
+    from blindtrial.probes import build_contract_probes
+
+    pairs = materialize_starter_benchmark(tmp_path / "b6", calibrated_null_guard=True)
+    ml_pair = pairs[0]
+    spec = TabularTargetSpec(
+        script_relpath=ml_pair.fault_case.script_relpath,
+        data_relpath=ml_pair.fault_case.data_relpath,
+        target_col="y",
+        feature_cols=("x0", "x1"),
+    )
+    # Non-time-series, scale-invariant starter ML contract auto-emits holdout + row + scale
+    ws = build_contract_probes(
+        ml_pair.contract,
+        spec,
+        checked_pre_metrics=("w0",),
+        include_null_probes=True,
+    )
+    names = [w.name for w in ws]
+    assert any(n.startswith("holdout_poison_") for n in names)
+    assert any(n.startswith("row_permutation_") for n in names)
+    assert any(n.startswith("scale_invariance_") for n in names)
+    assert not any(n.startswith("seed_stability_") for n in names)
+
+    # Non-scale-invariant contract excludes scale_invariance cleanly
+    c_noscale = ExperimentContract("ns", DomainKind.MACHINE_LEARNING, "m", "r2")
+    ws_ns = build_contract_probes(c_noscale, spec, include_null_probes=False)
+    assert not any(w.name.startswith("scale_invariance_") for w in ws_ns)
+
+    # Time-series + scale-invariant + stochastic contract gates out row_permutation cleanly
+    c_ts = ExperimentContract(
+        name="ts_scale",
+        domain=DomainKind.ECONOMETRICS,
+        methods_summary="Scale-invariant time-series model.",
+        primary_metric="beta",
+        is_time_series=True,
+        is_scale_invariant=True,
+        seed_stability_tolerance=0.25,
+    )
+    ws_ts = build_contract_probes(
+        c_ts,
+        spec,
+        checked_pre_metrics=("early_beta",),
+        use_future_tail_poison=True,
+        residual_metrics=("gap",),
+        expected_balances=(("stock", 100.0),),
+        include_null_probes=False,
+    )
+    ts_names = [w.name for w in ws_ts]
+    assert any(n.startswith("future_tail_poison_") for n in ts_names)
+    assert any(n.startswith("scale_invariance_") for n in ts_names)
+    assert any(n.startswith("seed_stability_") for n in ts_names)
+    assert any(n.startswith("identity_") for n in ts_names)
+    assert any(n.startswith("balance_") for n in ts_names)
+    assert not any(n.startswith("row_permutation_") for n in ts_names)

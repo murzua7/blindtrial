@@ -493,6 +493,60 @@ def _parse_gemini_cli_json(raw: str) -> tuple[str, int, int]:
     return text, in_tok, out_tok
 
 
+def _parse_agy_stream_json(raw: str) -> tuple[str, int, int]:
+    """Parse `agy --output-format stream-json` strictly, refusing any tool step or multi-turn."""
+    allowed_step_types = {"user_input", "system_message", "agent_response", "thought", "thinking"}
+    result_obj: dict[str, Any] | None = None
+    for line in raw.splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        try:
+            ev = json.loads(s)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(f"Malformed stream-json line from headless agy: {exc}") from exc
+        if not isinstance(ev, dict):
+            raise RuntimeError("Non-object event in headless agy stream-json output")
+        etype = ev.get("event")
+        if etype == "step_update":
+            su = ev.get("step_update")
+            if not isinstance(su, dict):
+                raise RuntimeError("Malformed step_update in headless agy stream-json")
+            st = str(su.get("step_type", "")).strip()
+            if not st or st not in allowed_step_types:
+                raise RuntimeError(
+                    f"Headless agy executed forbidden tool/non-text step_type={st!r} "
+                    "during zero-tool completion"
+                )
+        elif etype == "error":
+            raise RuntimeError(f"Headless agy reported error event: {str(ev)[:240]}")
+        elif etype == "result":
+            res = ev.get("result")
+            if not isinstance(res, dict):
+                raise RuntimeError("Malformed result payload in headless agy stream-json")
+            result_obj = res
+
+    if result_obj is None:
+        raise RuntimeError("Headless agy stream-json missing terminal 'result' event")
+    status = str(result_obj.get("status", "")).upper()
+    if status != "SUCCESS":
+        raise RuntimeError(f"Headless agy returned non-SUCCESS status={status!r}")
+    num_turns = result_obj.get("num_turns")
+    if isinstance(num_turns, bool) or not isinstance(num_turns, int) or num_turns != 1:
+        raise RuntimeError(
+            f"Headless agy required num_turns==1 for zero-tool purity, got {num_turns!r}"
+        )
+    usage = result_obj.get("usage")
+    if not isinstance(usage, dict):
+        raise RuntimeError("Headless agy result missing required 'usage' object")
+    in_tok = int(usage.get("input_tokens") or 0)
+    out_tok = int(usage.get("output_tokens") or 0)
+    text = str(result_obj.get("response", ""))
+    if not text.strip():
+        raise RuntimeError("Headless agy returned empty response")
+    return text, in_tok, out_tok
+
+
 def _scrubbed_cli_env(tool: str) -> dict[str, str]:
     """Forward only safe runtime/auth env vars to headless CLIs; strip unrelated secrets & PWD."""
     allowed_exact = {
@@ -515,6 +569,8 @@ def _scrubbed_cli_env(tool: str) -> dict[str, str]:
         allowed_prefixes += ("GEMINI_",)
     elif tool == "claude":
         allowed_prefixes += ("CLAUDE_",)
+    elif tool == "agy":
+        allowed_prefixes += ("GEMINI_", "GOOGLE_", "AGY_", "ANTIGRAVITY_")
     env = {
         k: v
         for k, v in os.environ.items()
@@ -538,7 +594,7 @@ def _format_cli_error(tool: str, returncode: int, stdout: str, stderr: str) -> s
 
 
 class CliModelClient:
-    """Headless subscription CLI client (`claude`, `gemini`, or `codex`) with zero file access."""
+    """Headless subscription CLI client (`claude`, `gemini`, `codex`, `agy`), zero file access."""
 
     def __init__(
         self,
@@ -547,8 +603,10 @@ class CliModelClient:
         model: str | None = None,
         timeout_seconds: float = 180.0,
     ) -> None:
-        if tool not in {"claude", "gemini", "codex"}:
-            raise ValueError(f"Unsupported CLI tool {tool!r}; expected claude, gemini, or codex")
+        if tool not in {"claude", "gemini", "codex", "agy"}:
+            raise ValueError(
+                f"Unsupported CLI tool {tool!r}; expected claude, gemini, codex, or agy"
+            )
         self.tool = tool
         self.model = model
         self.timeout_seconds = _validate_timeout(timeout_seconds)
@@ -593,6 +651,30 @@ class CliModelClient:
                 if self.model:
                     cmd.extend(["-m", self.model])
                 stdin_text = f"SYSTEM INSTRUCTIONS:\n{system}\n\nUSER PROMPT:\n{user}"
+            elif self.tool == "agy":
+                prompt_text = (
+                    "EXECUTION MODEL: Return your JSON object directly in your reply without "
+                    "calling ANY tool, shell command, or file reader; the BlindTrial container "
+                    "harness will execute any Python witness script you return in the JSON "
+                    "'code' field.\n\n"
+                    f"SYSTEM INSTRUCTIONS:\n{system}\n\nUSER PROMPT:\n{user}"
+                )
+                cmd = [
+                    binary,
+                    "-p",
+                    prompt_text,
+                    "--output-format",
+                    "stream-json",
+                    "--disable-slash-commands",
+                    "--sandbox",
+                    "--mode",
+                    "plan",
+                    "--print-timeout",
+                    f"{max(10, int(self.timeout_seconds))}s",
+                ]
+                if self.model:
+                    cmd.extend(["--model", self.model])
+                stdin_text = ""
             else:
                 cmd = [
                     binary,
@@ -648,6 +730,8 @@ class CliModelClient:
             text, in_tok, out_tok = _parse_codex_jsonl(raw)
         elif self.tool == "claude":
             text, in_tok, out_tok = _parse_claude_json(raw)
+        elif self.tool == "agy":
+            text, in_tok, out_tok = _parse_agy_stream_json(raw)
         else:
             text, in_tok, out_tok = _parse_gemini_cli_json(raw)
 
@@ -691,5 +775,5 @@ def build_model_client(
         )
     raise ValueError(
         f"Unsupported provider {provider!r}; expected cli:claude, cli:gemini, cli:codex, "
-        "anthropic, openai, or gemini"
+        "cli:agy, anthropic, openai, or gemini"
     )

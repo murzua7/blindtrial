@@ -23,6 +23,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import secrets
 import shutil
 import socket
@@ -50,6 +51,7 @@ from blindtrial.spec import (
 CONVICT_EXIT_CODE = 42
 PASS_EXIT_CODE = 0
 DEFAULT_DOCKER_IMAGE = "python:3.12-slim"
+_DOCKER_DIGEST_PIN_RE = re.compile(r"^[^\s@]+@sha256:[0-9a-f]{64}$")
 _MAX_BROKER_FRAME_BYTES = 16 * 1024 * 1024
 
 _PERTURBATION_CLASSES: frozenset[FailureClass] = frozenset(
@@ -105,6 +107,16 @@ def _validate_timeout_seconds(timeout_seconds: float) -> float:
             f"timeout_seconds must be a positive finite number, got {timeout_seconds!r}"
         )
     return val
+
+
+def validate_docker_digest_pin(docker_image: str) -> str:
+    """Require an immutable `@sha256:<64-hex>` image digest when digest pinning is enabled."""
+    cleaned = docker_image.strip()
+    if not _DOCKER_DIGEST_PIN_RE.match(cleaned):
+        raise ValueError(
+            f"Docker image {docker_image!r} is not pinned to an immutable @sha256:<64-hex> digest"
+        )
+    return cleaned
 
 
 def _bwrap_extra_ro_binds(python_bin: str) -> list[str]:
@@ -1009,15 +1021,20 @@ def verify_witness(
     opaque_target: bool = False,
     target_script_relpath: str = "run.py",
     docker_image: str = DEFAULT_DOCKER_IMAGE,
+    require_digest_pin: bool = False,
     python_bin: str = sys.executable,
 ) -> ReplayVerdict:
     """Execute a witness in clean isolation and require deterministic replay to convict."""
     timeout_val = _validate_timeout_seconds(timeout_seconds)
+    if require_digest_pin and preferred_backend == IsolationMode.DOCKER:
+        validate_docker_digest_pin(docker_image)
     mode, net_isolated = select_backend(
         preferred_backend,
         strict_isolation=strict_isolation,
         python_bin=python_bin,
     )
+    if require_digest_pin and mode == IsolationMode.DOCKER:
+        validate_docker_digest_pin(docker_image)
     repo_hash = hash_directory(repo_dir)
     witness_hash = witness.content_hash()
 

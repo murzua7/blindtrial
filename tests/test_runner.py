@@ -341,3 +341,40 @@ def test_pass_h03_context_handoff_zero_nesting_and_unique_kills_over_h03(tmp_pat
     assert "ALREADY CLEARED BY DETERMINISTIC H03 PROBES" in c_on.prompts[0][1]
     assert rep.pass_h03_context_to_h08 is True
     assert "H03_then_H08" in rep.unique_kills_over_h03
+
+
+def test_compute_cross_vendor_blindness_and_opaque_receipts_counter() -> None:
+    from blindtrial.auditors.runner import compute_cross_vendor_blindness
+
+    def _mk_report(provider: str, model: str, kills: set[str]) -> dict[str, object]:
+        faults = ["f1", "f2", "f3", "f4"]
+        verdicts = [
+            {
+                "repo_name": f,
+                "is_buggy": True,
+                "status": "convict" if f in kills else "pass",
+                "discriminates_clean_twin": True if f in kills else None,
+            }
+            for f in faults
+        ]
+        return {
+            "provider": provider,
+            "model_name": model,
+            "bank_name": "checking_18",
+            "arms": [{"arm_name": "H03_then_H08", "verdicts": verdicts}],
+        }
+
+    ra = _mk_report("cli:codex", "codex-default", {"f1", "f2", "f3"})
+    rb = _mk_report("cli:agy", "gemini-4-hydrogen-medium", {"f1", "f2", "f4"})
+    res = compute_cross_vendor_blindness(ra, rb)
+    arm = res["arms"]["H03_then_H08"]
+    assert arm["total_faults"] == 4
+    assert arm["vendor_a_kills"] == 3
+    assert arm["vendor_b_kills"] == 3
+    assert arm["joint_kills"] == 2
+    assert arm["union_kills"] == 4
+    assert arm["only_vendor_a"] == ["f3"]
+    assert arm["only_vendor_b"] == ["f4"]
+    assert arm["shared_misses"] == []
+    assert arm["observed_agreement"] == pytest.approx(0.5)
+    assert arm["cohens_kappa"] == pytest.approx(-0.3333, abs=1e-3)

@@ -1027,27 +1027,39 @@ def verify_all(
     report_path: Path | None = None,
 ) -> list[Finding]:
     """Run all four deliverable verification families and return every mismatch."""
-    res_dir = results_dir or (root / "results" / "round_2")
-    sc_path = scorecard_path or (
-        root / "docs" / "scorecard" / "blindtrial-adversarial-scorecard.html"
+    root = root.resolve()
+
+    def _resolve_under_root(p: Path | None, default: Path) -> Path:
+        if p is None:
+            return default
+        return (root / p).resolve() if not p.is_absolute() else p.resolve()
+
+    res_dir = _resolve_under_root(results_dir, root / "results" / "round_2")
+    sc_path = _resolve_under_root(
+        scorecard_path,
+        root / "docs" / "scorecard" / "blindtrial-adversarial-scorecard.html",
     )
-    cat_path = catalogue_path or (
-        root / "docs" / "scorecard" / "blindtrial-expansion-catalogue.html"
+    cat_path = _resolve_under_root(
+        catalogue_path,
+        root / "docs" / "scorecard" / "blindtrial-expansion-catalogue.html",
     )
-    pb_path = playbook_path or (root / "docs" / "blindtrial-rounds-playbook.md")
+    pb_path = _resolve_under_root(playbook_path, root / "docs" / "blindtrial-rounds-playbook.md")
+    rep_path = (
+        _resolve_under_root(report_path, root) if report_path is not None else None
+    )
     status_path = root / "STATUS.md"
 
     req_files = [root / "README.md", status_path, pb_path, sc_path, cat_path]
     req_htmls = [sc_path, cat_path]
-    if report_path is not None:
-        req_files.append(report_path)
-        req_htmls.append(report_path)
+    if rep_path is not None:
+        req_files.append(rep_path)
+        req_htmls.append(rep_path)
 
     findings: list[Finding] = []
     _check_required_non_empty(req_files, root, findings)
     _check_em_dashes(root, findings)
     _check_html_balance(root, req_htmls, findings)
-    expected_version = _check_version_sync(root, sc_path, pb_path, report_path, findings)
+    expected_version = _check_version_sync(root, sc_path, pb_path, rep_path, findings)
     _check_scorecard_html(root, sc_path, findings)
     _check_catalogue_html(root, cat_path, findings)
     ledger_map = _check_custody(root, res_dir, findings)
@@ -1057,7 +1069,7 @@ def verify_all(
         status_path,
         pb_path,
         sc_path,
-        report_path,
+        rep_path,
         expected_version,
         ledger_map,
         findings,

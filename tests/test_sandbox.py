@@ -625,3 +625,42 @@ def test_hypothesis_container_determinism_and_host_immutability(
     assert v.status == (VerdictStatus.CONVICT if convict else VerdictStatus.PASS)
     assert math.isfinite(v.metrics["x"]) and math.isfinite(v.metrics["y"])
     assert v.metrics["x"] == float(x) and v.metrics["y"] == float(y)
+
+
+def test_docker_digest_pin_validation_and_zero_nesting(tmp_path: Path) -> None:
+    from blindtrial.sandbox import validate_docker_digest_pin
+
+    pinned = f"python:3.12-slim@sha256:{'a' * 64}"
+    assert validate_docker_digest_pin(pinned) == pinned
+    with pytest.raises(ValueError, match="sha256"):
+        validate_docker_digest_pin("python:3.12-slim")
+    with pytest.raises(ValueError, match="sha256"):
+        validate_docker_digest_pin("python@sha256:short")
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (repo / "run.py").write_text("x = 1\n", encoding="utf-8")
+    w = WitnessScript(
+        name="noop",
+        failure_class=FailureClass.IDENTITY_VIOLATION,
+        description="Noop.",
+        code='import json, sys\nprint(json.dumps({"ok": 1.0}))\nsys.exit(0)\n',
+    )
+    with pytest.raises(ValueError, match="sha256"):
+        verify_witness(
+            repo,
+            w,
+            preferred_backend=IsolationMode.DOCKER,
+            strict_isolation=True,
+            docker_image="python:3.12-slim",
+            require_digest_pin=True,
+        )
+    # Zero-nesting: require_digest_pin=False on subprocess_clean succeeds with unpinned default
+    v = verify_witness(
+        repo,
+        w,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        require_digest_pin=False,
+    )
+    assert v.status == VerdictStatus.PASS

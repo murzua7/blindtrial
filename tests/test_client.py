@@ -287,3 +287,90 @@ def test_round2_client_security_url_userinfo_env_scrub_and_strict_parsers(
     assert resp.text == '{"ok": 7}'
     assert resp.input_tokens == 40
     assert resp.output_tokens == 5
+
+
+def test_parse_agy_stream_json_valid_and_zero_tool_enforcement(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from blindtrial.auditors.client import _parse_agy_stream_json, build_model_client
+
+    good_stream = "\n".join(
+        [
+            json.dumps({"event": "init", "init": {"model": "gemini-4-hydrogen-medium"}}),
+            json.dumps({"event": "step_update", "step_update": {"step_type": "user_input"}}),
+            json.dumps({"event": "step_update", "step_update": {"step_type": "agent_response"}}),
+            json.dumps(
+                {
+                    "event": "result",
+                    "result": {
+                        "status": "SUCCESS",
+                        "response": '{"action": "stop", "reason": "ok"}',
+                        "num_turns": 1,
+                        "usage": {"input_tokens": 1200, "output_tokens": 45},
+                    },
+                }
+            ),
+        ]
+    )
+    txt, in_t, out_t = _parse_agy_stream_json(good_stream)
+    assert '"action": "stop"' in txt
+    assert in_t == 1200 and out_t == 45
+
+    # Rejects any tool step_type
+    tool_stream = "\n".join(
+        [
+            json.dumps({"event": "step_update", "step_update": {"step_type": "run_command"}}),
+            json.dumps(
+                {
+                    "event": "result",
+                    "result": {
+                        "status": "SUCCESS",
+                        "response": "{}",
+                        "num_turns": 1,
+                        "usage": {"input_tokens": 10, "output_tokens": 5},
+                    },
+                }
+            ),
+        ]
+    )
+    with pytest.raises(RuntimeError, match="forbidden tool"):
+        _parse_agy_stream_json(tool_stream)
+
+    # Rejects num_turns != 1
+    multi_turn = json.dumps(
+        {
+            "event": "result",
+            "result": {
+                "status": "SUCCESS",
+                "response": "{}",
+                "num_turns": 2,
+                "usage": {"input_tokens": 10, "output_tokens": 5},
+            },
+        }
+    )
+    with pytest.raises(RuntimeError, match="num_turns==1"):
+        _parse_agy_stream_json(multi_turn)
+
+    # Verify build_model_client + scrubbed env + CLI flags for cli:agy
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-secret")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-secret")
+    env_agy = _scrubbed_cli_env("agy")
+    assert "OPENAI_API_KEY" not in env_agy
+    assert "ANTHROPIC_API_KEY" not in env_agy
+
+    captured: dict[str, Any] = {}
+
+    def _fake_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        captured["cmd"] = cmd
+        return subprocess.CompletedProcess(cmd, 0, stdout=good_stream, stderr="")
+
+    monkeypatch.setattr("blindtrial.auditors.client.shutil.which", lambda _: "/usr/bin/agy")
+    monkeypatch.setattr("blindtrial.auditors.client.subprocess.run", _fake_run)
+    cli = build_model_client("cli:agy", model="gemini-4-hydrogen-medium")
+    assert isinstance(cli, CliModelClient)
+    resp = cli.complete("sys", "usr")
+    assert resp.provider == "cli:agy"
+    assert resp.input_tokens == 1200 and resp.output_tokens == 45
+    assert "--output-format" in captured["cmd"] and "stream-json" in captured["cmd"]
+    assert "--mode" in captured["cmd"] and "plan" in captured["cmd"]
+    assert "--sandbox" in captured["cmd"]

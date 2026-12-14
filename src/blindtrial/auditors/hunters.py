@@ -168,6 +168,37 @@ _HUNTER_SYSTEM_PROMPT_V04 = (
 """
 )
 
+_HUNTER_SYSTEM_PROMPT_V05 = (
+    _HUNTER_SYSTEM_PROMPT_V03
+    + """\
+- Domain-generic clean-twin-safe oracle & code-verified discipline (MANDATORY in v0.5):
+  * STOCHASTIC SEED STABILITY: When a contract allows Monte Carlo randomness or specifies
+    `seed_stability_tolerance`, NEVER test cross-seed equality against `numeric_tolerance`!
+    Run seeds 0..4, compute `rel_spread = (max(vals) - min(vals)) / max(abs(mean(vals)), 1e-12)`,
+    and convict ONLY when `rel_spread > seed_stability_tolerance` (or > 0.25 if stochastic
+    without an explicit bound).
+  * HOLDOUT AND FUTURE-TAIL LEAKAGE ORACLES: NEVER convict because an out-of-sample test score
+    changed after you perturbed test-set inputs or labels (any clean estimator legitimately
+    changes its held-out score when held-out inputs change!). To test train/test or pre/post
+    leakage cleanly, perturb ONLY held-out or post-cutoff rows (for instance +1e6 on held-out
+    features or late-period observations) and compare ONLY training-fitted parameters or
+    strictly pre-cutoff summary metrics, which MUST stay bit-identical on clean code.
+  * NULL-SURVIVAL AND EVALUATION-SHORTCUT ORACLES: NEVER test shortcuts by shifting held-out
+    outcomes by a constant. Use K >= 20 deterministic shuffles of the outcome or treatment column
+    (clustered at the panel unit level when a unit ID exists) with `t_stat >= 4.0` AND
+    `survival_ratio >= 0.25`, or pure-noise feature/target replacement.
+  * CODE-VERIFIED ANALYTIC EXPECTATIONS (ZERO MENTAL ARITHMETIC): Whenever you construct a
+    synthetic dataset or check an exact formula, accounting identity, or step-by-step update rule,
+    NEVER compute the expected target output in your head! Write exact Python stdlib code inside
+    your witness script to compute the reference answer directly from the synthetic input rows
+    and stated contract equations so a clean implementation is guaranteed to pass.
+  * MULTI-FAMILY COVERAGE: Systematically cover distinct untested contract failure classes
+    (pre-cutoff leakage, calibrated null survival, invariance/conservation/seed stability, and
+    exact formula or cross-metric algebraic identities) until a violation is proven or every
+    stated contract rule has been verified.
+"""
+)
+
 _PATH_SCRUB_RE = re.compile(r"/(?:tmp|work|home)/[^\s\"',:)]+")
 
 
@@ -505,8 +536,10 @@ def _select_system_prompt(prompt_version: str) -> str:
         return _HUNTER_SYSTEM_PROMPT_V03
     if prompt_version == "v0.4":
         return _HUNTER_SYSTEM_PROMPT_V04
+    if prompt_version == "v0.5":
+        return _HUNTER_SYSTEM_PROMPT_V05
     raise ValueError(
-        f"Unknown prompt_version {prompt_version!r}; expected 'v0.2', 'v0.3', or 'v0.4'"
+        f"Unknown prompt_version {prompt_version!r}; expected 'v0.2', 'v0.3', 'v0.4', or 'v0.5'"
     )
 
 
@@ -544,13 +577,27 @@ def run_blackbox_hunter(
     h03_block = ""
     if already_passed_probes:
         passed_lines = "\n".join(f"  - {p}" for p in already_passed_probes)
+        if prompt_version == "v0.5":
+            uncovered_focus = (
+                "Focus strictly on UNCOVERED contract rules above (especially exact closed-form "
+                "estimator definitions, lag or sign conventions, and hyperparameter-free "
+                "cross-metric algebraic identities stated in methods_summary or "
+                "disambiguated_rules). Compute every expected reference value directly in Python "
+                "inside your witness script. If every stated contract rule is already covered "
+                "or holds cleanly, stop without forcing a false alarm."
+            )
+        else:
+            uncovered_focus = (
+                "Focus strictly on UNCOVERED contract rules above (especially exact formula/lag "
+                "definitions, algebraic cross-metric identities like tax_pool == tax_rate * "
+                "total_volume, Wald IV ratio cov(z,y)/cov(z,d), or lag-1 AR slope). If every "
+                "stated contract rule is already covered or holds cleanly, stop without forcing "
+                "a false alarm."
+            )
         h03_block = (
             "\n\nALREADY CLEARED BY DETERMINISTIC H03 PROBES (DO NOT REPEAT THESE CHECKS):\n"
             f"{passed_lines}\n"
-            "Focus strictly on UNCOVERED contract rules above (especially exact formula/lag "
-            "definitions, algebraic cross-metric identities like tax_pool == tax_rate * "
-            "total_volume, Wald IV ratio cov(z,y)/cov(z,d), or lag-1 AR slope). If every stated "
-            "contract rule is already covered or holds cleanly, stop without forcing a false alarm."
+            f"{uncovered_focus}"
         )
     initial = (
         "TARGET BLACK-BOX SPECIFICATION (source code intentionally withheld):\n"
@@ -616,7 +663,25 @@ def run_whitebox_hunter(
         opaque_target=opaque_target,
     )
     sources = _collect_source_bundle(repo_dir)
-    if prompt_version == "v0.4":
+    if prompt_version == "v0.5":
+        wb_hint = (
+            "Audit EVERY line of source code systematically against EVERY clause in the contract "
+            "and disambiguated_rules: (a) train/test and pre/post isolation (including scalers, "
+            "standardizers, imputers, and summary statistics computed before splitting!), "
+            "(b) outcome/label/treatment integrity (shortcuts, target leaks, dropped controls), "
+            "(c) exact formulas, signs, denominators, and lag indices, and (d) conservation, "
+            "scaling, and stochastic tolerance rules. ANTI-RATIONALIZATION RULE: NEVER excuse a "
+            "suspicious preprocessing or formula step just because the code looks neat; test it "
+            "empirically with a clean container witness! CODE-VERIFIED ARITHMETIC RULE: NEVER "
+            "calculate expected outputs or step-by-step totals in your head; ALWAYS compute the "
+            "exact reference answer inside your Python witness script directly from the input "
+            "data so a clean implementation is 100% guaranteed to pass. For leakage, poison ONLY "
+            "held-out/post-cutoff rows and assert pre-cutoff or training-fitted metrics stay "
+            "invariant (NEVER compare held-out test scores). Ignore benign Monte Carlo seed "
+            "variation within seed_stability_tolerance. If Turn 1 passes despite a real bug in "
+            "source code, refine your counterexample on Turn 2 instead of quitting."
+        )
+    elif prompt_version == "v0.4":
         wb_hint = (
             "Read the source code carefully against the stated contract. If the implementation "
             "honors every stated rule (ignoring benign Monte Carlo seed noise within "

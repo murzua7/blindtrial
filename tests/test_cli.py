@@ -79,7 +79,7 @@ def test_cli_compare_checking_18_h03_emits_full_provenance_and_power(
     assert data["total_pairs"] == 12
     assert data["total_pipelines"] == 18
     assert data["max_workers"] == 4
-    assert data["package_version"] == "0.4.0"
+    assert data["package_version"] == "0.5.0"
     assert data["total_wall_seconds"] > 0.0
     cal = data["arms"][0]["calibration"]
     assert cal["killed"] == 9
@@ -141,3 +141,30 @@ def test_cli_pre_run_look_budget_custody_gate_and_error_exits(tmp_path: Path) ->
         main(["verify-witness", str(pairs[0].clean_repo), str(err_w), "--allow-subprocess-clean"])
         == 1
     )
+
+
+def test_check_look_budget_refuses_blind_after_prior_checking_look(tmp_path: Path) -> None:
+    ledger = tmp_path / "look_ledger.tsv"
+    ledger.write_text(
+        "look_id\tdate\tround\tbank\ttag\tgit_commit\tartifact_path\tpre\tobs\n"
+        "C01\t2026-12-14\tround_1\tchecking_18\tblind\tabc\tp\ta\tb\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="Refusing --tag blind"):
+        check_look_budget(
+            ledger, bank_name="checking_18", round_name="round_2", look_id="C02", tag="blind"
+        )
+    # Sighted passes cleanly, and explicit override also works
+    check_look_budget(
+        ledger, bank_name="checking_18", round_name="round_2", look_id="C02", tag="sighted"
+    )
+    check_look_budget(
+        ledger,
+        bank_name="checking_18",
+        round_name="round_2",
+        look_id="C02",
+        tag="blind",
+        allow_post_edit_blind=True,
+    )
+    with pytest.raises(SystemExit):
+        main(["compare", "--arms", "H03_probes", "--h10-min-probes", "-1"])

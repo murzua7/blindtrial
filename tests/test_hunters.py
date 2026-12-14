@@ -191,3 +191,92 @@ def test_round2_sanitize_preserves_tail_multi_class_stop_guard_and_max_turns_val
     assert out.turns_used == 4
     assert any("refused premature stop" in h for h in out.history)
     assert "ALREADY CLEARED BY DETERMINISTIC H03 PROBES" in c.prompts[0][1]
+
+
+def test_v05_prompts_contain_zero_checking18_identifiers(tmp_path: Path) -> None:
+    from blindtrial.auditors.differential import _DIFFERENTIAL_SYSTEM_PROMPT_V05
+    from blindtrial.auditors.hunters import _HUNTER_SYSTEM_PROMPT_V05
+
+    forbidden = (
+        "w0",
+        "w1",
+        "pre_mean_treated",
+        "pre_mean_control",
+        "early_lending",
+        "ar1_phi",
+        "tax_pool",
+        "tax_rate",
+        "total_volume",
+        "final_total_system_cash",
+        "beta_iv",
+        "cov(z,y)",
+        "cov(z,d)",
+        "x_ctrl",
+        "expected_att",
+        "Wald IV",
+    )
+    for label, prompt_txt in (
+        ("hunter_v05", _HUNTER_SYSTEM_PROMPT_V05),
+        ("differential_v05", _DIFFERENTIAL_SYSTEM_PROMPT_V05),
+    ):
+        for tok in forbidden:
+            assert tok not in prompt_txt, f"Benchmark identifier {tok!r} leaked into {label}"
+
+    pairs = materialize_starter_benchmark(tmp_path / "b6")
+    stop_json = json.dumps({"action": "stop", "reason": "done"})
+    c_bb = ScriptedModelClient([stop_json])
+    run_blackbox_hunter(
+        pairs[0].clean_repo,
+        pairs[0].contract,
+        c_bb,
+        max_turns=1,
+        min_probes_before_stop=0,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        prompt_version="v0.5",
+        already_passed_probes=("holdout_poison",),
+    )
+    h03_section = c_bb.prompts[0][1].split("ALREADY CLEARED BY DETERMINISTIC H03 PROBES", 1)[1]
+    for tok in forbidden:
+        assert tok not in h03_section, f"{tok!r} leaked into v0.5 H03->H08 prompt"
+
+
+def test_h10_min_probes_anti_rationalization_switch_and_zero_nesting(tmp_path: Path) -> None:
+    pairs = materialize_starter_benchmark(tmp_path / "b6")
+    stop_json = json.dumps({"action": "stop", "reason": "looks clean"})
+    pass_w = json.dumps(
+        {
+            "action": "witness",
+            "name": "emp_check",
+            "failure_class": "identity_violation",
+            "description": "Empirical check.",
+            "code": 'import json, sys\nprint(json.dumps({"ok": 1.0}))\nsys.exit(0)\n',
+        }
+    )
+    # Zero-nesting default (min_probes_before_stop=0): stops immediately on Turn 1
+    out_off = run_whitebox_hunter(
+        pairs[0].clean_repo,
+        pairs[0].contract,
+        ScriptedModelClient([stop_json]),
+        max_turns=2,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        prompt_version="v0.5",
+    )
+    assert out_off.status == VerdictStatus.PASS
+    assert out_off.turns_used == 1
+
+    # Opt-in anti-rationalization (min_probes_before_stop=1): refuses Turn-1 stop until probe runs
+    out_on = run_whitebox_hunter(
+        pairs[0].clean_repo,
+        pairs[0].contract,
+        ScriptedModelClient([stop_json, pass_w, stop_json]),
+        max_turns=3,
+        min_probes_before_stop=1,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        prompt_version="v0.5",
+    )
+    assert out_on.status == VerdictStatus.PASS
+    assert out_on.turns_used == 3
+    assert any("refused premature stop" in h for h in out_on.history)

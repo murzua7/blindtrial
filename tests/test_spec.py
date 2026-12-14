@@ -27,7 +27,7 @@ from blindtrial.spec import (
 
 
 def test_version_and_contract_validation() -> None:
-    assert __version__ == "0.4.0"
+    assert __version__ == "0.5.0"
     with pytest.raises(ValueError, match="name"):
         ExperimentContract("  ", DomainKind.MACHINE_LEARNING, "ridge", "r2")
     with pytest.raises(ValueError, match="methods_summary"):
