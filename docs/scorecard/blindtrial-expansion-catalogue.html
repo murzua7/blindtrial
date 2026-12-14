@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlindTrial Expansion Catalogue (Round 2+ Backlog, v0.3.0)</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --paper: #ffffff;
+    --ink: #17202a;
+    --muted: #566573;
+    --border: #d8dee6;
+    --accent: #1b4f72;
+    --l0: #7f8c8d;
+    --l1: #8e44ad;
+    --l2: #b7791f;
+    --l3: #1e8449;
+    --l4: #1b4f72;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 28px 20px 64px; }
+  header.masthead {
+    background: var(--paper);
+    border: 1px solid var(--border);
+    border-top: 4px solid var(--accent);
+    border-radius: 10px;
+    padding: 24px 28px;
+    margin-bottom: 22px;
+  }
+  .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+  h1 { margin: 0 0 8px; font-size: 27px; }
+  .subtitle { color: var(--muted); margin: 0 0 12px; font-size: 15px; }
+  section.panel {
+    background: var(--paper);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 22px 24px;
+    margin-bottom: 22px;
+  }
+  h2 { margin: 0 0 8px; font-size: 20px; }
+  .sec-note { color: var(--muted); margin: 0 0 16px; font-size: 14px; }
+  .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  button.flt {
+    border: 1px solid var(--border);
+    background: #f8fafc;
+    color: var(--ink);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.flt.active { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { border-bottom: 1px solid var(--border); padding: 9px 10px; text-align: left; }
+  th { background: #f3f6f9; font-weight: 700; }
+  .rung {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    color: #ffffff;
+  }
+  .rung.L0 { background: var(--l0); }
+  .rung.L1 { background: var(--l1); }
+  .rung.L2 { background: var(--l2); }
+  .rung.L3 { background: var(--l3); }
+  .rung.L4 { background: var(--l4); }
+  .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
+  .idea-card {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    background: #fcfdff;
+  }
+  .idea-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .idea-id { font-size: 12px; font-weight: 700; color: var(--accent); text-transform: uppercase; }
+  .idea-title { font-size: 15px; font-weight: 700; margin: 0 0 6px; }
+  .idea-meta { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .idea-body { font-size: 13px; margin: 0; color: #2c3e50; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="masthead">
+    <div class="eyebrow">BlindTrial Expansion Catalogue (v0.3.0 -&gt; Round 2+)</div>
+    <h1>Prioritized Engineering &amp; Scientific Expansion Backlog</h1>
+    <p class="subtitle">Every expansion is grounded in verified Post-Round-1 six-seat audit findings on <code>checking_18</code> (<code>C01</code>) and tracks maturity rungs from <code>L0</code> (idea) through <code>L4</code> (shipped and verified).</p>
+    <p class="sec-note"><a href="blindtrial-adversarial-scorecard.html">Back to Adversarial Scorecard</a></p>
+  </header>
+
+  <section class="panel">
+    <h2>Summary Matrix (1-to-1 Synced with Detail Cards)</h2>
+    <p class="sec-note">Maturity ladder: <code>L0</code> Concept, <code>L1</code> Specified, <code>L2</code> Prototype/Partial, <code>L3</code> Verified in CI, <code>L4</code> Live-Proven Default.</p>
+    <div class="filter-bar">
+      <button class="flt active" type="button" data-rung-filter="all">All 10 Expansions</button>
+      <button class="flt" type="button" data-rung-filter="L0">L0 Concept</button>
+      <button class="flt" type="button" data-rung-filter="L1">L1 Specified</button>
+      <button class="flt" type="button" data-rung-filter="L2">L2 Prototype</button>
+      <button class="flt" type="button" data-rung-filter="L3">L3 CI Verified</button>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Expansion</th>
+          <th>Priority</th>
+          <th>Target Dims</th>
+          <th>Maturity Rung</th>
+          <th>Source Seat</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr data-idea-row="E01" data-rung="L1"><td>E01</td><td>Stochastic Seed-Noise Contract Field &amp; ABM Wraparound Fix</td><td>P0 (Round 2)</td><td>Dims 4, 8</td><td><span class="rung L1">L1</span></td><td>Seats 2, 4</td></tr>
+        <tr data-idea-row="E02" data-rung="L1"><td>E02</td><td>H03-to-H08 Cleared-Probe Context Handoff</td><td>P0 (Round 2)</td><td>Dims 2, 4, 6</td><td><span class="rung L1">L1</span></td><td>Seat 2</td></tr>
+        <tr data-idea-row="E03" data-rung="L1"><td>E03</td><td>Standalone H08 Multi-Class Stopping Guard</td><td>P0 (Round 2)</td><td>Dim 3</td><td><span class="rung L1">L1</span></td><td>Seat 2</td></tr>
+        <tr data-idea-row="E04" data-rung="L1"><td>E04</td><td>White-Box H10 Oracle Discipline &amp; Stderr Tail Fix</td><td>P0 (Round 2)</td><td>Dims 4, 6</td><td><span class="rung L1">L1</span></td><td>Seats 2, 3</td></tr>
+        <tr data-idea-row="E05" data-rung="L2"><td>E05</td><td>H02 Algebraic-Identity Differential &amp; 3-Turn Budget</td><td>P0 (Round 2)</td><td>Dim 6</td><td><span class="rung L2">L2</span></td><td>Seat 3</td></tr>
+        <tr data-idea-row="E06" data-rung="L1"><td>E06</td><td>Opaque Unix-Socket Container Broker &amp; Pinned Docker Digest</td><td>P1 (Round 2)</td><td>Dim 1</td><td><span class="rung L1">L1</span></td><td>Seat 1</td></tr>
+        <tr data-idea-row="E07" data-rung="L2"><td>E07</td><td>Cross-Vendor Live Matrix (Anthropic / Gemini vs Codex)</td><td>P1 (Round 2)</td><td>Dims 2, 9</td><td><span class="rung L2">L2</span></td><td>Seats 1, 5</td></tr>
+        <tr data-idea-row="E08" data-rung="L1"><td>E08</td><td>External Sealed Keeper Path &amp; CLI Pre-Run Look-Budget Gate</td><td>P1 (Round 2)</td><td>Dim 10</td><td><span class="rung L1">L1</span></td><td>Seat 4</td></tr>
+        <tr data-idea-row="E09" data-rung="L2"><td>E09</td><td>Hypothesis Container Determinism &amp; ReplayVerdict Validation</td><td>P1 (Round 2)</td><td>Dim 11</td><td><span class="rung L2">L2</span></td><td>Seat 5</td></tr>
+        <tr data-idea-row="E10" data-rung="L0"><td>E10</td><td>Contract-Auto-Composed Probes &amp; Zero-Touch Scorecard Generator</td><td>P2 (Round 3)</td><td>Dims 5, 12</td><td><span class="rung L0">L0</span></td><td>Seats 3, 6</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="panel">
+    <h2>Expansion Detail Cards</h2>
+    <div class="card-grid">
+      <div class="idea-card" data-idea-card="E01" data-rung="L1">
+        <div class="idea-head"><span class="idea-id">E01 | P0</span><span class="rung L1">L1 Specified</span></div>
+        <div class="idea-title">Stochastic Seed-Noise Contract Field &amp; ABM Wraparound Fix</div>
+        <div class="idea-meta">Target: Dims 4, 8 | Seats 2, 4 | Zero-Nesting Opt-In</div>
+        <p class="idea-body">Add optional <code>seed_stability_tolerance</code> to <code>ExperimentContract</code> and expose it in black-box cards so stochastic models (like <code>chk_abm_clean_credit</code> with 1% loan noise) never trigger deterministic <code>1e-6</code> false positives. Also fix the latent <code>(lender + idx + 1) % N</code> self-lending wraparound in clean agent-based scripts.</p>
+      </div>
+      <div class="idea-card" data-idea-card="E02" data-rung="L1">
+        <div class="idea-head"><span class="idea-id">E02 | P0</span><span class="rung L1">L1 Specified</span></div>
+        <div class="idea-title">H03-to-H08 Cleared-Probe Context Handoff</div>
+        <div class="idea-meta">Target: Dims 2, 4, 6 | Seat 2 | Zero-Nesting Opt-In</div>
+        <p class="idea-body">Pass the list of deterministic <code>H03</code> probes already cleared on a repository into <code>H08</code> inside <code>_run_h03_then_h08</code> (behind <code>pass_h03_context_to_h08=True</code>) so H08 skips redundant seed or leakage re-testing and focuses directly on uncovered formula and identity checks.</p>
+      </div>
+      <div class="idea-card" data-idea-card="E03" data-rung="L1">
+        <div class="idea-head"><span class="idea-id">E03 | P0</span><span class="rung L1">L1 Specified</span></div>
+        <div class="idea-title">Standalone H08 Multi-Class Stopping Guard</div>
+        <div class="idea-meta">Target: Dim 3 | Seat 2 | Target: 6/12 -&gt; &gt;= 10/12</div>
+        <p class="idea-body">Add <code>min_distinct_classes_before_stop</code> and expose <code>min_probes_before_stop=3</code> in <code>compare_auditors</code> so standalone <code>H08</code> tests multiple distinct failure families (leakage, calibrated null permutation, conservation, formula) instead of surrendering on Turn 2 after one passing scale check.</p>
+      </div>
+      <div class="idea-card" data-idea-card="E04" data-rung="L1">
+        <div class="idea-head"><span class="idea-id">E04 | P0</span><span class="rung L1">L1 Specified</span></div>
+        <div class="idea-title">White-Box H10 Oracle Discipline &amp; Stderr Tail Fix</div>
+        <div class="idea-meta">Target: Dims 4, 6 | Seats 2, 3 | Target: H10 7/12 -&gt; &gt;= 10/12</div>
+        <p class="idea-body">Fix <code>hunters.py:148</code> where <code>_sanitize_blackbox_detail</code> slices <code>[:320]</code> over preserved exception tails, and add opt-in <code>v0.4</code> white-box oracle rules banning test-row <code>r2_delta</code> leakage tests and uncomputed <code>expected_att=0.0</code> guesses that caused 4 non-discriminating convictions in C01.</p>
+      </div>
+      <div class="idea-card" data-idea-card="E05" data-rung="L2">
+        <div class="idea-head"><span class="idea-id">E05 | P0</span><span class="rung L2">L2 Prototype</span></div>
+        <div class="idea-title">H02 Algebraic-Identity Differential &amp; 3-Turn Budget</div>
+        <div class="idea-meta">Target: Dim 6 | Seat 3 | Target: 2/12 -&gt; &gt;= 5/12 at 0/6 FP</div>
+        <p class="idea-body">Lift <code>H02_differential</code> turn budget from 2 to 3, teach it to check hyperparameter-free cross-metric algebraic identities declared in contracts (such as <code>tax_pool == tax_rate * total_volume</code>), and extend <code>complementarity_matrix</code> with per-pipeline unique marginal recall attribution.</p>
+      </div>
+      <div class="idea-card" data-idea-card="E06" data-rung="L1">
+        <div class="idea-head"><span class="idea-id">E06 | P1</span><span class="rung L1">L1 Specified</span></div>
+        <div class="idea-title">Opaque Unix-Socket Container Broker &amp; Pinned Docker Digest</div>
+        <div class="idea-meta">Target: Dim 1 -&gt; Best-in-Class (&gt;= 9.0) | Seat 1</div>
+        <p class="idea-body">Add opt-in <code>opaque_target=True</code> mounting only data inside the witness container while invoking the target inside a separate read-only container via a host-owned Unix-domain socket broker, closing witness source reads and receipt forgery simultaneously. Pin Docker to an immutable <code>@sha256:</code> digest with CPU and memory caps.</p>
+      </div>
+      <div class="idea-card" data-idea-card="E07" data-rung="L2">
+        <div class="idea-head"><span class="idea-id">E07 | P1</span><span class="rung L2">L2 Prototype</span></div>
+        <div class="idea-title">Cross-Vendor Live Matrix (Anthropic / Gemini vs Codex)</div>
+        <div class="idea-meta">Target: Dims 2, 9 -&gt; Best-in-Class (&gt;= 9.0) | Seats 1, 5</div>
+        <p class="idea-body">Execute a live cross-vendor comparison using direct HTTP API adapters (<code>AnthropicClient</code> and <code>GeminiClient</code>) alongside <code>cli:codex</code> to measure shared-model blindness directly, eliminate the 14.3k-token-per-turn Codex CLI prompt tax, and cross the 50% token-cut and 4x speedup bars.</p>
+      </div>
+      <div class="idea-card" data-idea-card="E08" data-rung="L1">
+        <div class="idea-head"><span class="idea-id">E08 | P1</span><span class="rung L1">L1 Specified</span></div>
+        <div class="idea-title">External Sealed Keeper Path &amp; CLI Pre-Run Look-Budget Gate</div>
+        <div class="idea-meta">Target: Dim 10 -&gt; Best-in-Class (&gt;= 9.0) | Seat 4</div>
+        <p class="idea-body">Move <code>holdout_sealed/</code> and its generator out of the active git tree into an owner-protected read-only path referenced only by SHA-256 manifest, and block <code>blindtrial compare --bank checking_18</code> in <code>cli.py</code> whenever <code>look_ledger.tsv</code> caps would be exceeded or <code>--look-id</code> is omitted.</p>
+      </div>
+      <div class="idea-card" data-idea-card="E09" data-rung="L2">
+        <div class="idea-head"><span class="idea-id">E09 | P1</span><span class="rung L2">L2 Prototype</span></div>
+        <div class="idea-title">Hypothesis Container Determinism &amp; ReplayVerdict Validation</div>
+        <div class="idea-meta">Target: Dim 11 -&gt; Best-in-Class (&gt;= 9.0) | Seat 5</div>
+        <p class="idea-body">Add the third Hypothesis property suite verifying bit-identical double replay and host immutability across arbitrary finite metric payloads, extend Clopper-Pearson tests with monotonicity and coverage properties, validate <code>timeout_seconds</code> upfront in <code>verify_witness</code>, and enforce finiteness inside <code>ReplayVerdict.__post_init__</code>.</p>
+      </div>
+      <div class="idea-card" data-idea-card="E10" data-rung="L0">
+        <div class="idea-head"><span class="idea-id">E10 | P2</span><span class="rung L0">L0 Concept</span></div>
+        <div class="idea-title">Contract-Auto-Composed Probes &amp; Zero-Touch Scorecard Generator</div>
+        <div class="idea-meta">Target: Dims 5, 12 -&gt; Best-in-Class (&gt;= 9.0) | Seats 3, 6</div>
+        <p class="idea-body">Auto-compose deterministic <code>H03</code> probes directly from <code>ExperimentContract</code> metadata (plus analytic ratio/fixture checks) and generate Scorecard HTML and publication reports directly from raw Round JSONs inside automated CI.</p>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+(function () {
+  var btns = document.querySelectorAll("button.flt");
+  var rows = document.querySelectorAll("tr[data-idea-row]");
+  var cards = document.querySelectorAll(".idea-card");
+  btns.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      btns.forEach(function (b) { b.classList.remove("active"); });
+      btn.classList.add("active");
+      var f = btn.getAttribute("data-rung-filter");
+      rows.forEach(function (r) {
+        r.classList.toggle("hidden", f !== "all" && r.getAttribute("data-rung") !== f);
+      });
+      cards.forEach(function (c) {
+        c.classList.toggle("hidden", f !== "all" && c.getAttribute("data-rung") !== f);
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>

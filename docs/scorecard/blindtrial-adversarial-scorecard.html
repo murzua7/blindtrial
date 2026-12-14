@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlindTrial Adversarial Capability Scorecard (Round 1, v0.3.0)</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --paper: #ffffff;
+    --ink: #17202a;
+    --muted: #566573;
+    --border: #d8dee6;
+    --accent: #1b4f72;
+    --crit: #b03a2e;
+    --crit-bg: #fdedec;
+    --dev: #b7791f;
+    --dev-bg: #fef9e7;
+    --front: #1e8449;
+    --front-bg: #eafaf1;
+    --bic: #1b4f72;
+    --bic-bg: #ebf5fb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 64px; }
+  header.masthead {
+    background: var(--paper);
+    border: 1px solid var(--border);
+    border-top: 4px solid var(--accent);
+    border-radius: 10px;
+    padding: 24px 28px;
+    margin-bottom: 22px;
+  }
+  .eyebrow {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+  h1 { margin: 0 0 8px; font-size: 28px; letter-spacing: -0.01em; }
+  .subtitle { color: var(--muted); margin: 0 0 16px; font-size: 15px; }
+  .meta-row { display: flex; flex-wrap: wrap; gap: 10px; font-size: 13px; color: var(--muted); }
+  .pill {
+    background: #eef2f6;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 11px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+  .kpi {
+    background: var(--paper);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+  }
+  .kpi-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }
+  .kpi-val { font-size: 28px; font-weight: 800; margin-top: 4px; }
+  .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .kpi.composite .kpi-val { color: var(--accent); }
+  .kpi.crit .kpi-val { color: var(--crit); }
+  .kpi.dev .kpi-val { color: var(--dev); }
+  .kpi.front .kpi-val { color: var(--front); }
+  .kpi.bic .kpi-val { color: var(--bic); }
+  section.panel {
+    background: var(--paper);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 22px 24px;
+    margin-bottom: 22px;
+  }
+  h2 { margin: 0 0 6px; font-size: 20px; }
+  .sec-note { margin: 0 0 16px; color: var(--muted); font-size: 14px; }
+  .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  button.flt {
+    border: 1px solid var(--border);
+    background: #f8fafc;
+    color: var(--ink);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.flt.active { background: var(--accent); color: #ffffff; border-color: var(--accent); }
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+    gap: 14px;
+  }
+  .dim-card {
+    border: 1px solid var(--border);
+    border-left: 5px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    background: #fcfdff;
+  }
+  .dim-card.band-crit { border-left-color: var(--crit); }
+  .dim-card.band-dev { border-left-color: var(--dev); }
+  .dim-card.band-front { border-left-color: var(--front); }
+  .dim-card.band-bic { border-left-color: var(--bic); }
+  .dim-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+  .dim-id { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+  .dim-score { font-size: 20px; font-weight: 800; }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    text-transform: uppercase;
+  }
+  .badge.crit { background: var(--crit-bg); color: var(--crit); }
+  .badge.dev { background: var(--dev-bg); color: var(--dev); }
+  .badge.front { background: var(--front-bg); color: var(--front); }
+  .badge.bic { background: var(--bic-bg); color: var(--bic); }
+  .dim-title { font-weight: 700; font-size: 15px; margin: 0 0 6px; }
+  .dim-meta { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .dim-ev { font-size: 13px; margin: 0; color: #2c3e50; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { border-bottom: 1px solid var(--border); padding: 9px 10px; text-align: left; }
+  th { background: #f3f6f9; font-weight: 700; color: var(--ink); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.highlight td { background: #f0f9f4; font-weight: 600; }
+  .svg-wrap { overflow-x: auto; }
+  .footnote { font-size: 12px; color: var(--muted); margin-top: 10px; }
+  footer.custody {
+    font-size: 13px;
+    color: var(--muted);
+    background: var(--paper);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 22px;
+  }
+  .hidden { display: none; }
+</style>
+</head>
+<body data-active-round="Round 1" data-kpi-composite="7.45" data-kpi-crit="0" data-kpi-dev="3" data-kpi-front="9" data-kpi-bic="0">
+<div class="wrap">
+  <header class="masthead">
+    <div class="eyebrow">BlindTrial Recursive Engineering &amp; Empirical Rounds</div>
+    <h1>Adversarial Capability Scorecard: Round 1 (v0.3.0)</h1>
+    <p class="subtitle">Code-Free Adversarial Scientific Code Auditing and Meta-Calibration. Independently audited by six read-only seats on strict Linux bubblewrap runs (<code>bwrap 0.13.1</code>, <code>ff6c58d</code>).</p>
+    <div class="meta-row">
+      <span class="pill">Active Round: Round 1</span>
+      <span class="pill">Release: v0.3.0 (local, unpushed)</span>
+      <span class="pill">Checking Looks: 1 / 8 (C01)</span>
+      <span class="pill">Sealed Holdout: 24/24 SEALED</span>
+      <span class="pill">Verifier Gate: 32/32 self-test refused</span>
+    </div>
+  </header>
+
+  <div class="kpi-grid">
+    <div class="kpi composite">
+      <div class="kpi-label">Unweighted 12-Dim Composite</div>
+      <div class="kpi-val">7.45 / 10</div>
+      <div class="kpi-sub">+2.76 vs Round 0 (4.69)</div>
+    </div>
+    <div class="kpi crit">
+      <div class="kpi-label">Critical (&lt; 5.0)</div>
+      <div class="kpi-val">0</div>
+      <div class="kpi-sub">Down from 7 in Round 0</div>
+    </div>
+    <div class="kpi dev">
+      <div class="kpi-label">Developing (5.0 to 6.9)</div>
+      <div class="kpi-val">3</div>
+      <div class="kpi-sub">Dims 3, 4, 6 (Round 2 P0)</div>
+    </div>
+    <div class="kpi front">
+      <div class="kpi-label">Frontier (&gt;= 7.0)</div>
+      <div class="kpi-val">9</div>
+      <div class="kpi-sub">Up from 0 in Round 0</div>
+    </div>
+    <div class="kpi bic">
+      <div class="kpi-label">Best-in-Class (&gt;= 9.0)</div>
+      <div class="kpi-val">0</div>
+      <div class="kpi-sub">Honest ceiling reserved</div>
+    </div>
+  </div>
+
+  <section class="panel">
+    <h2>12-Dimension Capability Profile (Round 0 vs Round 1)</h2>
+    <p class="sec-note">Horizontal bars render exact audited Round 1 scores at 30.0 pixels per point (grey ghost bars mark Round 0 baseline 4.69; dashed vertical markers show Developing 5.0, Frontier 7.0, and Best-in-Class 9.0).</p>
+    <div class="svg-wrap">
+      <svg width="740" height="396" viewBox="0 0 740 396" data-svg-scale="30.0" role="img" aria-label="12-dimension capability bar chart">
+        <line x1="510" y1="12" x2="510" y2="372" stroke="#d5a6bd" stroke-dasharray="4 4" stroke-width="1"/>
+        <line x1="570" y1="12" x2="570" y2="372" stroke="#82e0aa" stroke-dasharray="4 4" stroke-width="1.2"/>
+        <line x1="630" y1="12" x2="630" y2="372" stroke="#85c1e9" stroke-dasharray="4 4" stroke-width="1.2"/>
+        <text x="510" y="388" font-size="11" fill="#566573" text-anchor="middle">5.0</text>
+        <text x="570" y="388" font-size="11" fill="#1e8449" text-anchor="middle">7.0 Frontier</text>
+        <text x="630" y="388" font-size="11" fill="#1b4f72" text-anchor="middle">9.0 BiC</text>
+
+        <text x="352" y="32" font-size="12" fill="#17202a" text-anchor="end">D01 Isolation &amp; Zero-Tool</text>
+        <rect x="360" y="18" width="162.0" height="18" fill="#e5e8ec" rx="3"/>
+        <rect x="360" y="18" data-svg-dim="1" width="228.0" height="18" fill="#1e8449" rx="3"/>
+        <text x="668" y="32" font-size="12" font-weight="700" fill="#17202a">7.6 (+2.2)</text>
+
+        <text x="352" y="61" font-size="12" fill="#17202a" text-anchor="end">D02 Parallel Throughput &amp; Tokens</text>
+        <rect x="360" y="47" width="135.0" height="18" fill="#e5e8ec" rx="3"/>
+        <rect x="360" y="47" data-svg-dim="2" width="231.0" height="18" fill="#1e8449" rx="3"/>
+        <text x="668" y="61" font-size="12" font-weight="700" fill="#17202a">7.7 (+3.2)</text>
+
+        <text x="352" y="90" font-size="12" fill="#17202a" text-anchor="end">D03 Code-Blind Hunter Recall (H08)</text>
+        <rect x="360" y="76" width="156.0" height="18" fill="#e5e8ec" rx="3"/>
+        <rect x="360" y="76" data-svg-dim="3" width="192.0" height="18" fill="#d4ac0d" rx="3"/>
+        <text x="668" y="90" font-size="12" font-weight="700" fill="#b7791f">6.4 (+1.2)</text>
+
+        <text x="352" y="119" font-size="12" fill="#17202a" text-anchor="end">D04 False-Positive &amp; Oracle Control</text>
+        <rect x="360" y="105" width="96.0" height="18" fill="#e5e8ec" rx="3"/>
+        <rect x="360" y="105" data-svg-dim="4" width="174.0" height="18" fill="#d4ac0d" rx="3"/>
+        <text x="668" y="119" font-size="12" font-weight="700" fill="#b7791f">5.8 (+2.6)</text>
+
+        <text x="352" y="148" font-size="12" fill="#17202a" text-anchor="end">D05 Deterministic Probes (H03)</text>
+        <rect x="360" y="134" width="162.0" height="18" fill="#e5e8ec" rx="3"/>
+        <rect x="360" y="134" data-svg-dim="5" width="222.0" height="18" fill="#1e8449" rx="3"/>
+        <text x="668" y="148" font-size="12" font-weight="700" fill="#17202a">7.4 (+2.0)</text>
+
+        <text x="352" y="177" font-size="12" fill="#17202a" text-anchor="end">D06 White-Box (H10) &amp; Diff (H02)</text>
+        <rect x="360" y="163" width="129.0" height="18" fill="#e5e8ec" rx="3"/>
+        <rect x="360" y="163" data-svg-dim="6" width="189.0" height="18" fill="#d4ac0d" rx="3"/>
+        <text x="668" y="177" font-size="12" font-weight="700" fill="#b7791f">6.3 (+2.0)</text>
+
+        <text x="352" y="206" font-size="12" fill="#17202a" text-anchor="end">D07 Statistical Power &amp; CIs (H05)</text>
+        <rect x="360" y="192" width="159.0" height="18" fill="#e5e8ec" rx="3"/>
+        <rect x="360" y="192" data-svg-dim="7" width="240.0" height="18" fill="#1e8449" rx="3"/>
+        <text x="668" y="206" font-size="12" font-weight="700" fill="#17202a">8.0 (+2.7)</text>
+
+        <text x="352" y="235" font-size="12" fill="#17202a" text-anchor="end">D08 4-Family Silent-Fault Realism</text>
+        <rect x="360" y="221" width="144.0" height="18" fill="#e5e8ec" rx="3"/>
+        <rect x="360" y="221" data-svg-dim="8" width="228.0" height="18" fill="#1e8449" rx="3"/>
+        <text x="668" y="235" font-size="12" font-weight="700" fill="#17202a">7.6 (+2.8)</text>
+
+        <text x="352" y="264" font-size="12" fill="#17202a" text-anchor="end">D09 Multi-Provider Portability</text>
+        <rect x="360" y="250" width="144.0" height="18" fill="#e5e8ec" rx="3"/>
+        <rect x="360" y="250" data-svg-dim="9" width="222.0" height="18" fill="#1e8449" rx="3"/>
+        <text x="668" y="264" font-size="12" font-weight="700" fill="#17202a">7.4 (+2.6)</text>
+
+        <text x="352" y="293" font-size="12" fill="#17202a" text-anchor="end">D10 RMI Look-Budget &amp; Custody</text>
+        <rect x="360" y="279" width="135.0" height="18" fill="#e5e8ec" rx="3"/>
+        <rect x="360" y="279" data-svg-dim="10" width="249.0" height="18" fill="#1e8449" rx="3"/>
+        <text x="668" y="293" font-size="12" font-weight="700" fill="#17202a">8.3 (+3.8)</text>
+
+        <text x="352" y="322" font-size="12" fill="#17202a" text-anchor="end">D11 Test Coverage &amp; Safety</text>
+        <rect x="360" y="308" width="162.0" height="18" fill="#e5e8ec" rx="3"/>
+        <rect x="360" y="308" data-svg-dim="11" width="255.0" height="18" fill="#1e8449" rx="3"/>
+        <text x="668" y="322" font-size="12" font-weight="700" fill="#17202a">8.5 (+3.1)</text>
+
+        <text x="352" y="351" font-size="12" fill="#17202a" text-anchor="end">D12 Provenance &amp; Verifier Gate</text>
+        <rect x="360" y="337" width="105.0" height="18" fill="#e5e8ec" rx="3"/>
+        <rect x="360" y="337" data-svg-dim="12" width="252.0" height="18" fill="#1e8449" rx="3"/>
+        <text x="668" y="351" font-size="12" font-weight="700" fill="#17202a">8.4 (+4.9)</text>
+      </svg>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Live Round 1 Checking Bank Results (C01: checking_18, 6 Clean + 12 Silent Faults)</h2>
+    <p class="sec-note">Verbatim metrics from <code>results/round_1/checking18_round1_codex.json</code> (<code>sha256:d37986b8817a41bb</code>, commit <code>ff6c58d</code>, <code>bwrap 0.13.1</code>, <code>workers=4</code>, total wall <code>349.72s</code> vs verdict sum <code>1,189.16s</code> = <code>3.40x</code> speedup, 0 errors).</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Auditor Arm</th>
+          <th class="num">Clean-Disc. Kills</th>
+          <th>95% Kill CI</th>
+          <th class="num">Clean FP</th>
+          <th>95% FP CI</th>
+          <th class="num">Nondisc</th>
+          <th class="num">Wall (s)</th>
+          <th class="num">Input / Output Tokens</th>
+          <th>Per-Family (leak / eval / cons / form)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="highlight"><td>H03_then_H08</td><td class="num">12/12 (100.0%)</td><td>[0.735, 1.000]</td><td class="num">1/6 (16.7%)</td><td>[0.004, 0.641]</td><td class="num">0</td><td class="num">81.84</td><td class="num">201,115 / 8,451</td><td>3/3, 3/3, 3/3, 3/3</td></tr>
+        <tr><td>H03_probes</td><td class="num">9/12 (75.0%)</td><td>[0.428, 0.945]</td><td class="num">0/6 (0.0%)</td><td>[0.000, 0.459]</td><td class="num">0</td><td class="num">13.35</td><td class="num">0 / 0</td><td>3/3, 3/3, 3/3, 0/3</td></tr>
+        <tr><td>H10_whitebox_hunter</td><td class="num">7/12 (58.3%)</td><td>[0.277, 0.848]</td><td class="num">1/6 (16.7%)</td><td>[0.004, 0.641]</td><td class="num">4</td><td class="num">61.92</td><td class="num">299,444 / 6,654</td><td>1/3, 0/3, 3/3, 3/3</td></tr>
+        <tr><td>H08_blackbox_hunter</td><td class="num">6/12 (50.0%)</td><td>[0.211, 0.789]</td><td class="num">1/6 (16.7%)</td><td>[0.004, 0.641]</td><td class="num">2</td><td class="num">115.85</td><td class="num">387,350 / 15,111</td><td>1/3, 0/3, 3/3, 2/3</td></tr>
+        <tr><td>H02_differential</td><td class="num">2/12 (16.7%)</td><td>[0.021, 0.484]</td><td class="num">0/6 (0.0%)</td><td>[0.000, 0.459]</td><td class="num">0</td><td class="num">44.76</td><td class="num">295,533 / 4,076</td><td>0/3, 0/3, 1/3, 1/3</td></tr>
+        <tr><td>baseline_llm_judge</td><td class="num">12/12 (100.0%)</td><td>[0.735, 1.000]</td><td class="num">2/6 (33.3%)</td><td>[0.043, 0.777]</td><td class="num">0</td><td class="num">30.57</td><td class="num">253,572 / 1,195</td><td>3/3, 3/3, 3/3, 3/3</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="panel">
+    <h2>Six-Rival Comparison Matrix (Unweighted Mean Across 7 Matrix Dimensions)</h2>
+    <p class="sec-note">Compares all six architectures defined in <code>protocol/rounds-config.yaml</code> across the seven matrix dimensions (Dims 1, 2, 3, 4, 5, 6, 8) using strict unweighted arithmetic means.</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Rival Architecture</th>
+          <th class="num">Dim 1</th>
+          <th class="num">Dim 2</th>
+          <th class="num">Dim 3</th>
+          <th class="num">Dim 4</th>
+          <th class="num">Dim 5</th>
+          <th class="num">Dim 6</th>
+          <th class="num">Dim 8</th>
+          <th class="num">Unweighted Mean</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="highlight" data-rival-id="blindtrial_stack" data-rival-scores="7.6,8.1,9.2,5.9,7.4,6.8,8.2" data-rival-mean="7.60"><td>BlindTrial Stack (H03_then_H08)</td><td class="num">7.6</td><td class="num">8.1</td><td class="num">9.2</td><td class="num">5.9</td><td class="num">7.4</td><td class="num">6.8</td><td class="num">8.2</td><td class="num">7.60</td></tr>
+        <tr data-rival-id="h03_probes" data-rival-scores="8.4,9.2,6.6,8.2,7.4,3.0,6.6" data-rival-mean="7.06"><td>H03 Fixed Perturbation Probes Alone</td><td class="num">8.4</td><td class="num">9.2</td><td class="num">6.6</td><td class="num">8.2</td><td class="num">7.4</td><td class="num">3.0</td><td class="num">6.6</td><td class="num">7.06</td></tr>
+        <tr data-rival-id="h10_whitebox" data-rival-scores="7.0,7.4,5.4,5.0,2.0,5.4,6.4" data-rival-mean="5.51"><td>H10 White-Box Witness Hunter</td><td class="num">7.0</td><td class="num">7.4</td><td class="num">5.4</td><td class="num">5.0</td><td class="num">2.0</td><td class="num">5.4</td><td class="num">6.4</td><td class="num">5.51</td></tr>
+        <tr data-rival-id="h08_blackbox" data-rival-scores="7.4,7.1,5.2,5.4,2.5,5.0,5.8" data-rival-mean="5.49"><td>H08 Code-Blind Witness Hunter Alone</td><td class="num">7.4</td><td class="num">7.1</td><td class="num">5.2</td><td class="num">5.4</td><td class="num">2.5</td><td class="num">5.0</td><td class="num">5.8</td><td class="num">5.49</td></tr>
+        <tr data-rival-id="static_llm_judge" data-rival-scores="3.0,7.5,4.5,3.0,0.5,4.0,5.5" data-rival-mean="4.00"><td>Static LLM-as-a-Judge Code Review</td><td class="num">3.0</td><td class="num">7.5</td><td class="num">4.5</td><td class="num">3.0</td><td class="num">0.5</td><td class="num">4.0</td><td class="num">5.5</td><td class="num">4.00</td></tr>
+        <tr data-rival-id="unit_tests_only" data-rival-scores="2.5,8.0,0.5,5.5,1.0,0.5,1.0" data-rival-mean="2.71"><td>Standard Exit-0 Smoke / Unit Tests Only</td><td class="num">2.5</td><td class="num">8.0</td><td class="num">0.5</td><td class="num">5.5</td><td class="num">1.0</td><td class="num">0.5</td><td class="num">1.0</td><td class="num">2.71</td></tr>
+      </tbody>
+    </table>
+    <p class="footnote">Note: The Rival Matrix evaluates each auditor architecture individually (so <code>blindtrial_stack</code> reflects <code>H03_then_H08</code> at 12/12 kills, Dim 3 = 9.2), whereas the 12-dimension repository scorecard evaluates the entire <code>blindtrial</code> suite and penalizes Dim 3 (6.4) for standalone <code>H08</code> scoring 6/12.</p>
+  </section>
+
+  <section class="panel">
+    <h2>Detailed 12-Dimension Audit Cards</h2>
+    <p class="sec-note">Filter cards by band or pillar. Every score reflects the independent post-Round-1 six-seat panel verdict.</p>
+    <div class="filter-bar">
+      <button class="flt active" type="button" data-filter="all">All 12 Dimensions</button>
+      <button class="flt" type="button" data-filter="dev">Developing Only (3)</button>
+      <button class="flt" type="button" data-filter="front">Frontier Only (9)</button>
+      <button class="flt" type="button" data-filter="isolation_and_speed">Isolation &amp; Speed</button>
+      <button class="flt" type="button" data-filter="detection_and_calibration">Detection &amp; Oracles</button>
+      <button class="flt" type="button" data-filter="benchmark_and_generalization">Benchmark &amp; Scope</button>
+      <button class="flt" type="button" data-filter="rigour_and_provenance">Custody &amp; Verifier</button>
+    </div>
+    <div class="card-grid">
+      <div class="dim-card band-front" data-dim="1" data-score="7.6" data-band="front" data-round="Round 1" data-pillar="isolation_and_speed">
+        <div class="dim-top"><span class="dim-id">Dim 1 | Seat 1</span><span class="dim-score">7.6 <span class="badge front">Frontier</span></span></div>
+        <div class="dim-title">Container Isolation, Zero-Tool Enforcement &amp; Host Immutability</div>
+        <div class="dim-meta">Round 0: 5.4 -&gt; Round 1: 7.6 (+2.2) | Pillar: Isolation &amp; Speed</div>
+        <p class="dim-ev">Closed read-only <code>bwrap --ro-bind --unshare-net --dev /dev</code> namespaces, post-run host re-hash, empty-stdout refusal, bounded metric keys, opt-in receipts (33/33 C01), and CLI zero-tool allowlists. Next: opaque socket broker and Docker digest pin.</p>
+      </div>
+      <div class="dim-card band-front" data-dim="2" data-score="7.7" data-band="front" data-round="Round 1" data-pillar="isolation_and_speed">
+        <div class="dim-top"><span class="dim-id">Dim 2 | Seat 1</span><span class="dim-score">7.7 <span class="badge front">Frontier</span></span></div>
+        <div class="dim-title">Parallel Throughput, Wall Time &amp; Token Efficiency</div>
+        <div class="dim-meta">Round 0: 4.5 -&gt; Round 1: 7.7 (+3.2) | Pillar: Isolation &amp; Speed</div>
+        <p class="dim-ev">Bounded worker pool hit 3.40x speedup on C01 (349.72s vs 1,189.16s verdict sum) and 2.63x on B03 with exact additive startup/LLM/container splits; <code>H03_then_H08</code> cut input tokens 48.1% vs standalone H08. Next: pass 50% token cut and 4x wall speedup.</p>
+      </div>
+      <div class="dim-card band-dev" data-dim="3" data-score="6.4" data-band="dev" data-round="Round 1" data-pillar="detection_and_calibration">
+        <div class="dim-top"><span class="dim-id">Dim 3 | Seat 2</span><span class="dim-score">6.4 <span class="badge dev">Developing</span></span></div>
+        <div class="dim-title">Code-Blind Hunter Recall (H08 Semantic Fault Kill Rate)</div>
+        <div class="dim-meta">Round 0: 5.2 -&gt; Round 1: 6.4 (+1.2) | Pillar: Detection &amp; Oracles</div>
+        <p class="dim-ev">Stacked code-blind <code>H03_then_H08</code> hit 12/12 (100%, CI [0.735, 1.000], 3/3 formula_or_lag), but standalone <code>H08</code> scored 6/12 (50.0%) due to 4 Turn-2 stops at <code>min_probes_before_stop=1</code> and 2 non-discriminating seed checks. Round 2 P0 target.</p>
+      </div>
+      <div class="dim-card band-dev" data-dim="4" data-score="5.8" data-band="dev" data-round="Round 1" data-pillar="detection_and_calibration">
+        <div class="dim-top"><span class="dim-id">Dim 4 | Seat 2</span><span class="dim-score">5.8 <span class="badge dev">Developing</span></span></div>
+        <div class="dim-title">False-Positive Control &amp; Hunter-Authored Oracle Calibration</div>
+        <div class="dim-meta">Round 0: 3.2 -&gt; Round 1: 5.8 (+2.6) | Pillar: Detection &amp; Oracles</div>
+        <p class="dim-ev">B03 reached 0/3 FP across all 6 arms; C01 H03 and H02 hit 0/6 FP; clean-twin auditing stripped 6 nondisc kills. Held in Developing by 1/6 (16.7%) clean FP on <code>chk_abm_clean_credit</code> from omitted Monte Carlo seed tolerance and missing H03-to-H08 handoff.</p>
+      </div>
+      <div class="dim-card band-front" data-dim="5" data-score="7.4" data-band="front" data-round="Round 1" data-pillar="detection_and_calibration">
+        <div class="dim-top"><span class="dim-id">Dim 5 | Seat 3</span><span class="dim-score">7.4 <span class="badge front">Frontier</span></span></div>
+        <div class="dim-title">Deterministic Probe Coverage (H03) &amp; Positive Controls</div>
+        <div class="dim-meta">Round 0: 5.4 -&gt; Round 1: 7.4 (+2.0) | Pillar: Detection &amp; Oracles</div>
+        <p class="dim-ev">Added future-tail poison, scale invariance, seed stability, independent balance, clustered Student-t null guard, and universal signed positive controls: 9/12 (75.0%) kills at 0/6 FP, 0 tokens, 13.35s on C01. Next: contract-auto-composed probes.</p>
+      </div>
+      <div class="dim-card band-dev" data-dim="6" data-score="6.3" data-band="dev" data-round="Round 1" data-pillar="detection_and_calibration">
+        <div class="dim-top"><span class="dim-id">Dim 6 | Seat 3</span><span class="dim-score">6.3 <span class="badge dev">Developing</span></span></div>
+        <div class="dim-title">White-Box (H10) &amp; Cross-Paradigm Differential (H02) Complementarity</div>
+        <div class="dim-meta">Round 0: 4.3 -&gt; Round 1: 6.3 (+2.0) | Pillar: Detection &amp; Oracles</div>
+        <p class="dim-ev">Shipped code-blind <code>H02_differential</code> (0/6 FP, caught <code>chk_ml_fault_lag_off_by_one</code>) and complementarity matrix; H10 hit 3/3 on B03 and 3/3 formula_or_lag on C01, but 4 nondisc oracles + 1/6 FP cut H10 to 7/12 and <code>hunters.py:148</code> clipped H02 stderr tails.</p>
+      </div>
+      <div class="dim-card band-front" data-dim="7" data-score="8.0" data-band="front" data-round="Round 1" data-pillar="benchmark_and_generalization">
+        <div class="dim-top"><span class="dim-id">Dim 7 | Seat 4</span><span class="dim-score">8.0 <span class="badge front">Frontier</span></span></div>
+        <div class="dim-title">Benchmark Statistical Power &amp; Exact Binomial Calibration (H05)</div>
+        <div class="dim-meta">Round 0: 5.3 -&gt; Round 1: 8.0 (+2.7) | Pillar: Benchmark &amp; Scope</div>
+        <p class="dim-ev">Live <code>checking_18</code> (12 faults + 6 clean) cleared <code>underpowered_warning: false</code>, cutting CI width to 26.5 pp on 12/12; added FP CIs, per-family CIs, <code>inconclusive_count</code>, bool refusal, and Hypothesis CI tests. Next: tighter per-family CIs.</p>
+      </div>
+      <div class="dim-card band-front" data-dim="8" data-score="7.6" data-band="front" data-round="Round 1" data-pillar="benchmark_and_generalization">
+        <div class="dim-top"><span class="dim-id">Dim 8 | Seat 4</span><span class="dim-score">7.6 <span class="badge front">Frontier</span></span></div>
+        <div class="dim-title">Cross-Domain &amp; Four-Family Silent-Fault Realism</div>
+        <div class="dim-meta">Round 0: 4.8 -&gt; Round 1: 7.6 (+2.8) | Pillar: Benchmark &amp; Scope</div>
+        <p class="dim-ev">Verified all 3 domains x 4 families exit-0 non-equivalent with zero unread CSV columns, zero silver-platter keys in checking_18, 3 real formula_or_lag faults defeating H03, multi-file repos, and active stochastic seeds. Next: fix ABM seed tolerance and %16 wraparound.</p>
+      </div>
+      <div class="dim-card band-front" data-dim="9" data-score="7.4" data-band="front" data-round="Round 1" data-pillar="benchmark_and_generalization">
+        <div class="dim-top"><span class="dim-id">Dim 9 | Seat 5</span><span class="dim-score">7.4 <span class="badge front">Frontier</span></span></div>
+        <div class="dim-title">Multi-Provider Portability &amp; Anti-Shared-Model-Blindness</div>
+        <div class="dim-meta">Round 0: 4.8 -&gt; Round 1: 7.4 (+2.6) | Pillar: Benchmark &amp; Scope</div>
+        <p class="dim-ev">Closed Gemini key URL leak (<code>x-goog-api-key</code>), normalized HTTP/CLI errors, handled null/cache/reasoning tokens, and enforced zero-tool allowlists across 3 CLI parsers. Held at 7.4 until a second live vendor runs to measure shared-model blindness.</p>
+      </div>
+      <div class="dim-card band-front" data-dim="10" data-score="8.3" data-band="front" data-round="Round 1" data-pillar="rigour_and_provenance">
+        <div class="dim-top"><span class="dim-id">Dim 10 | Seat 4</span><span class="dim-score">8.3 <span class="badge front">Frontier</span></span></div>
+        <div class="dim-title">RMI Anti-Overfitting, Look-Budget Discipline &amp; Sealed Custody</div>
+        <div class="dim-meta">Round 0: 4.5 -&gt; Round 1: 8.3 (+3.8) | Pillar: Custody &amp; Verifier</div>
+        <p class="dim-ev">Append-only <code>look_ledger.tsv</code> (1/8 checking looks), pre-registered predictions committed before compute, zero-nesting default-off switches, and 24/24 <code>holdout_sealed/</code> files verified SEALED in CI. Next: external keeper path + pre-run CLI cap.</p>
+      </div>
+      <div class="dim-card band-front" data-dim="11" data-score="8.5" data-band="front" data-round="Round 1" data-pillar="rigour_and_provenance">
+        <div class="dim-top"><span class="dim-id">Dim 11 | Seat 5</span><span class="dim-score">8.5 <span class="badge front">Frontier</span></span></div>
+        <div class="dim-title">Codebase Hygiene, 1-to-1 Test Coverage &amp; Fail-Loud Safety</div>
+        <div class="dim-meta">Round 0: 5.4 -&gt; Round 1: 8.5 (+3.1) | Pillar: Custody &amp; Verifier</div>
+        <p class="dim-ev">12/12 (100%) 1-to-1 module test files, 61/61 host pytest passing (0 skipped), ruff 0, mypy --strict 0 across 30 files, Hypothesis property tests, <code>hash_directory</code> fix, and non-finite JSON refusal. Next: Hypothesis container-determinism suite.</p>
+      </div>
+      <div class="dim-card band-front" data-dim="12" data-score="8.4" data-band="front" data-round="Round 1" data-pillar="rigour_and_provenance">
+        <div class="dim-top"><span class="dim-id">Dim 12 | Seat 6</span><span class="dim-score">8.4 <span class="badge front">Frontier</span></span></div>
+        <div class="dim-title">JSON-to-Report Provenance &amp; Self-Tested Deliverable Verifier</div>
+        <div class="dim-meta">Round 0: 3.5 -&gt; Round 1: 8.4 (+4.9) | Pillar: Custody &amp; Verifier</div>
+        <p class="dim-ev">Hardened <code>tools/verify_blindtrial_deliverables.py</code> closing Seat 6 loopholes (digit-bounded ratios, non-empty checks, git_dirty=false, additivity, 6-rival sync, repo-wide em-dash scan): 32/32 self-test mutations refused and 0 live findings.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Append-Only Round History</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Round</th>
+          <th>Date</th>
+          <th>Commit</th>
+          <th>Banks / Looks</th>
+          <th class="num">Composite</th>
+          <th>Crit / Dev / Front / BiC</th>
+          <th>Headline Milestone</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Round 0 (Phase 0)</td>
+          <td>2026-12-14</td>
+          <td><code>75707f0</code></td>
+          <td><code>building_6</code> (B01, B02; 0/8 checking)</td>
+          <td class="num">4.69</td>
+          <td>7 / 5 / 0 / 0</td>
+          <td>Initial v0.2.0 baseline floor; 6-seat offline panel surfaced isolation, calibration, power, and verifier gaps.</td>
+        </tr>
+        <tr class="highlight">
+          <td>Round 1 (v0.3.0)</td>
+          <td>2026-12-14</td>
+          <td><code>ff6c58d</code></td>
+          <td><code>building_6</code> (B03), <code>checking_18</code> (C01; 1/8 checking)</td>
+          <td class="num">7.45</td>
+          <td>0 / 3 / 9 / 0</td>
+          <td>Zero Critical dims; code-blind <code>H03_then_H08</code> hit 12/12 across all 4 families at -48.1% tokens and 3.40x parallel speedup; 32/32 verifier self-test.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <footer class="custody">
+    <strong>Panel &amp; Custody Attestation:</strong> Six independent read-only audit seats (Seats 1 to 6 per <code>protocol/rounds-config.yaml</code>) audited Phase 0 (<code>4.69</code>) and Round 1 (<code>7.45</code>). Checking look budget stands at <code>1 / 8</code> (<code>C01</code>). All <code>24 / 24</code> files in <code>holdout_sealed/</code> (12 pipelines) remain strictly <code>SEALED</code> and unopened under SHA-256 verification. See <a href="blindtrial-expansion-catalogue.html">Expansion Catalogue</a> and <a href="../blindtrial-rounds-playbook.md">Living Playbook</a>.
+  </footer>
+</div>
+<script>
+(function () {
+  var btns = document.querySelectorAll("button.flt");
+  var cards = document.querySelectorAll(".dim-card");
+  btns.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      btns.forEach(function (b) { b.classList.remove("active"); });
+      btn.classList.add("active");
+      var f = btn.getAttribute("data-filter");
+      cards.forEach(function (c) {
+        var band = c.getAttribute("data-band");
+        var pillar = c.getAttribute("data-pillar");
+        var show = (f === "all") || (band === f) || (pillar === f);
+        c.classList.toggle("hidden", !show);
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>
