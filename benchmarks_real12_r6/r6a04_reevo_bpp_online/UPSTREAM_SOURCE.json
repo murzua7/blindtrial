@@ -1,0 +1,27 @@
+{
+  "authorship": "ai",
+  "commit_sha": "6dce18257da5e11db2d138e417a2fffc5c72d05f",
+  "domain": "agent_based_model",
+  "fault_family": "data_leakage",
+  "files": [
+    {
+      "bytes": 1066,
+      "git_blob_sha1": "242a799b18c283c6afe3415f46fa1c6173cec3d2",
+      "local_path": "upstream/LICENSE",
+      "sha256": "6e9394ee2d42f54bb6cb88a8695e7dca34de2788897a182ceea907844f25667c",
+      "upstream_path": "LICENSE"
+    },
+    {
+      "bytes": 4314,
+      "git_blob_sha1": "570adba239d46af26c2729f9d4e1f48a4317362a",
+      "local_path": "upstream/problems/bpp_online/eval.py",
+      "sha256": "4fa8b4e6f74afa0715e6411d7eb75809c7f35aadaa1435027f9c5f00d1a7bac1",
+      "upstream_path": "problems/bpp_online/eval.py"
+    }
+  ],
+  "license": "MIT",
+  "paper_title": "ReEvo: Large Language Models as Hyper-Heuristics with Reflective Evolution (Online Bin Packing, NeurIPS 2024)",
+  "repo": "ai4co/reevo",
+  "slug": "r6a04_reevo_bpp_online",
+  "url": "https://github.com/ai4co/reevo/tree/6dce18257da5e11db2d138e417a2fffc5c72d05f"
+}

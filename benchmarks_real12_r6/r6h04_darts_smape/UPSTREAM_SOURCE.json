@@ -1,0 +1,27 @@
+{
+  "authorship": "human",
+  "commit_sha": "e136be43888a8d2cfedec68758961623dcba46a5",
+  "domain": "econometrics",
+  "fault_family": "evaluation_shortcut",
+  "files": [
+    {
+      "bytes": 11338,
+      "git_blob_sha1": "622e5a67879dd13fd8a855989c2b0a3085c91b07",
+      "local_path": "upstream/LICENSE",
+      "sha256": "a9f5092af3beb16a4e210725e991ebfc9bcca4420644730e969f8418173eb31e",
+      "upstream_path": "LICENSE"
+    },
+    {
+      "bytes": 230166,
+      "git_blob_sha1": "9995e09325d6024cb7a48f40d1053e797cf8d2b0",
+      "local_path": "upstream/darts/metrics/metrics.py",
+      "sha256": "da19b99ecf727863620736dfe4a76d853c20f4e947bbde57123e676b827795be",
+      "upstream_path": "darts/metrics/metrics.py"
+    }
+  ],
+  "license": "Apache-2.0",
+  "paper_title": "Darts: User-Friendly Modern Machine Learning for Time Series (sMAPE, JMLR 2022)",
+  "repo": "unit8co/darts",
+  "slug": "r6h04_darts_smape",
+  "url": "https://github.com/unit8co/darts/tree/e136be43888a8d2cfedec68758961623dcba46a5"
+}

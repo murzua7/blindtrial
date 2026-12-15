@@ -1,0 +1,27 @@
+{
+  "authorship": "human",
+  "commit_sha": "6b454320e256c2fd137c7bf4222ef773262d6cdb",
+  "domain": "agent_based_model",
+  "fault_family": "conservation_or_scale",
+  "files": [
+    {
+      "bytes": 11358,
+      "git_blob_sha1": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+      "local_path": "upstream/LICENSE",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "upstream_path": "LICENSE"
+    },
+    {
+      "bytes": 1330,
+      "git_blob_sha1": "f293b9068a51ff3089338562895d44cf1604922d",
+      "local_path": "upstream/mesa/examples/basic/boltzmann_wealth_model/agents.py",
+      "sha256": "185e263448ea2d2e15838bed75e0c07ad6f2fedebd27e2dc161b5020c3810cd5",
+      "upstream_path": "mesa/examples/basic/boltzmann_wealth_model/agents.py"
+    }
+  ],
+  "license": "Apache-2.0",
+  "paper_title": "Mesa: Agent-Based Modeling in Python (Boltzmann Wealth Model)",
+  "repo": "projectmesa/mesa",
+  "slug": "r6h05_mesa_wealth",
+  "url": "https://github.com/projectmesa/mesa/tree/6b454320e256c2fd137c7bf4222ef773262d6cdb"
+}

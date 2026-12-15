@@ -1,0 +1,2 @@
+class Univariate:
+    pass

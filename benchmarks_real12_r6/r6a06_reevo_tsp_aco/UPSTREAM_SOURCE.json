@@ -1,0 +1,27 @@
+{
+  "authorship": "ai",
+  "commit_sha": "6dce18257da5e11db2d138e417a2fffc5c72d05f",
+  "domain": "agent_based_model",
+  "fault_family": "evaluation_shortcut",
+  "files": [
+    {
+      "bytes": 1066,
+      "git_blob_sha1": "242a799b18c283c6afe3415f46fa1c6173cec3d2",
+      "local_path": "upstream/LICENSE",
+      "sha256": "6e9394ee2d42f54bb6cb88a8695e7dca34de2788897a182ceea907844f25667c",
+      "upstream_path": "LICENSE"
+    },
+    {
+      "bytes": 4594,
+      "git_blob_sha1": "51f841e60329354f64827ddd3bee4b0dfecc678d",
+      "local_path": "upstream/problems/tsp_aco/aco.py",
+      "sha256": "233fdb43f4cba571c92a06134167830cdb2260d9f316650f4775d38e2848cb70",
+      "upstream_path": "problems/tsp_aco/aco.py"
+    }
+  ],
+  "license": "MIT",
+  "paper_title": "ReEvo: Reflective Evolution Ant Colony Optimization Solver (TSP ACO, NeurIPS 2024)",
+  "repo": "ai4co/reevo",
+  "slug": "r6a06_reevo_tsp_aco",
+  "url": "https://github.com/ai4co/reevo/tree/6dce18257da5e11db2d138e417a2fffc5c72d05f"
+}

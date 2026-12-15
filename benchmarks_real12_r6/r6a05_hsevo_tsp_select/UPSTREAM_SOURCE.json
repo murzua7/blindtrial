@@ -1,0 +1,27 @@
+{
+  "authorship": "ai",
+  "commit_sha": "f3afffabc2b458fddf70a42a8678758039671297",
+  "domain": "agent_based_model",
+  "fault_family": "data_leakage",
+  "files": [
+    {
+      "bytes": 1073,
+      "git_blob_sha1": "b31e0fa08a8d2c478cf270ac33270f93befa47e7",
+      "local_path": "upstream/LICENSE",
+      "sha256": "c60b4146b281dd6cb730a00b2cc6a7c56c966f52a16e60a47f5ee4caa3c68f80",
+      "upstream_path": "LICENSE"
+    },
+    {
+      "bytes": 1575,
+      "git_blob_sha1": "0ca216e6b06decfeb0a0e407eb6b0128a49ad808",
+      "local_path": "upstream/problems/tsp_constructive/gpt.py",
+      "sha256": "c678e85f7ff478cbf9cddc2ffa53f09d76b3ca2485692cfe0d03c88463bbf904",
+      "upstream_path": "problems/tsp_constructive/gpt.py"
+    }
+  ],
+  "license": "MIT",
+  "paper_title": "HSEvo: Elevating Automatic Heuristic Design with Diversity-Driven Harmony Search (Constructive TSP, AAAI 2025)",
+  "repo": "datphamvn/HSEvo",
+  "slug": "r6a05_hsevo_tsp_select",
+  "url": "https://github.com/datphamvn/HSEvo/tree/f3afffabc2b458fddf70a42a8678758039671297"
+}

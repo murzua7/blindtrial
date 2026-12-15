@@ -1,0 +1,27 @@
+{
+  "authorship": "human",
+  "commit_sha": "1e758b05e6b10ecb23b34d00689fb2b67a9673e3",
+  "domain": "econometrics",
+  "fault_family": "conservation_or_scale",
+  "files": [
+    {
+      "bytes": 1086,
+      "git_blob_sha1": "73da17e081f72c9360ae1a9cb071776f44a2453b",
+      "local_path": "upstream/LICENSE",
+      "sha256": "8711471566d722d55eca3f09196f342b2ee2960616e68127ec2a17b39ff99949",
+      "upstream_path": "LICENSE"
+    },
+    {
+      "bytes": 178272,
+      "git_blob_sha1": "84cea2b6d3ec98e90d8330135fe0f1b3b4fabd67",
+      "local_path": "upstream/ffn/core.py",
+      "sha256": "aeca349a33150e69a5d648363de9e74f96fa224d472a50aa835c730fc4f8c720",
+      "upstream_path": "ffn/core.py"
+    }
+  ],
+  "license": "MIT",
+  "paper_title": "ffn: Financial Functions for Python (to_drawdown_series / calc_max_drawdown)",
+  "repo": "pmorissette/ffn",
+  "slug": "r6h01_ffn_drawdown",
+  "url": "https://github.com/pmorissette/ffn/tree/1e758b05e6b10ecb23b34d00689fb2b67a9673e3"
+}

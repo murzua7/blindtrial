@@ -1,0 +1,27 @@
+{
+  "authorship": "human",
+  "commit_sha": "d1a214fb906e76f974f45cdccf923b601c67a756",
+  "domain": "econometrics",
+  "fault_family": "formula_or_lag",
+  "files": [
+    {
+      "bytes": 11358,
+      "git_blob_sha1": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+      "local_path": "upstream/LICENSE",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "upstream_path": "LICENSE.txt"
+    },
+    {
+      "bytes": 128855,
+      "git_blob_sha1": "de67286781c2a78db16499bd8df52d4426f231fc",
+      "local_path": "upstream/quantstats/stats.py",
+      "sha256": "07b3ceeec1a06f90fddb33ec6b089f7f8dbfa2a4cd6b6d6affb7e0acd0f51503",
+      "upstream_path": "quantstats/stats.py"
+    }
+  ],
+  "license": "Apache-2.0",
+  "paper_title": "QuantStats: Portfolio Analytics for Quants (Sortino Ratio)",
+  "repo": "ranaroussi/quantstats",
+  "slug": "r6h03_quantstats_sortino",
+  "url": "https://github.com/ranaroussi/quantstats/tree/d1a214fb906e76f974f45cdccf923b601c67a756"
+}

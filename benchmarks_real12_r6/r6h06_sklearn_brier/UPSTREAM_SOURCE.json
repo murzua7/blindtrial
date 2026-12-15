@@ -1,0 +1,27 @@
+{
+  "authorship": "human",
+  "commit_sha": "71b0fffcd446acc247eb3765ebf5581e79aec801",
+  "domain": "machine_learning",
+  "fault_family": "evaluation_shortcut",
+  "files": [
+    {
+      "bytes": 1532,
+      "git_blob_sha1": "3d7ee432c15b685eaa654b6abe8f8e3ea8126a8d",
+      "local_path": "upstream/LICENSE",
+      "sha256": "50d6a9d340f19ab355609917993114daf5f47e3161067bcf34955bbd05cd9cb0",
+      "upstream_path": "COPYING"
+    },
+    {
+      "bytes": 155248,
+      "git_blob_sha1": "e7c2fd577a704ca7b5303c156d72b3b131eb0123",
+      "local_path": "upstream/sklearn/metrics/_classification.py",
+      "sha256": "529af6cb1f3d83f0174f1b1451ac897331641e7fec5e710b1a448e923de60e79",
+      "upstream_path": "sklearn/metrics/_classification.py"
+    }
+  ],
+  "license": "BSD-3-Clause",
+  "paper_title": "Scikit-learn: Machine Learning in Python (brier_score_loss, JMLR 2011)",
+  "repo": "scikit-learn/scikit-learn",
+  "slug": "r6h06_sklearn_brier",
+  "url": "https://github.com/scikit-learn/scikit-learn/tree/71b0fffcd446acc247eb3765ebf5581e79aec801"
+}

@@ -1,0 +1,27 @@
+{
+  "authorship": "human",
+  "commit_sha": "40c3190c9d05671ae4c2dc8b76c163ea53a45fb0",
+  "domain": "econometrics",
+  "fault_family": "data_leakage",
+  "files": [
+    {
+      "bytes": 1528,
+      "git_blob_sha1": "c3a351f973d0b1b38eadc6ae72917bfc5ce24f8e",
+      "local_path": "upstream/LICENSE",
+      "sha256": "e87f2c8f1ba611702af10cba745e6ceb773d32310135ed55aa2722c55dd0d077",
+      "upstream_path": "LICENSE"
+    },
+    {
+      "bytes": 1316,
+      "git_blob_sha1": "5958d31e543068bc9fb065acbd2ec524ac2498fe",
+      "local_path": "upstream/river/stats/ewmean.py",
+      "sha256": "a0e0bf45cb408303d80195208b5d2511a4ba1d788a16765e2bd95561244b7c1b",
+      "upstream_path": "river/stats/ewmean.py"
+    }
+  ],
+  "license": "BSD-3-Clause",
+  "paper_title": "River: Machine Learning for Streaming Data (EWMean, JMLR 2021)",
+  "repo": "online-ml/river",
+  "slug": "r6h02_river_ewmean",
+  "url": "https://github.com/online-ml/river/tree/40c3190c9d05671ae4c2dc8b76c163ea53a45fb0"
+}

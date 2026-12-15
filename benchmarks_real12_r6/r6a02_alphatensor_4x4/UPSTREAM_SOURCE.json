@@ -1,0 +1,27 @@
+{
+  "authorship": "ai",
+  "commit_sha": "1949163da3bef7e3eb268a3ac015fd1c2dbfc767",
+  "domain": "machine_learning",
+  "fault_family": "formula_or_lag",
+  "files": [
+    {
+      "bytes": 11358,
+      "git_blob_sha1": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+      "local_path": "upstream/LICENSE",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "upstream_path": "LICENSE"
+    },
+    {
+      "bytes": 21060,
+      "git_blob_sha1": "eb622b71429ef311dc978adb89c50c2cc46c8fc5",
+      "local_path": "upstream/benchmarking/factorizations.py",
+      "sha256": "bfbc0000c756e42f33cb1bd54dcc0370eb021ef2b7783f74de1f9773edf455dd",
+      "upstream_path": "benchmarking/factorizations.py"
+    }
+  ],
+  "license": "Apache-2.0",
+  "paper_title": "Discovering Faster Matrix Multiplication Algorithms with Reinforcement Learning (AlphaTensor, Nature 2022)",
+  "repo": "google-deepmind/alphatensor",
+  "slug": "r6a02_alphatensor_4x4",
+  "url": "https://github.com/google-deepmind/alphatensor/tree/1949163da3bef7e3eb268a3ac015fd1c2dbfc767"
+}

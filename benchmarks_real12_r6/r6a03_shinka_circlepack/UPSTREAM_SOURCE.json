@@ -1,0 +1,27 @@
+{
+  "authorship": "ai",
+  "commit_sha": "ac57460c52b1a8311c818b87c7ab41d9e5b62d31",
+  "domain": "machine_learning",
+  "fault_family": "conservation_or_scale",
+  "files": [
+    {
+      "bytes": 10237,
+      "git_blob_sha1": "1684699ee4d8e98bd3df9f0c4e405fc620139f4c",
+      "local_path": "upstream/LICENSE",
+      "sha256": "c3e5b1c26607caf7208d5a105c113fe240630bb873fdb8ca5b4c2e32c721ddaf",
+      "upstream_path": "LICENSE"
+    },
+    {
+      "bytes": 3161,
+      "git_blob_sha1": "0b55e5be69cd8ddb3adf70684abe613065439f9a",
+      "local_path": "upstream/examples/circle_packing/initial.py",
+      "sha256": "09da8428a85792a94a9c6cc2193b6a0db1090ce598a17b75bc0db48d0953d098",
+      "upstream_path": "examples/circle_packing/initial.py"
+    }
+  ],
+  "license": "Apache-2.0",
+  "paper_title": "ShinkaEvolve: Open-Ended Scientific Program Evolution (Circle Packing Solver)",
+  "repo": "SakanaAI/ShinkaEvolve",
+  "slug": "r6a03_shinka_circlepack",
+  "url": "https://github.com/SakanaAI/ShinkaEvolve/tree/ac57460c52b1a8311c818b87c7ab41d9e5b62d31"
+}

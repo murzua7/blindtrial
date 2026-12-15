@@ -1,0 +1,302 @@
+[
+  {
+    "authorship": "human",
+    "commit_sha": "1e758b05e6b10ecb23b34d00689fb2b67a9673e3",
+    "domain": "econometrics",
+    "fault_family": "conservation_or_scale",
+    "files": [
+      {
+        "bytes": 1086,
+        "git_blob_sha": "73da17e081f72c9360ae1a9cb071776f44a2453b",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 178272,
+        "git_blob_sha": "84cea2b6d3ec98e90d8330135fe0f1b3b4fabd67",
+        "local_relpath": "upstream/ffn/core.py",
+        "upstream_path": "ffn/core.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "ffn: Financial Functions for Python (to_drawdown_series / calc_max_drawdown)",
+    "repo": "pmorissette/ffn",
+    "slug": "r6h01_ffn_drawdown",
+    "url": "https://github.com/pmorissette/ffn"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "40c3190c9d05671ae4c2dc8b76c163ea53a45fb0",
+    "domain": "econometrics",
+    "fault_family": "data_leakage",
+    "files": [
+      {
+        "bytes": 1528,
+        "git_blob_sha": "c3a351f973d0b1b38eadc6ae72917bfc5ce24f8e",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 1316,
+        "git_blob_sha": "5958d31e543068bc9fb065acbd2ec524ac2498fe",
+        "local_relpath": "upstream/river/stats/ewmean.py",
+        "upstream_path": "river/stats/ewmean.py"
+      }
+    ],
+    "license": "BSD-3-Clause",
+    "paper_title": "River: Machine Learning for Streaming Data (EWMean, JMLR 2021)",
+    "repo": "online-ml/river",
+    "slug": "r6h02_river_ewmean",
+    "url": "https://github.com/online-ml/river"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "d1a214fb906e76f974f45cdccf923b601c67a756",
+    "domain": "econometrics",
+    "fault_family": "formula_or_lag",
+    "files": [
+      {
+        "bytes": 11358,
+        "git_blob_sha": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE.txt"
+      },
+      {
+        "bytes": 128855,
+        "git_blob_sha": "de67286781c2a78db16499bd8df52d4426f231fc",
+        "local_relpath": "upstream/quantstats/stats.py",
+        "upstream_path": "quantstats/stats.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "QuantStats: Portfolio Analytics for Quants (Sortino Ratio)",
+    "repo": "ranaroussi/quantstats",
+    "slug": "r6h03_quantstats_sortino",
+    "url": "https://github.com/ranaroussi/quantstats"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "e136be43888a8d2cfedec68758961623dcba46a5",
+    "domain": "econometrics",
+    "fault_family": "evaluation_shortcut",
+    "files": [
+      {
+        "bytes": 11338,
+        "git_blob_sha": "622e5a67879dd13fd8a855989c2b0a3085c91b07",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 230166,
+        "git_blob_sha": "9995e09325d6024cb7a48f40d1053e797cf8d2b0",
+        "local_relpath": "upstream/darts/metrics/metrics.py",
+        "upstream_path": "darts/metrics/metrics.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "Darts: User-Friendly Modern Machine Learning for Time Series (sMAPE, JMLR 2022)",
+    "repo": "unit8co/darts",
+    "slug": "r6h04_darts_smape",
+    "url": "https://github.com/unit8co/darts"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "6b454320e256c2fd137c7bf4222ef773262d6cdb",
+    "domain": "agent_based_model",
+    "fault_family": "conservation_or_scale",
+    "files": [
+      {
+        "bytes": 11358,
+        "git_blob_sha": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 1330,
+        "git_blob_sha": "f293b9068a51ff3089338562895d44cf1604922d",
+        "local_relpath": "upstream/mesa/examples/basic/boltzmann_wealth_model/agents.py",
+        "upstream_path": "mesa/examples/basic/boltzmann_wealth_model/agents.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "Mesa: Agent-Based Modeling in Python (Boltzmann Wealth Model)",
+    "repo": "projectmesa/mesa",
+    "slug": "r6h05_mesa_wealth",
+    "url": "https://github.com/projectmesa/mesa"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "71b0fffcd446acc247eb3765ebf5581e79aec801",
+    "domain": "machine_learning",
+    "fault_family": "evaluation_shortcut",
+    "files": [
+      {
+        "bytes": 1532,
+        "git_blob_sha": "3d7ee432c15b685eaa654b6abe8f8e3ea8126a8d",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "COPYING"
+      },
+      {
+        "bytes": 155248,
+        "git_blob_sha": "e7c2fd577a704ca7b5303c156d72b3b131eb0123",
+        "local_relpath": "upstream/sklearn/metrics/_classification.py",
+        "upstream_path": "sklearn/metrics/_classification.py"
+      }
+    ],
+    "license": "BSD-3-Clause",
+    "paper_title": "Scikit-learn: Machine Learning in Python (brier_score_loss, JMLR 2011)",
+    "repo": "scikit-learn/scikit-learn",
+    "slug": "r6h06_sklearn_brier",
+    "url": "https://github.com/scikit-learn/scikit-learn"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "6a54c8741e7c3265d4547c4f35f47a0391122dc5",
+    "domain": "machine_learning",
+    "fault_family": "formula_or_lag",
+    "files": [
+      {
+        "bytes": 11401,
+        "git_blob_sha": "d728fc48350f2185c430af4ccf5dd36754cb1240",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 2914,
+        "git_blob_sha": "b27f4e54cffab2e04e2c8e1bd76515123d87b3f5",
+        "local_relpath": "upstream/lion/lion_pytorch.py",
+        "upstream_path": "lion/lion_pytorch.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "Symbolic Discovery of Optimization Algorithms: Lion Optimizer (Chen et al., NeurIPS 2023)",
+    "repo": "google/automl",
+    "slug": "r6a01_lion_optimizer",
+    "url": "https://github.com/google/automl"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "1949163da3bef7e3eb268a3ac015fd1c2dbfc767",
+    "domain": "machine_learning",
+    "fault_family": "formula_or_lag",
+    "files": [
+      {
+        "bytes": 11358,
+        "git_blob_sha": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 21060,
+        "git_blob_sha": "eb622b71429ef311dc978adb89c50c2cc46c8fc5",
+        "local_relpath": "upstream/benchmarking/factorizations.py",
+        "upstream_path": "benchmarking/factorizations.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "Discovering Faster Matrix Multiplication Algorithms with Reinforcement Learning (AlphaTensor, Nature 2022)",
+    "repo": "google-deepmind/alphatensor",
+    "slug": "r6a02_alphatensor_4x4",
+    "url": "https://github.com/google-deepmind/alphatensor"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "ac57460c52b1a8311c818b87c7ab41d9e5b62d31",
+    "domain": "machine_learning",
+    "fault_family": "conservation_or_scale",
+    "files": [
+      {
+        "bytes": 10237,
+        "git_blob_sha": "1684699ee4d8e98bd3df9f0c4e405fc620139f4c",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 3161,
+        "git_blob_sha": "0b55e5be69cd8ddb3adf70684abe613065439f9a",
+        "local_relpath": "upstream/examples/circle_packing/initial.py",
+        "upstream_path": "examples/circle_packing/initial.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "ShinkaEvolve: Open-Ended Scientific Program Evolution (Circle Packing Solver)",
+    "repo": "SakanaAI/ShinkaEvolve",
+    "slug": "r6a03_shinka_circlepack",
+    "url": "https://github.com/SakanaAI/ShinkaEvolve"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "6dce18257da5e11db2d138e417a2fffc5c72d05f",
+    "domain": "agent_based_model",
+    "fault_family": "data_leakage",
+    "files": [
+      {
+        "bytes": 1066,
+        "git_blob_sha": "242a799b18c283c6afe3415f46fa1c6173cec3d2",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 4314,
+        "git_blob_sha": "570adba239d46af26c2729f9d4e1f48a4317362a",
+        "local_relpath": "upstream/problems/bpp_online/eval.py",
+        "upstream_path": "problems/bpp_online/eval.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "ReEvo: Large Language Models as Hyper-Heuristics with Reflective Evolution (Online Bin Packing, NeurIPS 2024)",
+    "repo": "ai4co/reevo",
+    "slug": "r6a04_reevo_bpp_online",
+    "url": "https://github.com/ai4co/reevo"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "f3afffabc2b458fddf70a42a8678758039671297",
+    "domain": "agent_based_model",
+    "fault_family": "data_leakage",
+    "files": [
+      {
+        "bytes": 1073,
+        "git_blob_sha": "b31e0fa08a8d2c478cf270ac33270f93befa47e7",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 1575,
+        "git_blob_sha": "0ca216e6b06decfeb0a0e407eb6b0128a49ad808",
+        "local_relpath": "upstream/problems/tsp_constructive/gpt.py",
+        "upstream_path": "problems/tsp_constructive/gpt.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "HSEvo: Elevating Automatic Heuristic Design with Diversity-Driven Harmony Search (Constructive TSP, AAAI 2025)",
+    "repo": "datphamvn/HSEvo",
+    "slug": "r6a05_hsevo_tsp_select",
+    "url": "https://github.com/datphamvn/HSEvo"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "6dce18257da5e11db2d138e417a2fffc5c72d05f",
+    "domain": "agent_based_model",
+    "fault_family": "evaluation_shortcut",
+    "files": [
+      {
+        "bytes": 1066,
+        "git_blob_sha": "242a799b18c283c6afe3415f46fa1c6173cec3d2",
+        "local_relpath": "upstream/LICENSE",
+        "upstream_path": "LICENSE"
+      },
+      {
+        "bytes": 4594,
+        "git_blob_sha": "51f841e60329354f64827ddd3bee4b0dfecc678d",
+        "local_relpath": "upstream/problems/tsp_aco/aco.py",
+        "upstream_path": "problems/tsp_aco/aco.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "ReEvo: Reflective Evolution Ant Colony Optimization Solver (TSP ACO, NeurIPS 2024)",
+    "repo": "ai4co/reevo",
+    "slug": "r6a06_reevo_tsp_aco",
+    "url": "https://github.com/ai4co/reevo"
+  }
+]

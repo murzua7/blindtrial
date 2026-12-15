@@ -1,0 +1,27 @@
+{
+  "authorship": "ai",
+  "commit_sha": "6a54c8741e7c3265d4547c4f35f47a0391122dc5",
+  "domain": "machine_learning",
+  "fault_family": "formula_or_lag",
+  "files": [
+    {
+      "bytes": 11401,
+      "git_blob_sha1": "d728fc48350f2185c430af4ccf5dd36754cb1240",
+      "local_path": "upstream/LICENSE",
+      "sha256": "9e1d2eb8c31e22dd7c7a0999ee1db23de8dde21215b14fa4b6f396789d594b3d",
+      "upstream_path": "LICENSE"
+    },
+    {
+      "bytes": 2914,
+      "git_blob_sha1": "b27f4e54cffab2e04e2c8e1bd76515123d87b3f5",
+      "local_path": "upstream/lion/lion_pytorch.py",
+      "sha256": "5ea5d205df80a0cf5f4794e50e3ffe27628e036c4d37664554a424f7b186f9fb",
+      "upstream_path": "lion/lion_pytorch.py"
+    }
+  ],
+  "license": "Apache-2.0",
+  "paper_title": "Symbolic Discovery of Optimization Algorithms: Lion Optimizer (Chen et al., NeurIPS 2023)",
+  "repo": "google/automl",
+  "slug": "r6a01_lion_optimizer",
+  "url": "https://github.com/google/automl/tree/6a54c8741e7c3265d4547c4f35f47a0391122dc5"
+}
