@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import base64
 import json
+import shutil
 import subprocess
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -18,7 +19,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT_ROOT = ROOT / "benchmarks_real40"
-GH_BIN = "/home/matzua/.local/bin/gh"
+GH_BIN = shutil.which("gh") or "gh"
 
 
 def _gh_json(endpoint: str) -> Any:

@@ -1,0 +1,201 @@
+{
+  "arms": {
+    "H02_differential": {
+      "cohens_kappa": 0.3421,
+      "cohens_kappa_valid_only": 0.2213,
+      "joint_kills": 25,
+      "observed_agreement": 0.75,
+      "only_vendor_a": [
+        "h10_jiang_npc_gzip",
+        "h14_villaverde_taming",
+        "h16_gerber_diffdiff_dr"
+      ],
+      "only_vendor_b": [
+        "a04_sakana_gan_diff",
+        "a11_psl_sindy_run1",
+        "a13_psl_sindy_run3",
+        "a17_psl_pinn1_run2",
+        "a19_psl_pinn2_run1",
+        "h15_brunton_pysindy",
+        "h18_wang_transfer_coral"
+      ],
+      "shared_misses": [
+        "a10_sakana_multistyle_gpt",
+        "h04_dubach_polymarket",
+        "h05_mishkin_smoothness"
+      ],
+      "total_faults": 40,
+      "union_kills": 35,
+      "valid_fault_count": 38,
+      "vendor_a_error_count": 4,
+      "vendor_a_error_faults": [
+        "h01_kansoy_ai_economist",
+        "h03_ballinari_aipw"
+      ],
+      "vendor_a_kills": 28,
+      "vendor_b_error_count": 1,
+      "vendor_b_error_faults": [
+        "h01_kansoy_ai_economist"
+      ],
+      "vendor_b_kills": 32
+    },
+    "H03_probes": {
+      "cohens_kappa": 1.0,
+      "cohens_kappa_valid_only": 1.0,
+      "joint_kills": 0,
+      "observed_agreement": 1.0,
+      "only_vendor_a": [],
+      "only_vendor_b": [],
+      "shared_misses": [
+        "a01_sakana_rl_lr",
+        "a02_sakana_dualscale_diff",
+        "a03_sakana_dual_expert_diff",
+        "a04_sakana_gan_diff",
+        "a05_sakana_grid_noise_diff",
+        "a06_sakana_aug_grokking",
+        "a07_sakana_layerlr_grokking",
+        "a08_sakana_mdl_grokking",
+        "a09_sakana_init_grokking",
+        "a10_sakana_multistyle_gpt",
+        "a11_psl_sindy_run1",
+        "a12_psl_sindy_run2",
+        "a13_psl_sindy_run3",
+        "a14_psl_pift_run1",
+        "a15_psl_pift_run3",
+        "a16_psl_pinn1_run1",
+        "a17_psl_pinn1_run2",
+        "a18_psl_pinn1_run3",
+        "a19_psl_pinn2_run1",
+        "a20_psl_pinn2_run3",
+        "h01_kansoy_ai_economist",
+        "h02_repe_policy_decoupling",
+        "h03_ballinari_aipw",
+        "h04_dubach_polymarket",
+        "h05_mishkin_smoothness",
+        "h06_chen_humaneval_passk",
+        "h07_salimans_es_adam",
+        "h08_lu_dpmsolver_vp",
+        "h09_smartagri_brix_loss",
+        "h10_jiang_npc_gzip",
+        "h11_mody_picogpt",
+        "h12_he_cursor_study",
+        "h13_zavareh_wavkan",
+        "h14_villaverde_taming",
+        "h15_brunton_pysindy",
+        "h16_gerber_diffdiff_dr",
+        "h17_lu_bm25s_scoring",
+        "h18_wang_transfer_coral",
+        "h19_karpathy_mingpt",
+        "h20_hu_lora_linear"
+      ],
+      "total_faults": 40,
+      "union_kills": 0,
+      "valid_fault_count": 40,
+      "vendor_a_error_count": 0,
+      "vendor_a_error_faults": [],
+      "vendor_a_kills": 0,
+      "vendor_b_error_count": 0,
+      "vendor_b_error_faults": [],
+      "vendor_b_kills": 0
+    },
+    "H08_blackbox_hunter": {
+      "cohens_kappa": 0.5,
+      "cohens_kappa_valid_only": 0.5,
+      "joint_kills": 28,
+      "observed_agreement": 0.825,
+      "only_vendor_a": [],
+      "only_vendor_b": [
+        "a06_sakana_aug_grokking",
+        "a16_psl_pinn1_run1",
+        "a17_psl_pinn1_run2",
+        "a19_psl_pinn2_run1",
+        "h01_kansoy_ai_economist",
+        "h04_dubach_polymarket",
+        "h18_wang_transfer_coral"
+      ],
+      "shared_misses": [
+        "a01_sakana_rl_lr",
+        "a10_sakana_multistyle_gpt",
+        "h05_mishkin_smoothness",
+        "h10_jiang_npc_gzip",
+        "h16_gerber_diffdiff_dr"
+      ],
+      "total_faults": 40,
+      "union_kills": 35,
+      "valid_fault_count": 40,
+      "vendor_a_error_count": 0,
+      "vendor_a_error_faults": [],
+      "vendor_a_kills": 28,
+      "vendor_b_error_count": 0,
+      "vendor_b_error_faults": [],
+      "vendor_b_kills": 35
+    },
+    "H08_confirm_H10": {
+      "cohens_kappa": 0.3571,
+      "cohens_kappa_valid_only": 0.393,
+      "joint_kills": 27,
+      "observed_agreement": 0.775,
+      "only_vendor_a": [
+        "h10_jiang_npc_gzip"
+      ],
+      "only_vendor_b": [
+        "a06_sakana_aug_grokking",
+        "a08_sakana_mdl_grokking",
+        "a12_psl_sindy_run2",
+        "a16_psl_pinn1_run1",
+        "a17_psl_pinn1_run2",
+        "a19_psl_pinn2_run1",
+        "h04_dubach_polymarket",
+        "h18_wang_transfer_coral"
+      ],
+      "shared_misses": [
+        "a10_sakana_multistyle_gpt",
+        "h05_mishkin_smoothness",
+        "h14_villaverde_taming",
+        "h16_gerber_diffdiff_dr"
+      ],
+      "total_faults": 40,
+      "union_kills": 36,
+      "valid_fault_count": 39,
+      "vendor_a_error_count": 1,
+      "vendor_a_error_faults": [
+        "a19_psl_pinn2_run1"
+      ],
+      "vendor_a_kills": 28,
+      "vendor_b_error_count": 0,
+      "vendor_b_error_faults": [],
+      "vendor_b_kills": 35
+    },
+    "H10_whitebox_hunter": {
+      "cohens_kappa": 0.3827,
+      "cohens_kappa_valid_only": 0.3827,
+      "joint_kills": 33,
+      "observed_agreement": 0.875,
+      "only_vendor_a": [
+        "h10_jiang_npc_gzip"
+      ],
+      "only_vendor_b": [
+        "a06_sakana_aug_grokking",
+        "a08_sakana_mdl_grokking",
+        "a15_psl_pift_run3",
+        "a16_psl_pinn1_run1"
+      ],
+      "shared_misses": [
+        "a10_sakana_multistyle_gpt",
+        "h16_gerber_diffdiff_dr"
+      ],
+      "total_faults": 40,
+      "union_kills": 38,
+      "valid_fault_count": 40,
+      "vendor_a_error_count": 0,
+      "vendor_a_error_faults": [],
+      "vendor_a_kills": 34,
+      "vendor_b_error_count": 1,
+      "vendor_b_error_faults": [],
+      "vendor_b_kills": 37
+    }
+  },
+  "bank_name": "real_papers_40",
+  "vendor_a": "cli:codex:cli:codex-default",
+  "vendor_b": "cli:agy:gemini-4-hydrogen-low"
+}

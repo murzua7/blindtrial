@@ -16,7 +16,7 @@ Enforces mechanical anti-regression invariants across four mandatory check famil
      Playbook, and Scorecard HTML).
 
 Exits 0 ONLY when every check passes with 0 findings; exits 1 with exact mismatches otherwise.
-Includes `--self-test` proving the clean fixture passes and 50/50 planted fabrications fail.
+Includes `--self-test` proving the clean fixture passes and 56/56 planted fabrications fail.
 """
 
 from __future__ import annotations
@@ -70,7 +70,7 @@ EXPECTED_RIVALS: frozenset[str] = frozenset(
 )
 EXPECTED_RIVAL_DIM_COUNT = 7
 ALLOWED_BANKS: frozenset[str] = frozenset(
-    {"building_6", "checking_18", "real_papers_8", "real_papers_40"}
+    {"building_6", "checking_18", "real_papers_8", "real_papers_40", "real_papers_12_blind"}
 )
 ALLOWED_TAGS: frozenset[str] = frozenset({"blind", "sighted"})
 REAL40_FAMILIES: frozenset[str] = frozenset(
@@ -210,7 +210,7 @@ def _iter_repo_files(root: Path, suffixes: frozenset[str]) -> list[Path]:
             continue
         if (
             len(rel_parts) >= 3
-            and rel_parts[0] in {"benchmarks_real", "benchmarks_real40"}
+            and rel_parts[0] in {"benchmarks_real", "benchmarks_real40", "benchmarks_real12_blind"}
             and rel_parts[2] in {"upstream", "wild", "planted_fault"}
         ):
             continue
@@ -712,7 +712,7 @@ def _check_custody(
                 findings.append(
                     Finding("look_budget", "protocol/look_ledger.tsv", idx, f"Invalid tag {tag!r}")
                 )
-            if bank in {"real_papers_8", "real_papers_40"} and tag != "blind":
+            if bank in {"real_papers_8", "real_papers_12_blind"} and tag != "blind":
                 findings.append(
                     Finding(
                         "look_budget",
@@ -721,6 +721,25 @@ def _check_custody(
                         f"{bank} must be tagged blind, got {tag!r}",
                     )
                 )
+            if bank == "real_papers_40":
+                if art.startswith("results/real_papers_40/") and tag != "blind":
+                    findings.append(
+                        Finding(
+                            "look_budget",
+                            "protocol/look_ledger.tsv",
+                            idx,
+                            f"First-look {bank} must be tagged blind, got {tag!r}",
+                        )
+                    )
+                elif art.startswith("results/v08/real_papers_40/") and tag != "sighted":
+                    findings.append(
+                        Finding(
+                            "look_budget",
+                            "protocol/look_ledger.tsv",
+                            idx,
+                            f"Re-run {bank} ({art}) must be tagged sighted, got {tag!r}",
+                        )
+                    )
             if bank == "checking_18":
                 chk.append(r)
             if art:
@@ -1046,9 +1065,7 @@ def _check_raw_jsons_and_doc_sync(
                 and v.get("discriminates_clean_twin") is not False
             )
             calc_fp = sum(
-                1
-                for v in verdicts
-                if v.get("is_buggy") is False and v.get("status") == "convict"
+                1 for v in verdicts if v.get("is_buggy") is False and v.get("status") == "convict"
             )
             calc_nondisc = sum(
                 1
@@ -1067,9 +1084,8 @@ def _check_raw_jsons_and_doc_sync(
                         f"calibration ({cal['killed']}, {cal['clean_false_positives']})",
                     )
                 )
-            if (
-                "non_discriminating_convictions" not in arm
-                or calc_nondisc != int(arm["non_discriminating_convictions"])
+            if "non_discriminating_convictions" not in arm or calc_nondisc != int(
+                arm["non_discriminating_convictions"]
             ):
                 findings.append(
                     Finding(
@@ -1475,22 +1491,28 @@ def _check_freeze_and_real_papers(
                             continue
                         va = arms_a[an].get("verdicts", [])
                         vb = arms_b[an].get("verdicts", [])
+                        kfield = (
+                            "pair_name"
+                            if len({str(v.get("pair_name", "")) for v in va})
+                            >= len({str(v.get("repo_name", "")) for v in va})
+                            else "repo_name"
+                        )
                         faults = sorted(
-                            {str(v["repo_name"]) for v in va if v.get("is_buggy") is True}
-                            & {str(v["repo_name"]) for v in vb if v.get("is_buggy") is True}
+                            {str(v[kfield]) for v in va if v.get("is_buggy") is True}
+                            & {str(v[kfield]) for v in vb if v.get("is_buggy") is True}
                         )
                         n = len(faults)
                         if n == 0:
                             continue
                         ka = {
-                            str(v["repo_name"])
+                            str(v[kfield])
                             for v in va
                             if v.get("is_buggy") is True
                             and v.get("status") == "convict"
                             and v.get("discriminates_clean_twin") is not False
                         } & set(faults)
                         kb = {
-                            str(v["repo_name"])
+                            str(v[kfield])
                             for v in vb
                             if v.get("is_buggy") is True
                             and v.get("status") == "convict"
@@ -2016,9 +2038,7 @@ def _check_real_papers_40(
                 and v.get("discriminates_clean_twin") is not False
             )
             calc_fp = sum(
-                1
-                for v in verdicts
-                if v.get("is_buggy") is False and v.get("status") == "convict"
+                1 for v in verdicts if v.get("is_buggy") is False and v.get("status") == "convict"
             )
             calc_nondisc = sum(
                 1
@@ -2162,21 +2182,16 @@ def _check_real_papers_40(
                 or int(rec.get("union_kills", -1)) != len(ka | kb)
                 or abs(float(rec.get("observed_agreement", -9.0)) - round(p_o, 4)) > 1e-3
                 or abs(float(rec.get("cohens_kappa", -9.0)) - round(kappa, 4)) > 1e-3
-                or (
-                    "valid_fault_count" in rec
-                    and int(rec["valid_fault_count"]) != vn
-                )
+                or ("valid_fault_count" in rec and int(rec["valid_fault_count"]) != vn)
                 or (
                     "cohens_kappa_valid_only" in rec
                     and abs(float(rec["cohens_kappa_valid_only"]) - round(vkappa, 4)) > 1e-3
                 )
                 or (
-                    "vendor_a_error_faults" in rec
-                    and sorted(rec["vendor_a_error_faults"]) != err_a
+                    "vendor_a_error_faults" in rec and sorted(rec["vendor_a_error_faults"]) != err_a
                 )
                 or (
-                    "vendor_b_error_faults" in rec
-                    and sorted(rec["vendor_b_error_faults"]) != err_b
+                    "vendor_b_error_faults" in rec and sorted(rec["vendor_b_error_faults"]) != err_b
                 )
             ):
                 findings.append(
@@ -2389,6 +2404,729 @@ def _check_real_papers_40(
                         )
 
 
+def _check_benchmarks_real12_blind(
+    root: Path,
+    br12_dir: Path | None,
+    br40_dir: Path | None,
+    findings: list[Finding],
+) -> None:
+    if br12_dir is None:
+        return
+    if not br12_dir.is_dir():
+        findings.append(
+            Finding(
+                "real12_blind_provenance",
+                br12_dir.name,
+                0,
+                f"Missing benchmarks_real12_blind dir: {br12_dir}",
+            )
+        )
+        return
+    prov_path = br12_dir / "PROVENANCE.json"
+    man_path = br12_dir / "REAL12_MANIFEST.tsv"
+    if not prov_path.is_file() or not man_path.is_file():
+        findings.append(
+            Finding(
+                "real12_blind_provenance",
+                br12_dir.name,
+                0,
+                "Missing PROVENANCE.json or REAL12_MANIFEST.tsv",
+            )
+        )
+        return
+    rel_prov = (
+        prov_path.relative_to(root).as_posix() if prov_path.is_relative_to(root) else prov_path.name
+    )
+    rel_man = (
+        man_path.relative_to(root).as_posix() if man_path.is_relative_to(root) else man_path.name
+    )
+    prov_entries = json.loads(prov_path.read_text(encoding="utf-8"))
+    if not isinstance(prov_entries, list) or len(prov_entries) != 12:
+        got_desc = (
+            str(len(prov_entries))
+            if isinstance(prov_entries, list)
+            else type(prov_entries).__name__
+        )
+        findings.append(
+            Finding(
+                "real12_blind_provenance",
+                rel_prov,
+                0,
+                f"Expected 12 provenance entries, got {got_desc}",
+            )
+        )
+        return
+    prov_slugs: set[str] = set()
+    prov_repos: set[str] = set()
+    prov_urls: set[str] = set()
+    auth_counts: dict[str, int] = {}
+    for e in prov_entries:
+        slug = str(e.get("slug", ""))
+        if not slug or slug in prov_slugs:
+            findings.append(
+                Finding("real12_blind_provenance", rel_prov, 0, f"Duplicate/empty slug {slug!r}")
+            )
+            continue
+        prov_slugs.add(slug)
+        prov_repos.add(str(e.get("repo", "")).lower())
+        prov_urls.add(str(e.get("url", "")).lower())
+        auth = str(e.get("authorship", ""))
+        auth_counts[auth] = auth_counts.get(auth, 0) + 1
+        sha = str(e.get("commit_sha", ""))
+        if not HEX40_RE.match(sha):
+            findings.append(
+                Finding(
+                    "real12_blind_provenance",
+                    rel_prov,
+                    0,
+                    f"{slug}: invalid 40-hex commit_sha {sha!r}",
+                )
+            )
+        files = e.get("files") or []
+        if not files:
+            findings.append(
+                Finding("real12_blind_provenance", rel_prov, 0, f"{slug}: empty files list")
+            )
+        for fobj in files:
+            fp = br12_dir / slug / str(fobj.get("local_relpath", ""))
+            if not fp.is_file():
+                findings.append(
+                    Finding(
+                        "real12_blind_provenance",
+                        rel_prov,
+                        0,
+                        f"{slug}: missing upstream file {fp.name}",
+                    )
+                )
+                continue
+            raw = fp.read_bytes()
+            if len(raw) != int(fobj.get("bytes", -1)) or _git_blob_sha1(raw) != str(
+                fobj.get("git_blob_sha", "")
+            ):
+                findings.append(
+                    Finding(
+                        "real12_blind_provenance",
+                        rel_prov,
+                        0,
+                        f"{slug}: upstream bytes/git_blob_sha mismatch on "
+                        f"{fobj.get('local_relpath')}",
+                    )
+                )
+        lic_u = br12_dir / slug / "upstream" / "LICENSE"
+        lic_w = br12_dir / slug / "wild" / "LICENSE"
+        lic_f = br12_dir / slug / "planted_fault" / "LICENSE"
+        if not (lic_u.is_file() and lic_w.is_file() and lic_f.is_file()):
+            findings.append(
+                Finding(
+                    "real12_blind_license_custody", rel_prov, 0, f"{slug}: missing 3-way LICENSE"
+                )
+            )
+        else:
+            hu, hw, hf = _sha256_file(lic_u), _sha256_file(lic_w), _sha256_file(lic_f)
+            if not (hu == hw == hf):
+                findings.append(
+                    Finding(
+                        "real12_blind_license_custody",
+                        rel_prov,
+                        0,
+                        f"{slug}: 3-way LICENSE SHA-256 drift",
+                    )
+                )
+    if auth_counts != {"human": 6, "ai": 6}:
+        findings.append(
+            Finding(
+                "real12_blind_provenance",
+                rel_prov,
+                0,
+                f"Expected 6 human + 6 ai, got {auth_counts}",
+            )
+        )
+    with man_path.open("r", encoding="utf-8", newline="") as fh:
+        mrows = list(csv.DictReader(fh, delimiter="\t"))
+    if len(mrows) != 12:
+        findings.append(
+            Finding(
+                "real12_blind_provenance",
+                rel_man,
+                0,
+                f"Expected 12 manifest rows, got {len(mrows)}",
+            )
+        )
+    fam_counts: dict[str, int] = {}
+    for mr in mrows:
+        slug = mr["slug"]
+        fam = mr["fault_family"]
+        fam_counts[fam] = fam_counts.get(fam, 0) + 1
+        ff = mr["fault_file"]
+        wp = br12_dir / slug / "wild" / ff
+        fp = br12_dir / slug / "planted_fault" / ff
+        if not (wp.is_file() and fp.is_file()):
+            findings.append(
+                Finding("real12_blind_provenance", rel_man, 0, f"{slug}: missing fault_file {ff}")
+            )
+            continue
+        wsha, fsha = _sha256_file(wp), _sha256_file(fp)
+        if wsha != mr["wild_sha256"] or fsha != mr["fault_sha256"] or wsha == fsha:
+            findings.append(
+                Finding(
+                    "real12_blind_provenance",
+                    rel_man,
+                    0,
+                    f"{slug}: wild/fault SHA-256 mismatch or equal",
+                )
+            )
+    if fam_counts != {f: 3 for f in REAL40_FAMILIES}:
+        findings.append(
+            Finding(
+                "real12_blind_provenance",
+                rel_man,
+                0,
+                f"Expected 3x4 family balance, got {fam_counts}",
+            )
+        )
+    if br40_dir is not None and (br40_dir / "PROVENANCE.json").is_file():
+        r40_prov = json.loads((br40_dir / "PROVENANCE.json").read_text(encoding="utf-8"))
+        r40_slugs = {str(e.get("slug", "")) for e in r40_prov if e.get("slug")}
+        r40_repos = {str(e.get("repo", "")).lower() for e in r40_prov if e.get("repo")}
+        r40_urls = {str(e.get("url", "")).lower() for e in r40_prov if e.get("url")}
+        p_repos = {x for x in prov_repos if x}
+        p_urls = {x for x in prov_urls if x}
+        if prov_slugs & r40_slugs or p_repos & r40_repos or p_urls & r40_urls:
+            findings.append(
+                Finding(
+                    "real12_blind_disjoint",
+                    rel_prov,
+                    0,
+                    f"Overlap between real12_blind and real40: "
+                    f"slugs={sorted(prov_slugs & r40_slugs)} "
+                    f"repos={sorted(p_repos & r40_repos)} urls={sorted(p_urls & r40_urls)}",
+                )
+            )
+
+
+def _check_v08_raw_run(
+    root: Path,
+    jf: Path,
+    *,
+    expected_bank: str,
+    expected_tag: str,
+    expected_pairs: int,
+    expected_version: str,
+    require_zero_errors: bool,
+    ledger_map: dict[str, dict[str, str]],
+    findings: list[Finding],
+) -> dict[str, Any] | None:
+    rel = jf.relative_to(root).as_posix() if jf.is_relative_to(root) else jf.name
+    if not jf.is_file():
+        findings.append(Finding("v08_json_sync", rel, 0, f"Missing v0.8.0 raw JSON: {rel}"))
+        return None
+    data = json.loads(jf.read_text(encoding="utf-8"))
+    _check_finite_recursive(data, "$", rel, findings)
+    if data.get("bank_name") != expected_bank:
+        findings.append(
+            Finding(
+                "v08_custody",
+                rel,
+                0,
+                f"Expected bank_name={expected_bank!r}, got {data.get('bank_name')!r}",
+            )
+        )
+    if data.get("blind_vs_sighted_tag") != expected_tag:
+        findings.append(
+            Finding(
+                "v08_custody",
+                rel,
+                0,
+                f"Expected blind_vs_sighted_tag={expected_tag!r}, "
+                f"got {data.get('blind_vs_sighted_tag')!r}",
+            )
+        )
+    lrow = ledger_map.get(rel)
+    if lrow is None:
+        findings.append(Finding("v08_custody", rel, 0, f"Missing look_ledger.tsv row for {rel}"))
+    else:
+        if lrow.get("bank") != expected_bank or lrow.get("tag") != expected_tag:
+            findings.append(
+                Finding(
+                    "v08_custody",
+                    rel,
+                    0,
+                    f"Ledger bank/tag ({lrow.get('bank')}, {lrow.get('tag')}) != "
+                    f"({expected_bank}, {expected_tag})",
+                )
+            )
+        if lrow.get("git_commit") != str(data.get("git_commit", "")):
+            findings.append(
+                Finding(
+                    "v08_custody",
+                    rel,
+                    0,
+                    f"Ledger commit {lrow.get('git_commit')!r} != JSON {data.get('git_commit')!r}",
+                )
+            )
+    if data.get("git_dirty") is not False:
+        findings.append(
+            Finding(
+                "v08_json_sync", rel, 0, f"git_dirty must be False, got {data.get('git_dirty')!r}"
+            )
+        )
+    if expected_version and data.get("package_version") != expected_version:
+        findings.append(
+            Finding(
+                "v08_json_sync",
+                rel,
+                0,
+                f"package_version={data.get('package_version')!r} != {expected_version!r}",
+            )
+        )
+    if data.get("prompt_version") != "v0.8":
+        findings.append(
+            Finding(
+                "v08_json_sync", rel, 0, f"prompt_version={data.get('prompt_version')!r} != 'v0.8'"
+            )
+        )
+    if (
+        data.get("actual_backend") not in {"bwrap", "docker"}
+        or data.get("opaque_target") is not True
+    ):
+        findings.append(
+            Finding("v08_json_sync", rel, 0, "Expected strict bwrap/docker with opaque_target=True")
+        )
+    if (
+        int(data.get("total_pairs", -1)) != expected_pairs
+        or int(data.get("total_pipelines", -1)) != 2 * expected_pairs
+    ):
+        findings.append(
+            Finding(
+                "v08_json_sync",
+                rel,
+                0,
+                f"Expected {expected_pairs}/{2 * expected_pairs} pairs/pipelines, "
+                f"got {data.get('total_pairs')}/{data.get('total_pipelines')}",
+            )
+        )
+    arms = data.get("arms") or []
+    arm_names = {str(a.get("arm_name", "")) for a in arms}
+    if "H08_confirm_H10" not in arm_names:
+        findings.append(Finding("v08_json_sync", rel, 0, "Missing required H08_confirm_H10 arm"))
+    calc_rec = sum(
+        1
+        for a in arms
+        for v in a.get("verdicts", [])
+        if v.get("status") == "convict" and (v.get("target_invocations") or 0) >= 1
+    )
+    if int(data.get("opaque_broker_receipts_verified", -1)) != calc_rec:
+        findings.append(
+            Finding(
+                "v08_json_sync",
+                rel,
+                0,
+                f"opaque_broker_receipts_verified="
+                f"{data.get('opaque_broker_receipts_verified')} != {calc_rec}",
+            )
+        )
+    comp_mat = data.get("complementarity_matrix")
+    for arm in arms:
+        an = str(arm.get("arm_name", ""))
+        verdicts = arm.get("verdicts", [])
+        err_n = int(arm.get("error_count", -1))
+        cal = arm.get("calibration")
+        if require_zero_errors and err_n != 0:
+            findings.append(
+                Finding("v08_json_sync", rel, 0, f"Arm {an}: expected 0 errors, got {err_n}")
+            )
+        if (cal is None) != (err_n > 0):
+            findings.append(
+                Finding(
+                    "v08_json_sync",
+                    rel,
+                    0,
+                    f"Arm {an}: fail-loud violated (cal is None vs err={err_n})",
+                )
+            )
+        sum_in = sum(int(v.get("input_tokens", 0)) for v in verdicts)
+        sum_out = sum(int(v.get("output_tokens", 0)) for v in verdicts)
+        sum_turns = sum(int(v.get("turns_used", 0)) for v in verdicts)
+        if (
+            sum_in != int(arm.get("total_input_tokens", -1))
+            or sum_out != int(arm.get("total_output_tokens", -1))
+            or sum_turns != int(arm.get("total_turns", -1))
+        ):
+            findings.append(Finding("v08_json_sync", rel, 0, f"Arm {an}: token/turn sum mismatch"))
+        for fname, field in (
+            ("sum_verdict_wall_seconds", "wall_seconds"),
+            ("total_startup_seconds", "startup_seconds"),
+            ("total_llm_seconds", "llm_seconds"),
+            ("total_container_seconds", "container_seconds"),
+            ("total_discriminability_seconds", "discriminability_seconds"),
+        ):
+            comp_val = round(sum(float(v.get(field, 0.0)) for v in verdicts), 4)
+            if fname not in arm or abs(comp_val - float(arm[fname])) > 0.05:
+                findings.append(
+                    Finding("v08_json_sync", rel, 0, f"Arm {an}: {fname} additivity mismatch")
+                )
+        calc_disc = sum(
+            1
+            for v in verdicts
+            if v.get("is_buggy") is True
+            and v.get("status") == "convict"
+            and v.get("discriminates_clean_twin") is not False
+        )
+        calc_nondisc = sum(
+            1
+            for v in verdicts
+            if v.get("is_buggy") is True
+            and v.get("status") == "convict"
+            and v.get("discriminates_clean_twin") is False
+        )
+        if calc_nondisc != int(arm.get("non_discriminating_convictions", -1)):
+            findings.append(Finding("v08_json_sync", rel, 0, f"Arm {an}: nondisc mismatch"))
+        if isinstance(comp_mat, dict) and an in comp_mat:
+            if sum(int(x) for x in comp_mat[an].values()) != calc_disc:
+                findings.append(
+                    Finding("v08_json_sync", rel, 0, f"Arm {an}: complementarity_matrix mismatch")
+                )
+    return data
+
+
+def _check_v08_cross_vendor_and_summary(
+    root: Path,
+    codex: dict[str, Any],
+    gem: dict[str, Any],
+    blind_path: Path,
+    summary_path: Path,
+    *,
+    expected_total: int,
+    findings: list[Finding],
+) -> dict[str, Any] | None:
+    rel_b = (
+        blind_path.relative_to(root).as_posix()
+        if blind_path.is_relative_to(root)
+        else blind_path.name
+    )
+    rel_s = (
+        summary_path.relative_to(root).as_posix()
+        if summary_path.is_relative_to(root)
+        else summary_path.name
+    )
+    arms_a = {str(a["arm_name"]): a for a in codex.get("arms", [])}
+    arms_b = {str(a["arm_name"]): a for a in gem.get("arms", [])}
+    if not blind_path.is_file():
+        findings.append(Finding("v08_summary_sync", rel_b, 0, f"Missing {rel_b}"))
+    else:
+        bdoc = json.loads(blind_path.read_text(encoding="utf-8"))
+        _check_finite_recursive(bdoc, "$", rel_b, findings)
+        for an, rec in (bdoc.get("arms") or {}).items():
+            if an not in arms_a or an not in arms_b:
+                findings.append(Finding("v08_summary_sync", rel_b, 0, f"Unknown arm {an!r}"))
+                continue
+            va = arms_a[an].get("verdicts", [])
+            vb = arms_b[an].get("verdicts", [])
+            faults = sorted(
+                {str(v["pair_name"]) for v in va if v.get("is_buggy") is True}
+                & {str(v["pair_name"]) for v in vb if v.get("is_buggy") is True}
+            )
+            n = len(faults)
+            if n == 0:
+                continue
+            fset = set(faults)
+            ka = {
+                str(v["pair_name"])
+                for v in va
+                if v.get("is_buggy") is True
+                and v.get("status") == "convict"
+                and v.get("discriminates_clean_twin") is not False
+            } & fset
+            kb = {
+                str(v["pair_name"])
+                for v in vb
+                if v.get("is_buggy") is True
+                and v.get("status") == "convict"
+                and v.get("discriminates_clean_twin") is not False
+            } & fset
+            err_a = {
+                str(v["pair_name"])
+                for v in va
+                if v.get("is_buggy") is True and v.get("status") == "error"
+            } & fset
+            err_b = {
+                str(v["pair_name"])
+                for v in vb
+                if v.get("is_buggy") is True and v.get("status") == "error"
+            } & fset
+            n11, n10, n01, n00 = len(ka & kb), len(ka - kb), len(kb - ka), len(fset - (ka | kb))
+            p_o = (n11 + n00) / n
+            p_a, p_b = (n11 + n10) / n, (n11 + n01) / n
+            p_e = p_a * p_b + (1.0 - p_a) * (1.0 - p_b)
+            kappa = 1.0 if abs(1.0 - p_e) < 1e-12 else (p_o - p_e) / (1.0 - p_e)
+            vset = fset - err_a - err_b
+            vn = len(vset)
+            if vn > 0:
+                vka, vkb = ka & vset, kb & vset
+                vn11, vn10, vn01, vn00 = (
+                    len(vka & vkb),
+                    len(vka - vkb),
+                    len(vkb - vka),
+                    len(vset - (vka | vkb)),
+                )
+                vp_o = (vn11 + vn00) / vn
+                vp_a, vp_b = (vn11 + vn10) / vn, (vn11 + vn01) / vn
+                vp_e = vp_a * vp_b + (1.0 - vp_a) * (1.0 - vp_b)
+                vkappa = 1.0 if abs(1.0 - vp_e) < 1e-12 else (vp_o - vp_e) / (1.0 - vp_e)
+            else:
+                vkappa = 0.0
+            if (
+                int(rec.get("union_kills", -1)) != len(ka | kb)
+                or abs(float(rec.get("observed_agreement", -1.0)) - p_o) > 1e-3
+                or abs(float(rec.get("cohens_kappa", -9.0)) - kappa) > 1e-3
+                or abs(float(rec.get("cohens_kappa_valid_only", -9.0)) - vkappa) > 1e-3
+            ):
+                findings.append(
+                    Finding(
+                        "v08_summary_sync",
+                        rel_b,
+                        0,
+                        f"Arm {an}: blindness mismatch (union={len(ka | kb)}, "
+                        f"kappa={kappa:.4f}, valid_kappa={vkappa:.4f})",
+                    )
+                )
+
+    if not summary_path.is_file():
+        findings.append(Finding("v08_summary_sync", rel_s, 0, f"Missing {rel_s}"))
+        return None
+    sdoc = json.loads(summary_path.read_text(encoding="utf-8"))
+    _check_finite_recursive(sdoc, "$", rel_s, findings)
+    w_keys = set((sdoc.get("confirmed_wild_bugs") or {}).keys())
+    q_keys = set((sdoc.get("spec_quirks") or {}).keys())
+    c_n = int(sdoc.get("clean_count", -1))
+    tot_n = int(sdoc.get("total_papers", -1))
+    if tot_n != expected_total or len(w_keys) + len(q_keys) + c_n != expected_total:
+        findings.append(
+            Finding(
+                "v08_summary_sync",
+                rel_s,
+                0,
+                f"Partition {len(w_keys)}+{len(q_keys)}+{c_n} != expected {expected_total}",
+            )
+        )
+    all_slugs = {str(v["pair_name"]) for v in next(iter(arms_a.values())).get("verdicts", [])}
+    clean_slugs = all_slugs - w_keys - q_keys
+    if len(clean_slugs) != c_n:
+        findings.append(
+            Finding(
+                "v08_summary_sync", rel_s, 0, f"clean_count={c_n} != derived {len(clean_slugs)}"
+            )
+        )
+    for v_key, run_d in (("codex", codex), ("gemini4", gem)):
+        v_arms = ((sdoc.get("vendors") or {}).get(v_key) or {}).get("arms") or {}
+        for arm in run_d.get("arms", []):
+            an = str(arm.get("arm_name", ""))
+            rec = v_arms.get(an)
+            if rec is None:
+                continue
+            vs = arm.get("verdicts", [])
+            p_raw = sum(1 for v in vs if v.get("is_buggy") is True and v.get("status") == "convict")
+            p_disc = sum(
+                1
+                for v in vs
+                if v.get("is_buggy") is True
+                and v.get("status") == "convict"
+                and v.get("discriminates_clean_twin") is not False
+            )
+            c_fp = sum(
+                1
+                for v in vs
+                if str(v.get("pair_name")) in clean_slugs
+                and v.get("is_buggy") is False
+                and v.get("status") == "convict"
+            )
+            if (
+                int(rec.get("planted_raw", -1)) != p_raw
+                or int(rec.get("planted_disc", -1)) != p_disc
+                or int(rec.get("clean_fp", -1)) != c_fp
+            ):
+                findings.append(
+                    Finding(
+                        "v08_summary_sync",
+                        rel_s,
+                        0,
+                        f"vendors.{v_key}.{an} mismatch: expected "
+                        f"raw={p_raw} disc={p_disc} fp={c_fp}",
+                    )
+                )
+    return sdoc
+
+
+def _check_v08_dir(
+    root: Path,
+    v08_dir: Path | None,
+    status_path: Path,
+    playbook_path: Path,
+    report_path: Path | None,
+    expected_version: str,
+    ledger_map: dict[str, dict[str, str]],
+    findings: list[Finding],
+) -> None:
+    if v08_dir is None:
+        return
+    if not v08_dir.is_dir():
+        findings.append(Finding("v08_json_sync", v08_dir.name, 0, f"Missing v08_dir: {v08_dir}"))
+        return
+
+    # 1. B06 building_6
+    for fn in ("building6_v08_codex.json", "building6_v08_gemini4.json"):
+        _check_v08_raw_run(
+            root,
+            v08_dir / "building_6" / fn,
+            expected_bank="building_6",
+            expected_tag="sighted",
+            expected_pairs=3,
+            expected_version=expected_version,
+            require_zero_errors=True,
+            ledger_map=ledger_map,
+            findings=findings,
+        )
+
+    # 2. RP12B unseen blind 12-paper holdout (tag MUST be blind; <=1 look per provider+model)
+    r12_dir = v08_dir / "real_papers_12_blind"
+    r12_c = _check_v08_raw_run(
+        root,
+        r12_dir / "real_papers12_blind_codex.json",
+        expected_bank="real_papers_12_blind",
+        expected_tag="blind",
+        expected_pairs=12,
+        expected_version=expected_version,
+        require_zero_errors=False,
+        ledger_map=ledger_map,
+        findings=findings,
+    )
+    r12_g = _check_v08_raw_run(
+        root,
+        r12_dir / "real_papers12_blind_gemini4.json",
+        expected_bank="real_papers_12_blind",
+        expected_tag="blind",
+        expected_pairs=12,
+        expected_version=expected_version,
+        require_zero_errors=False,
+        ledger_map=ledger_map,
+        findings=findings,
+    )
+    r12_sum = None
+    if r12_c is not None and r12_g is not None:
+        if (r12_c.get("provider"), r12_c.get("model_name")) == (
+            r12_g.get("provider"),
+            r12_g.get("model_name"),
+        ):
+            findings.append(
+                Finding(
+                    "v08_custody",
+                    r12_dir.name,
+                    0,
+                    "Duplicate blind look for same (provider, model)",
+                )
+            )
+        r12_sum = _check_v08_cross_vendor_and_summary(
+            root,
+            r12_c,
+            r12_g,
+            r12_dir / "cross_vendor_blindness_real12_blind.json",
+            r12_dir / "summary_real12_blind.json",
+            expected_total=12,
+            findings=findings,
+        )
+
+    # 3. RP40_v08 sighted re-run (tag MUST be sighted!)
+    r40_dir = v08_dir / "real_papers_40"
+    r40_c = _check_v08_raw_run(
+        root,
+        r40_dir / "real_papers40_v08_codex.json",
+        expected_bank="real_papers_40",
+        expected_tag="sighted",
+        expected_pairs=40,
+        expected_version=expected_version,
+        require_zero_errors=False,
+        ledger_map=ledger_map,
+        findings=findings,
+    )
+    r40_g = _check_v08_raw_run(
+        root,
+        r40_dir / "real_papers40_v08_gemini4.json",
+        expected_bank="real_papers_40",
+        expected_tag="sighted",
+        expected_pairs=40,
+        expected_version=expected_version,
+        require_zero_errors=False,
+        ledger_map=ledger_map,
+        findings=findings,
+    )
+    r40_sum = None
+    if r40_c is not None and r40_g is not None:
+        r40_sum = _check_v08_cross_vendor_and_summary(
+            root,
+            r40_c,
+            r40_g,
+            r40_dir / "cross_vendor_blindness_real40_v08.json",
+            r40_dir / "summary_real40_v08.json",
+            expected_total=40,
+            findings=findings,
+        )
+
+    # 4. Digit-bounded ratio sync across STATUS.md, Playbook, AND Report HTML
+    doc_targets: list[tuple[str, str]] = []
+    if status_path.is_file():
+        doc_targets.append(("STATUS.md", status_path.read_text(encoding="utf-8")))
+    if playbook_path.is_file():
+        doc_targets.append(
+            (playbook_path.relative_to(root).as_posix(), playbook_path.read_text(encoding="utf-8"))
+        )
+    if report_path is not None and report_path.is_file():
+        doc_targets.append(
+            (report_path.relative_to(root).as_posix(), report_path.read_text(encoding="utf-8"))
+        )
+
+    if r12_sum is not None:
+        cn = int(r12_sum.get("clean_count", 11))
+        for v_key in ("codex", "gemini4"):
+            arms = ((r12_sum.get("vendors") or {}).get(v_key) or {}).get("arms") or {}
+            rec = arms.get("H08_confirm_H10")
+            if rec:
+                pat = _ratio_row_pattern(
+                    "H08_confirm_H10", f"{rec['planted_disc']}/12", f"{rec['clean_fp']}/{cn}"
+                )
+                for dname, dtxt in doc_targets:
+                    if not pat.search(dtxt):
+                        findings.append(
+                            Finding(
+                                "v08_report_sync",
+                                dname,
+                                0,
+                                f"{dname} missing RP12B {v_key} H08_confirm_H10 "
+                                f"({rec['planted_disc']}/12, FP {rec['clean_fp']}/{cn})",
+                            )
+                        )
+    if r40_sum is not None:
+        cn40 = int(r40_sum.get("clean_count", 33))
+        for v_key in ("codex", "gemini4"):
+            arms = ((r40_sum.get("vendors") or {}).get(v_key) or {}).get("arms") or {}
+            for an in ("H08_confirm_H10", "H10_whitebox_hunter"):
+                rec = arms.get(an)
+                if rec:
+                    pat = _ratio_row_pattern(
+                        an, f"{rec['planted_disc']}/40", f"{rec['clean_fp']}/{cn40}"
+                    )
+                    for dname, dtxt in doc_targets:
+                        if not pat.search(dtxt):
+                            findings.append(
+                                Finding(
+                                    "v08_report_sync",
+                                    dname,
+                                    0,
+                                    f"{dname} missing RP40_v08 {v_key} {an} "
+                                    f"({rec['planted_disc']}/40, FP {rec['clean_fp']}/{cn40})",
+                                )
+                            )
+
+
 def _check_generator_parity(
     root: Path,
     results_dir: Path,
@@ -2400,17 +3138,29 @@ def _check_generator_parity(
     freeze_dir: Path | None = None,
     real_papers_dir: Path | None = None,
     real_papers_40_dir: Path | None = None,
+    v08_dir: Path | None = None,
 ) -> None:
     scores_path = root / "protocol" / "round_scores.json"
-    if (
-        not scores_path.is_file()
-        or rep_path is None
-        or not sc_path.is_file()
-        or not rep_path.is_file()
-    ):
+    if rep_path is None or not sc_path.is_file() or not rep_path.is_file():
+        return
+    if not scores_path.is_file():
+        if v08_dir is not None:
+            findings.append(
+                Finding(
+                    "generator_parity", "protocol/round_scores.json", 0, "Missing round_scores.json"
+                )
+            )
         return
     gen_script = REPO_ROOT / "tools" / "generate_round_scorecard.py"
     if not gen_script.is_file():
+        findings.append(
+            Finding(
+                "generator_parity",
+                "tools/generate_round_scorecard.py",
+                0,
+                "Missing generator script",
+            )
+        )
         return
     spec = importlib.util.spec_from_file_location("_bt_gen_parity", gen_script)
     if spec is None or spec.loader is None:
@@ -2478,6 +3228,32 @@ def _check_generator_parity(
         if rp40_b.is_file():
             rp40_blind = json.loads(rp40_b.read_text(encoding="utf-8"))
 
+    v08_b06_c = v08_b06_g = None
+    v08_r12_sum = v08_r12_blind = None
+    v08_r12_sha = ""
+    v08_r40_sum = v08_r40_blind = None
+    v08_r40_sha = ""
+    if v08_dir is not None and v08_dir.is_dir():
+        b06c_p = v08_dir / "building_6" / "building6_v08_codex.json"
+        b06g_p = v08_dir / "building_6" / "building6_v08_gemini4.json"
+        if b06c_p.is_file() and b06g_p.is_file():
+            v08_b06_c = json.loads(b06c_p.read_text(encoding="utf-8"))
+            v08_b06_g = json.loads(b06g_p.read_text(encoding="utf-8"))
+        r12s_p = v08_dir / "real_papers_12_blind" / "summary_real12_blind.json"
+        r12b_p = v08_dir / "real_papers_12_blind" / "cross_vendor_blindness_real12_blind.json"
+        if r12s_p.is_file():
+            v08_r12_sum = json.loads(r12s_p.read_text(encoding="utf-8"))
+            v08_r12_sha = mod._sha256_prefix(r12s_p)
+        if r12b_p.is_file():
+            v08_r12_blind = json.loads(r12b_p.read_text(encoding="utf-8"))
+        r40s_p = v08_dir / "real_papers_40" / "summary_real40_v08.json"
+        r40b_p = v08_dir / "real_papers_40" / "cross_vendor_blindness_real40_v08.json"
+        if r40s_p.is_file():
+            v08_r40_sum = json.loads(r40s_p.read_text(encoding="utf-8"))
+            v08_r40_sha = mod._sha256_prefix(r40s_p)
+        if r40b_p.is_file():
+            v08_r40_blind = json.loads(r40b_p.read_text(encoding="utf-8"))
+
     exp_rep = mod.render_publication_report_html(
         scores_doc,
         chk_doc,
@@ -2501,6 +3277,14 @@ def _check_generator_parity(
         real_papers40_summary=rp40_sum,
         real_papers40_summary_sha=rp40_sum_sha,
         real_papers40_blindness=rp40_blind,
+        v08_b06_codex=v08_b06_c,
+        v08_b06_gemini4=v08_b06_g,
+        v08_rp12_summary=v08_r12_sum,
+        v08_rp12_summary_sha=v08_r12_sha,
+        v08_rp12_blindness=v08_r12_blind,
+        v08_rp40_summary=v08_r40_sum,
+        v08_rp40_summary_sha=v08_r40_sha,
+        v08_rp40_blindness=v08_r40_blind,
     )
     if sc_path.read_text(encoding="utf-8") != exp_sc:
         findings.append(
@@ -2531,6 +3315,8 @@ def verify_all(
     real_papers_dir: Path | None = None,
     real_papers_40_dir: Path | None = None,
     benchmarks_real40_dir: Path | None = None,
+    v08_dir: Path | None = None,
+    benchmarks_real12_blind_dir: Path | None = None,
     scorecard_path: Path | None = None,
     catalogue_path: Path | None = None,
     playbook_path: Path | None = None,
@@ -2556,6 +3342,12 @@ def verify_all(
         if benchmarks_real40_dir is not None
         else None
     )
+    v8_dir = _resolve_under_root(v08_dir, root) if v08_dir is not None else None
+    br12_dir = (
+        _resolve_under_root(benchmarks_real12_blind_dir, root)
+        if benchmarks_real12_blind_dir is not None
+        else None
+    )
     sc_path = _resolve_under_root(
         scorecard_path,
         root / "docs" / "scorecard" / "blindtrial-adversarial-scorecard.html",
@@ -2565,9 +3357,7 @@ def verify_all(
         root / "docs" / "scorecard" / "blindtrial-expansion-catalogue.html",
     )
     pb_path = _resolve_under_root(playbook_path, root / "docs" / "blindtrial-rounds-playbook.md")
-    rep_path = (
-        _resolve_under_root(report_path, root) if report_path is not None else None
-    )
+    rep_path = _resolve_under_root(report_path, root) if report_path is not None else None
     status_path = root / "STATUS.md"
 
     req_files = [root / "README.md", status_path, pb_path, sc_path, cat_path]
@@ -2584,8 +3374,13 @@ def verify_all(
     _check_scorecard_html(root, sc_path, findings)
     _check_catalogue_html(root, cat_path, findings)
     ledger_map = _check_custody(root, res_dir, findings, freeze_dir=frz_dir)
-    archive_expected_ver = "" if (frz_dir is not None or rp40_dir is not None) else expected_version
-    freeze_expected_ver = "" if rp40_dir is not None else expected_version
+    archive_expected_ver = (
+        ""
+        if (frz_dir is not None or rp40_dir is not None or v8_dir is not None)
+        else expected_version
+    )
+    freeze_expected_ver = "" if (rp40_dir is not None or v8_dir is not None) else expected_version
+    real40_expected_ver = "" if v8_dir is not None else expected_version
     _check_raw_jsons_and_doc_sync(
         root,
         res_dir,
@@ -2614,6 +3409,17 @@ def verify_all(
         rp40_dir,
         status_path,
         rep_path,
+        real40_expected_ver,
+        ledger_map,
+        findings,
+    )
+    _check_benchmarks_real12_blind(root, br12_dir, br40_dir, findings)
+    _check_v08_dir(
+        root,
+        v8_dir,
+        status_path,
+        pb_path,
+        rep_path,
         expected_version,
         ledger_map,
         findings,
@@ -2628,6 +3434,7 @@ def verify_all(
         freeze_dir=frz_dir,
         real_papers_dir=rp_dir,
         real_papers_40_dir=rp40_dir,
+        v08_dir=v8_dir,
     )
     return findings
 
@@ -2663,9 +3470,7 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
         encoding="utf-8",
     )
     (root / "docs" / "blindtrial-rounds-playbook.md").write_text(
-        "# Playbook v0.5.0\n"
-        "| H02_differential | 2/12 | 0/6 |\n"
-        "| H03_probes | 3/3 | 0/3 |\n",
+        "# Playbook v0.5.0\n| H02_differential | 2/12 | 0/6 |\n| H03_probes | 3/3 | 0/3 |\n",
         encoding="utf-8",
     )
 
@@ -2718,9 +3523,7 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
         "<tr><td>H03_probes</td><td>3/3</td><td>0/3</td></tr></table>"
         "</body></html>\n"
     )
-    (root / "docs" / "reports" / "round3-report.html").write_text(
-        report_html, encoding="utf-8"
-    )
+    (root / "docs" / "reports" / "round3-report.html").write_text(report_html, encoding="utf-8")
     cat_html = (
         "<!DOCTYPE html><html><body>"
         '<div data-idea-card="I1" data-rung="L3">Idea 1</div>'
@@ -2844,9 +3647,7 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
         "max_workers": 6,
         "parallel_double_replay": True,
         "unique_kills_over_h03": {"H02_differential": ["f1", "f2"]},
-        "complementarity_matrix": {
-            "H02_differential": {"conservation_law": 1, "formula_bug": 1}
-        },
+        "complementarity_matrix": {"H02_differential": {"conservation_law": 1, "formula_bug": 1}},
         "arms": [
             {
                 "arm_name": "H02_differential",
@@ -3447,8 +4248,7 @@ def run_self_test() -> int:
                 for i in range(1, 13)
             ],
             "rivals": [
-                {"id": rid, "label": rid, "scores": [8.0] * 7}
-                for rid in sorted(EXPECTED_RIVALS)
+                {"id": rid, "label": rid, "scores": [8.0] * 7} for rid in sorted(EXPECTED_RIVALS)
             ],
             "history": [
                 {
@@ -3858,6 +4658,8 @@ def run_self_test() -> int:
                 {
                     "slug": slug,
                     "authorship": auth,
+                    "repo": f"real40org/{slug}",
+                    "url": f"https://github.com/real40org/{slug}",
                     "commit_sha": "a" * 40,
                     "license": lic_label,
                     "files": [
@@ -4238,14 +5040,538 @@ def run_self_test() -> int:
                 return 1
             refused += 1
 
-    total_muts = len(mutations) + 1 + len(freeze_mutations) + len(real40_mutations)
+    def _build_v08_fixture(root: Path) -> None:
+        _build_real40_fixture(root)
+        # Upgrade active version in fixture to 0.8.0; leave archival real_papers_40 at 0.5.0
+        for p_rel, old_v, new_v in (
+            ("pyproject.toml", "0.5.0", "0.8.0"),
+            ("src/blindtrial/__init__.py", "0.5.0", "0.8.0"),
+            ("protocol/rounds-config.yaml", "v0.5.0", "v0.8.0"),
+            ("STATUS.md", "v0.5.0", "v0.8.0"),
+            ("docs/blindtrial-rounds-playbook.md", "v0.5.0", "v0.8.0"),
+            ("docs/scorecard/blindtrial-adversarial-scorecard.html", "v0.5.0", "v0.8.0"),
+            ("docs/reports/round3-report.html", "v0.5.0", "v0.8.0"),
+        ):
+            fp = root / p_rel
+            fp.write_text(fp.read_text(encoding="utf-8").replace(old_v, new_v), encoding="utf-8")
+
+        # Build clean synthetic benchmarks_real12_blind (12 papers, 6+6, 3x4, disjoint)
+        b12 = root / "benchmarks_real12_blind"
+        b12.mkdir(parents=True)
+        fams = [
+            "evaluation_shortcut",
+            "conservation_or_scale",
+            "data_leakage",
+            "formula_or_lag",
+        ]
+        p12_entries: list[dict[str, Any]] = []
+        m12_lines = [
+            "slug\tauthorship\tdomain\tfault_family\tfault_file\tprimary_metric\t"
+            "clean_val\tfault_val\tabs_shift\twild_sha256\tfault_sha256\tfault_summary"
+        ]
+        slugs12: list[str] = []
+        for idx in range(12):
+            auth = "human" if idx < 6 else "ai"
+            slug = f"b{'h' if auth == 'human' else 'a'}{(idx % 6) + 1:02d}_blind_paper"
+            slugs12.append(slug)
+            fam = fams[idx % 4]
+            sdir = b12 / slug
+            for sub in ("upstream", "wild", "planted_fault"):
+                (sdir / sub).mkdir(parents=True)
+            lic_b = f"MIT License for {slug}\n".encode()
+            src_b = f"val = {idx + 1}\n".encode()
+            flt_b = f"val = {idx + 100}\n".encode()
+            for sub in ("upstream", "wild", "planted_fault"):
+                (sdir / sub / "LICENSE").write_bytes(lic_b)
+            (sdir / "upstream" / "src.py").write_bytes(src_b)
+            (sdir / "wild" / "src.py").write_bytes(src_b)
+            (sdir / "planted_fault" / "src.py").write_bytes(flt_b)
+            p12_entries.append(
+                {
+                    "slug": slug,
+                    "authorship": auth,
+                    "domain": "machine_learning",
+                    "repo": f"blindorg/{slug}",
+                    "url": f"https://github.com/blindorg/{slug}",
+                    "commit_sha": f"{idx + 10:040x}",
+                    "license": "MIT",
+                    "paper_title": slug,
+                    "files": [
+                        {
+                            "upstream_path": "LICENSE",
+                            "local_relpath": "upstream/LICENSE",
+                            "bytes": len(lic_b),
+                            "git_blob_sha": _git_blob_sha1(lic_b),
+                        },
+                        {
+                            "upstream_path": "src.py",
+                            "local_relpath": "upstream/src.py",
+                            "bytes": len(src_b),
+                            "git_blob_sha": _git_blob_sha1(src_b),
+                        },
+                    ],
+                }
+            )
+            m12_lines.append(
+                f"{slug}\t{auth}\tmachine_learning\t{fam}\tsrc.py\tmetric\t1.0\t2.0\t1.0\t"
+                f"{_sha256_file(sdir / 'wild' / 'src.py')}\t"
+                f"{_sha256_file(sdir / 'planted_fault' / 'src.py')}\tsummary"
+            )
+        (b12 / "PROVENANCE.json").write_text(json.dumps(p12_entries, indent=2), encoding="utf-8")
+        (b12 / "REAL12_MANIFEST.tsv").write_text("\n".join(m12_lines) + "\n", encoding="utf-8")
+
+        def _mk_v08_run(
+            *,
+            bank: str,
+            tag: str,
+            slugs: list[str],
+            provider: str,
+            model: str,
+            arm_kills: dict[str, set[str]],
+        ) -> dict[str, Any]:
+            arms_list: list[dict[str, Any]] = []
+            comp: dict[str, dict[str, int]] = {}
+            tot_rec = 0
+            for aname, killed_set in arm_kills.items():
+                vs: list[dict[str, Any]] = []
+                fam_hits: dict[str, int] = {}
+                for i, sl in enumerate(slugs):
+                    fam = fams[i % 4]
+                    vs.append(
+                        {
+                            "pair_name": sl,
+                            "repo_name": "wild",
+                            "is_buggy": False,
+                            "status": "pass",
+                            "discriminates_clean_twin": None,
+                            "target_invocations": 0,
+                            "input_tokens": 10,
+                            "output_tokens": 5,
+                            "turns_used": 1,
+                            "wall_seconds": 1.0,
+                            "startup_seconds": 0.1,
+                            "llm_seconds": 0.5,
+                            "container_seconds": 0.4,
+                            "discriminability_seconds": 0.0,
+                            "reason": "ok",
+                        }
+                    )
+                    is_k = sl in killed_set
+                    if is_k:
+                        tot_rec += 1
+                        fam_hits[fam] = fam_hits.get(fam, 0) + 1
+                    vs.append(
+                        {
+                            "pair_name": sl,
+                            "repo_name": "planted_fault",
+                            "is_buggy": True,
+                            "status": "convict" if is_k else "pass",
+                            "discriminates_clean_twin": True if is_k else None,
+                            "target_invocations": 1 if is_k else 0,
+                            "input_tokens": 10,
+                            "output_tokens": 5,
+                            "turns_used": 1,
+                            "wall_seconds": 1.0,
+                            "startup_seconds": 0.1,
+                            "llm_seconds": 0.5,
+                            "container_seconds": 0.4,
+                            "discriminability_seconds": 0.0,
+                            "reason": "ok",
+                        }
+                    )
+                comp[aname] = fam_hits
+                arms_list.append(
+                    {
+                        "arm_name": aname,
+                        "error_count": 0,
+                        "non_discriminating_convictions": 0,
+                        "total_input_tokens": 20 * len(slugs),
+                        "total_output_tokens": 10 * len(slugs),
+                        "total_turns": 2 * len(slugs),
+                        "sum_verdict_wall_seconds": float(2 * len(slugs)),
+                        "total_startup_seconds": round(0.2 * len(slugs), 4),
+                        "total_llm_seconds": float(len(slugs)),
+                        "total_container_seconds": round(0.8 * len(slugs), 4),
+                        "total_discriminability_seconds": 0.0,
+                        "total_wall_seconds": float(len(slugs)),
+                        "calibration": {
+                            "killed": len(killed_set),
+                            "total_faults": len(slugs),
+                            "clean_false_positives": 0,
+                            "total_clean": len(slugs),
+                        },
+                        "verdicts": vs,
+                    }
+                )
+            return {
+                "bank_name": bank,
+                "blind_vs_sighted_tag": tag,
+                "git_commit": "v081234",
+                "git_dirty": False,
+                "package_version": "0.8.0",
+                "prompt_version": "v0.8",
+                "actual_backend": "bwrap",
+                "opaque_target": True,
+                "total_pairs": len(slugs),
+                "total_pipelines": 2 * len(slugs),
+                "provider": provider,
+                "model_name": model,
+                "opaque_broker_receipts_verified": tot_rec,
+                "total_wall_seconds": float(len(slugs)),
+                "complementarity_matrix": comp,
+                "arms": arms_list,
+            }
+
+        v8 = root / "results" / "v08"
+        for sub in ("building_6", "real_papers_12_blind", "real_papers_40"):
+            (v8 / sub).mkdir(parents=True)
+        b6_slugs = ["b1", "b2", "b3"]
+        b6_c = _mk_v08_run(
+            bank="building_6",
+            tag="sighted",
+            slugs=b6_slugs,
+            provider="cli:codex",
+            model="codex",
+            arm_kills={"H08_confirm_H10": set(b6_slugs)},
+        )
+        b6_g = _mk_v08_run(
+            bank="building_6",
+            tag="sighted",
+            slugs=b6_slugs,
+            provider="cli:agy",
+            model="gemini4",
+            arm_kills={"H08_confirm_H10": set(b6_slugs)},
+        )
+        (v8 / "building_6" / "building6_v08_codex.json").write_text(
+            json.dumps(b6_c), encoding="utf-8"
+        )
+        (v8 / "building_6" / "building6_v08_gemini4.json").write_text(
+            json.dumps(b6_g), encoding="utf-8"
+        )
+
+        r12_c = _mk_v08_run(
+            bank="real_papers_12_blind",
+            tag="blind",
+            slugs=slugs12,
+            provider="cli:codex",
+            model="codex",
+            arm_kills={"H08_confirm_H10": set(slugs12[:10])},
+        )
+        r12_g = _mk_v08_run(
+            bank="real_papers_12_blind",
+            tag="blind",
+            slugs=slugs12,
+            provider="cli:agy",
+            model="gemini4",
+            arm_kills={"H08_confirm_H10": set(slugs12[:11])},
+        )
+        (v8 / "real_papers_12_blind" / "real_papers12_blind_codex.json").write_text(
+            json.dumps(r12_c), encoding="utf-8"
+        )
+        (v8 / "real_papers_12_blind" / "real_papers12_blind_gemini4.json").write_text(
+            json.dumps(r12_g), encoding="utf-8"
+        )
+        # kappa for 10/12 vs 11/12 overlapping on 10 -> 20/32 = 0.625
+        (v8 / "real_papers_12_blind" / "cross_vendor_blindness_real12_blind.json").write_text(
+            json.dumps(
+                {
+                    "arms": {
+                        "H08_confirm_H10": {
+                            "union_kills": 11,
+                            "observed_agreement": round(11 / 12, 4),
+                            "cohens_kappa": 0.625,
+                            "cohens_kappa_valid_only": 0.625,
+                        }
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        (v8 / "real_papers_12_blind" / "summary_real12_blind.json").write_text(
+            json.dumps(
+                {
+                    "total_papers": 12,
+                    "clean_count": 11,
+                    "confirmed_wild_bugs": {},
+                    "spec_quirks": {slugs12[-1]: "quirk"},
+                    "vendors": {
+                        "codex": {
+                            "arms": {
+                                "H08_confirm_H10": {
+                                    "planted_raw": 10,
+                                    "planted_disc": 10,
+                                    "clean_fp": 0,
+                                }
+                            }
+                        },
+                        "gemini4": {
+                            "arms": {
+                                "H08_confirm_H10": {
+                                    "planted_raw": 11,
+                                    "planted_disc": 11,
+                                    "clean_fp": 0,
+                                }
+                            }
+                        },
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        r40_slugs = [
+            str(e["slug"])
+            for e in json.loads(
+                (root / "benchmarks_real40/PROVENANCE.json").read_text(encoding="utf-8")
+            )
+        ]
+        r40_c = _mk_v08_run(
+            bank="real_papers_40",
+            tag="sighted",
+            slugs=r40_slugs,
+            provider="cli:codex",
+            model="codex",
+            arm_kills={
+                "H08_confirm_H10": set(r40_slugs[:36]),
+                "H10_whitebox_hunter": set(r40_slugs[:38]),
+            },
+        )
+        r40_g = _mk_v08_run(
+            bank="real_papers_40",
+            tag="sighted",
+            slugs=r40_slugs,
+            provider="cli:agy",
+            model="gemini4",
+            arm_kills={
+                "H08_confirm_H10": set(r40_slugs[:38]),
+                "H10_whitebox_hunter": set(r40_slugs[:38]),
+            },
+        )
+        (v8 / "real_papers_40" / "real_papers40_v08_codex.json").write_text(
+            json.dumps(r40_c), encoding="utf-8"
+        )
+        (v8 / "real_papers_40" / "real_papers40_v08_gemini4.json").write_text(
+            json.dumps(r40_g), encoding="utf-8"
+        )
+        # H08_confirm_H10: 36 vs 38 -> p_o=0.95, p_e=0.86 -> k=0.09/0.14=0.6429
+        (v8 / "real_papers_40" / "cross_vendor_blindness_real40_v08.json").write_text(
+            json.dumps(
+                {
+                    "arms": {
+                        "H08_confirm_H10": {
+                            "union_kills": 38,
+                            "observed_agreement": 0.95,
+                            "cohens_kappa": round(0.09 / 0.14, 4),
+                            "cohens_kappa_valid_only": round(0.09 / 0.14, 4),
+                        },
+                        "H10_whitebox_hunter": {
+                            "union_kills": 38,
+                            "observed_agreement": 1.0,
+                            "cohens_kappa": 1.0,
+                            "cohens_kappa_valid_only": 1.0,
+                        },
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        (v8 / "real_papers_40" / "summary_real40_v08.json").write_text(
+            json.dumps(
+                {
+                    "total_papers": 40,
+                    "clean_count": 33,
+                    "confirmed_wild_bugs": {s: {"file": "f"} for s in r40_slugs[:5]},
+                    "spec_quirks": {s: "q" for s in r40_slugs[5:7]},
+                    "vendors": {
+                        "codex": {
+                            "arms": {
+                                "H08_confirm_H10": {
+                                    "planted_raw": 36,
+                                    "planted_disc": 36,
+                                    "clean_fp": 0,
+                                },
+                                "H10_whitebox_hunter": {
+                                    "planted_raw": 38,
+                                    "planted_disc": 38,
+                                    "clean_fp": 0,
+                                },
+                            }
+                        },
+                        "gemini4": {
+                            "arms": {
+                                "H08_confirm_H10": {
+                                    "planted_raw": 38,
+                                    "planted_disc": 38,
+                                    "clean_fp": 0,
+                                },
+                                "H10_whitebox_hunter": {
+                                    "planted_raw": 38,
+                                    "planted_disc": 38,
+                                    "clean_fp": 0,
+                                },
+                            }
+                        },
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        led = root / "protocol" / "look_ledger.tsv"
+        led.write_text(
+            led.read_text(encoding="utf-8")
+            + "B06_codex\t2026-12-14\tv080\tbuilding_6\tsighted\tv081234\t"
+            "results/v08/building_6/building6_v08_codex.json\tp\to\n"
+            + "B06_gemini4\t2026-12-14\tv080\tbuilding_6\tsighted\tv081234\t"
+            "results/v08/building_6/building6_v08_gemini4.json\tp\to\n"
+            + "RP12B_codex\t2026-12-14\tv080\treal_papers_12_blind\tblind\tv081234\t"
+            "results/v08/real_papers_12_blind/real_papers12_blind_codex.json\tp\to\n"
+            + "RP12B_gemini4\t2026-12-14\tv080\treal_papers_12_blind\tblind\tv081234\t"
+            "results/v08/real_papers_12_blind/real_papers12_blind_gemini4.json\tp\to\n"
+            + "RP40_v08_codex\t2026-12-15\tv080\treal_papers_40\tsighted\tv081234\t"
+            "results/v08/real_papers_40/real_papers40_v08_codex.json\tp\to\n"
+            + "RP40_v08_gemini4\t2026-12-15\tv080\treal_papers_40\tsighted\tv081234\t"
+            "results/v08/real_papers_40/real_papers40_v08_gemini4.json\tp\to\n",
+            encoding="utf-8",
+        )
+        sync_block = (
+            "\n| `H08_confirm_H10` | 10/12 | 0/11 | 11/12 | 0/11 |\n"
+            "| `H08_confirm_H10` | 36/40 | 0/33 | 38/40 | 0/33 |\n"
+            "| `H10_whitebox_hunter` | 38/40 | 0/33 | 38/40 | 0/33 |\n"
+        )
+        for doc_p in (root / "STATUS.md", root / "docs/blindtrial-rounds-playbook.md"):
+            doc_p.write_text(doc_p.read_text(encoding="utf-8") + sync_block, encoding="utf-8")
+        rep = root / "docs/reports/round3-report.html"
+        rep.write_text(
+            rep.read_text(encoding="utf-8").replace(
+                "</body>",
+                "<p>H08_confirm_H10 10/12 0/11 11/12 0/11</p>"
+                "<p>H08_confirm_H10 36/40 0/33 38/40 0/33</p>"
+                "<p>H10_whitebox_hunter 38/40 0/33 38/40 0/33</p></body>",
+            ),
+            encoding="utf-8",
+        )
+
+    with tempfile.TemporaryDirectory(prefix="bt_vtest_v08_clean_") as td:
+        root = Path(td)
+        _build_v08_fixture(root)
+        clean_v08 = verify_all(
+            root=root,
+            results_dir=Path("results/round_3"),
+            cross_vendor_dir=Path("results/round_3/cross_vendor"),
+            freeze_dir=Path("results/freeze"),
+            real_papers_dir=Path("results/real_papers"),
+            real_papers_40_dir=Path("results/real_papers_40"),
+            benchmarks_real40_dir=Path("benchmarks_real40"),
+            v08_dir=Path("results/v08"),
+            benchmarks_real12_blind_dir=Path("benchmarks_real12_blind"),
+            report_path=Path("docs/reports/round3-report.html"),
+        )
+        # Synthetic fixture has no round_scores.json, so generator_parity fires as expected.
+        clean_v08 = [f for f in clean_v08 if f.check_id != "generator_parity"]
+        if clean_v08:
+            for f in clean_v08:
+                print(f.format())
+            print("SELF_TEST_FAIL: clean v08 fixture failed")
+            return 1
+
+    v08_mutations: list[tuple[str, str, Any]] = [
+        (
+            "m51_real12_blind_overlap_with_real40",
+            "real12_blind_disjoint",
+            lambda r: (r / "benchmarks_real12_blind/PROVENANCE.json").write_text(
+                (r / "benchmarks_real12_blind/PROVENANCE.json")
+                .read_text(encoding="utf-8")
+                .replace('"blindorg/bh01_blind_paper"', '"real40org/a01_paper"'),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m52_real12_blind_blob_or_license_tamper",
+            "real12_blind_license_custody",
+            lambda r: (r / "benchmarks_real12_blind/bh01_blind_paper/wild/LICENSE").write_text(
+                "Tampered blind LICENSE\n", encoding="utf-8"
+            ),
+        ),
+        (
+            "m53_rp40_v08_mislabeled_blind",
+            "v08_custody",
+            lambda r: (r / "results/v08/real_papers_40/real_papers40_v08_codex.json").write_text(
+                (r / "results/v08/real_papers_40/real_papers40_v08_codex.json")
+                .read_text(encoding="utf-8")
+                .replace('"blind_vs_sighted_tag": "sighted"', '"blind_vs_sighted_tag": "blind"'),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m54_v08_missing_h08_confirm_h10_or_receipts",
+            "v08_json_sync",
+            lambda r: (
+                r / "results/v08/real_papers_12_blind/real_papers12_blind_codex.json"
+            ).write_text(
+                (r / "results/v08/real_papers_12_blind/real_papers12_blind_codex.json")
+                .read_text(encoding="utf-8")
+                .replace(
+                    '"opaque_broker_receipts_verified": 10', '"opaque_broker_receipts_verified": 99'
+                ),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m55_v08_cross_vendor_valid_kappa_drift",
+            "v08_summary_sync",
+            lambda r: (
+                r / "results/v08/real_papers_12_blind/cross_vendor_blindness_real12_blind.json"
+            ).write_text(
+                (r / "results/v08/real_papers_12_blind/cross_vendor_blindness_real12_blind.json")
+                .read_text(encoding="utf-8")
+                .replace('"cohens_kappa_valid_only": 0.625', '"cohens_kappa_valid_only": 0.999'),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m56_v08_report_and_status_ratio_drift",
+            "v08_report_sync",
+            lambda r: (r / "docs/blindtrial-rounds-playbook.md").write_text(
+                (r / "docs/blindtrial-rounds-playbook.md")
+                .read_text(encoding="utf-8")
+                .replace("| `H08_confirm_H10` | 10/12 | 0/11", "| `H08_confirm_H10` | 1/12 | 9/11"),
+                encoding="utf-8",
+            ),
+        ),
+    ]
+    for name, expected_id, mutate_fn in v08_mutations:
+        with tempfile.TemporaryDirectory(prefix=f"bt_vtest_{name}_") as td:
+            root = Path(td)
+            _build_v08_fixture(root)
+            mutate_fn(root)
+            got = verify_all(
+                root=root,
+                results_dir=Path("results/round_3"),
+                cross_vendor_dir=Path("results/round_3/cross_vendor"),
+                freeze_dir=Path("results/freeze"),
+                real_papers_dir=Path("results/real_papers"),
+                real_papers_40_dir=Path("results/real_papers_40"),
+                benchmarks_real40_dir=Path("benchmarks_real40"),
+                v08_dir=Path("results/v08"),
+                benchmarks_real12_blind_dir=Path("benchmarks_real12_blind"),
+                report_path=Path("docs/reports/round3-report.html"),
+            )
+            ids = {f.check_id for f in got}
+            if expected_id not in ids:
+                print(f"SELF_TEST_FAIL [{name}]: expected {expected_id!r}, got {sorted(ids)}")
+                return 1
+            refused += 1
+
+    total_muts = (
+        len(mutations) + 1 + len(freeze_mutations) + len(real40_mutations) + len(v08_mutations)
+    )
     print(f"SELF_TEST_OK refused={refused}/{total_muts} escapes=0")
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="BlindTrial deliverable verifier gate.")
-    parser.add_argument("--self-test", action="store_true", help="Run 50-mutation self-test suite.")
+    parser.add_argument("--self-test", action="store_true", help="Run 56-mutation self-test suite.")
     parser.add_argument(
         "--results-dir",
         type=Path,
@@ -4283,6 +5609,18 @@ def main(argv: list[str] | None = None) -> int:
         help="Optional path to benchmarks_real40 provenance and LICENSE custody directory.",
     )
     parser.add_argument(
+        "--v08-dir",
+        type=Path,
+        default=None,
+        help="Optional path to v0.8.0 results dir (building_6, real12_blind, real40).",
+    )
+    parser.add_argument(
+        "--benchmarks-real12-blind-dir",
+        type=Path,
+        default=None,
+        help="Optional path to benchmarks_real12_blind provenance/disjointness dir.",
+    )
+    parser.add_argument(
         "--report-html",
         type=Path,
         default=None,
@@ -4299,6 +5637,8 @@ def main(argv: list[str] | None = None) -> int:
         real_papers_dir=args.real_papers_dir,
         real_papers_40_dir=args.real_papers_40_dir,
         benchmarks_real40_dir=args.benchmarks_real40_dir,
+        v08_dir=args.v08_dir,
+        benchmarks_real12_blind_dir=args.benchmarks_real12_blind_dir,
         report_path=args.report_html,
     )
     if findings:

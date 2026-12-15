@@ -211,3 +211,48 @@ def test_compare_accepts_v08_prompt_and_forwards_require_digest_pin(
     assert captured["prompt_version"] == "v0.8"
     assert captured["require_digest_pin"] is True
     assert out_p.is_file()
+
+
+def test_verify_witness_forwards_require_digest_pin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """CLI `verify-witness` forwards --require-digest-pin into verify_witness()."""
+    from blindtrial import cli
+    from blindtrial.spec import FailureClass, ReplayVerdict, VerdictStatus
+
+    repo_dir = tmp_path / "repo"
+    repo_dir.mkdir()
+    (repo_dir / "run.py").write_text("print(1)\n", encoding="utf-8")
+    wit_p = tmp_path / "wit.py"
+    wit_p.write_text("import sys; print('{\"ok\": 1.0}'); sys.exit(0)\n", encoding="utf-8")
+    captured: dict[str, object] = {}
+
+    def _fake_verify(*args: object, **kwargs: object) -> ReplayVerdict:
+        captured.update(kwargs)
+        return ReplayVerdict(
+            witness_name="wit",
+            failure_class=FailureClass.IDENTITY_VIOLATION,
+            status=VerdictStatus.PASS,
+            backend="subprocess_clean",
+            network_isolated=False,
+            reproducible_double_replay=True,
+            witness_hash="a" * 64,
+            repo_hash="b" * 64,
+            exit_code=0,
+            metrics={"ok": 1.0},
+            wall_seconds=0.1,
+            detail="ok",
+        )
+
+    monkeypatch.setattr(cli, "verify_witness", _fake_verify)
+    rc = main(
+        [
+            "verify-witness",
+            str(repo_dir),
+            str(wit_p),
+            "--require-digest-pin",
+            "--allow-subprocess-clean",
+        ]
+    )
+    assert rc == 0
+    assert captured["require_digest_pin"] is True

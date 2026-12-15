@@ -353,7 +353,7 @@ def test_build_contract_probes_auto_gating_and_zero_fp(tmp_path: Path) -> None:
         script_relpath=ml_pair.fault_case.script_relpath,
         data_relpath=ml_pair.fault_case.data_relpath,
         target_col="y",
-        feature_cols=("x0", "x1"),
+        feature_cols=("x1", "x2"),
     )
     # Non-time-series, scale-invariant starter ML contract auto-emits holdout + row + scale
     ws = build_contract_probes(

@@ -130,3 +130,4 @@ def test_differential_v08_prompt_includes_multiformat_and_explicit_seed_rules(
     assert out.status == VerdictStatus.PASS
     assert "REAL-WORLD MULTI-FORMAT & EXPLICIT-SEED DISCIPLINE (v0.8)" in client.prompts[0][0]
     assert "check=False" in client.prompts[0][0]
+    assert "NEVER use Python `assert`" in client.prompts[0][0]

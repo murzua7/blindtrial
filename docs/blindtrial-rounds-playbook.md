@@ -1,47 +1,52 @@
-<!-- mechanism-card:not-a-mechanism-proposal: living engineering playbook summarizing completed BlindTrial rounds 0 to v0.7.0 Real-40 -->
-# BlindTrial Recursive Engineering Rounds Playbook (`v0.7.0`)
+<!-- mechanism-card:not-a-mechanism-proposal: living engineering playbook summarizing completed BlindTrial rounds 0 to v0.8.0 Round 4 -->
+# BlindTrial Recursive Engineering Rounds Playbook (`v0.8.0`)
 
-**Updated:** 2026-12-14
-**Active Milestone:** Post-Freeze Engineering Fixes and 40-Paper Real-World Replication Benchmark (`v0.7.0`, core fixes at `59a7f1c`, 40-paper benchmark and live runs at `e01c5df`, post-audit `bwrap` forbidden-root hardening and valid-only kappa; `holdout_sealed/` remains permanently locked `SCORED_ONCE` at `v0.6.0-freeze-code` `24aafa1` / `1b3e528`)
-**Audited Composite Progression:** `4.69` (Round 0) -> `7.45` (Round 1) -> `8.26` (Round 2) -> `8.73` (Round 3) -> `8.84` (Freeze `v0.6.0`) -> **`8.88 / 10.0`** (`v0.7.0` Real-40; `0` Critical, `0` Developing, `12/12` Frontier or higher, **`9` Best-in-Class [Dimensions 1, 2, 3, 7, 8, 9, 10, 11, 12]**)
+**Updated:** 2026-12-15
+**Active Milestone:** Round 4 Recursive Engineering (`v0.8.0`, core fixes `3227e96`, unseen blind 12-paper holdout + sighted 40-paper re-run at `bf8fcde`, post-audit `H02` prompt + tooling/test hardening; `holdout_sealed/` permanently locked `SCORED_ONCE` at `v0.6.0-freeze-code` `24aafa1` / `1b3e528`)
+**Audited Composite Progression:** `4.69` (Round 0) -> `7.45` (Round 1) -> `8.26` (Round 2) -> `8.73` (Round 3) -> `8.84` (Freeze `v0.6.0`) -> `8.88` (`v0.7.0` Real-40) -> **`9.13 / 10.0`** (`v0.8.0` Round 4; `0` Critical, `0` Developing, `12/12` Frontier or higher, **`9` Best-in-Class [Dimensions 1, 2, 3, 7, 8, 9, 10, 11, 12]**)
 **Checking Looks Spent:** `4 / 8` (`C01` blind in Round 1; `C02` sighted in Round 2; `C03` OpenAI Codex sighted and `C04` Google Gemini 4 Low sighted in Round 3)
 **Sealed Holdout Custody:** `24 / 24` files in `holdout_sealed/` (`sealed_12`) scored once at `1b3e528` (`F01_codex` + `F01_gemini4`) with all 24 cryptographic file digests unchanged and permanently locked `SCORED_ONCE`. Throughout this playbook, CI means exact 95% Clopper-Pearson confidence interval, FP means clean false positives, JSON means JavaScript Object Notation, and Nondisc means raw convictions stripped by paired clean-twin verification.
 
-## 1. Track B Scaled 10x: 40 Real-World Academic Replication Packages (`RP40_codex`, `RP40_gemini4`)
+## 1. Round 4 (`v0.8.0`): Unseen Blind 12-Paper Holdout (`RP12B`) and Sighted 40-Paper Re-Run (`RP40_v08`)
 
-Artifacts: `benchmarks_real40/PROVENANCE.json` (`40` real public open-licensed GitHub papers: `20` human-authored + `20` artificial intelligence (AI)-authored, exact `5 x 4` balance across all four silent-bug families, `95/95` upstream git blob SHAs, `120/120` verbatim `LICENSE` files), `benchmarks_real40/REAL40_MANIFEST.tsv` (`40/40` `verify_silent_fault` verified on pure raw scientific metrics), `results/real_papers_40/real_papers40_codex.json` (`1554.67s`, `4.08x`, `95` opaque receipts), `results/real_papers_40/real_papers40_gemini4.json` (`1618.23s`, `4.09x`, `96` opaque receipts), `results/real_papers_40/cross_vendor_blindness_real40.json`, and `results/real_papers_40/real_papers40_summary.json`.
+### 1.1 Unseen Blind 12-Paper Real-World Holdout (`real_papers_12_blind`, `tag=blind`, `bf8fcde`, `101` Opaque Receipts)
 
-- **Stage 1 (Wild Unmodified Audit):** Discovered **`5 / 40` (`12.5%`)** confirmed genuine upstream bugs in published research code (`3/20 = 15.0%` human: `h05_mishkin_smoothness` NeurIPS 2024 `logistic_hessian` missing `/ len(y)`, `h10_jiang_npc_gzip` Association for Computational Linguistics (ACL) 2023 `Distance._clm` misplaced parentheses, `h01_kansoy_ai_economist` `change()` step-0 denominator; `2/20 = 10.0%` AI: `a01_sakana_rl_lr` `best_val_loss=1e9` sentinel, `a10_sakana_multistyle_gpt` `GPT.forward` `x[:, -1, :]` future-token causal leakage). Code-blind `H08` caught **`4/5`** without reading code; container-verified `H10` caught **`5/5`**. Two additional repos (`h03_ballinari_aipw`, `h16_gerber_diffdiff_dr`) hold documented upstream quirks or spec nuances, leaving `33` truly clean papers.
-- **Stage 2 (Controlled Planted Silent Bugs across `N=40` and Forensic `N=33` Clean):**
+Zero overlap with `benchmarks_real40/` or `holdout_sealed/`: `6` human-authored repositories (Massachusetts Institute of Technology (MIT) and Apache-2.0 licenses) + `6` artificial intelligence (AI)-discovery benchmarks (`4` AI-evolved solvers + `2` AI-discovery benchmark evaluators across `4` new open-licensed repositories: `OpenEvolve`, `LLM4AD_Next` [Berkeley Software Distribution (BSD) 3-Clause license], `CodeEvolve`, `ThetaEvolve`), exact `3 x 4` fault-family balance, `29/29` verified upstream git blob SHAs, `36/36` verbatim `LICENSE` files. Partition: `0` confirmed wild bugs + `1` transparently disclosed contract-wording quirk (`bh02_agarwal_rliable` median phrasing vs upstream per-task run-mean median) + `11` truly clean papers.
 
-| Auditor Method | Codex Disc (`N=40`) | Gemini 4 Disc (`N=40`) | Union Disc (`N=40`) | Union Raw (`N=40`) | Gemini 4 Clean-33 Disc / FP | Codex Clean-33 Disc / FP |
+| Auditor Method (`RP12B`, blind) | Codex Disc (`N=12`) | Codex Clean-11 FP | Gemini 4 Disc (`N=12`) | Gemini 4 Clean-11 FP | Union Disc (`N=12`) | Kappa |
 |---|---:|---:|---:|---:|---:|---:|
-| `H08_blackbox_hunter` | 27/40 (`67.5%`) | **34/40** (`85.0%`) | **35/40** (`87.5%`, `k=0.404`) | **40/40** (`100.0%`) | **32/33** (`97.0%`) / 7/33 (`21.2%`) | 25/33 (`75.8%`) / 7/33 (`21.2%`) |
-| `H10_whitebox_hunter` | 30/40 (`75.0%`) | **36/40** (`90.0%`) | **38/40** (`95.0%`, `k=0.167`) | **40/40** (`100.0%`) | **33/33** (`100.0%`) / **0/33** (`0.0%`) | 26/33 (`78.8%`) / 3/33 (`9.1%`) |
-| `baseline_llm_judge` | 39/40 (`97.5%`) | 40/40 (`100.0%`) | 40/40 (`100.0%`) | 40/40 (`100.0%`) | 33/33 / 0/33 (no proof) | 32/33 / 7/33 (`21.2%`) |
+| `H08_confirm_H10` | **9/12** (`10/12` raw, `0` err) | **0/11** (`0.0%`) | **11/12** (`12/12` raw, `0` err) | **0/11** (**0/12** total) | **11/12** (`12/12` raw) | `0.4286` |
+| `H08_blackbox_hunter` | 10/12 (`11/12` raw, `0` err) | 4/11 (`36.4%`) | **11/12** (`12/12` raw, `0` err) | 1/11 (`9.1%`) | **12/12** | `-0.1250` |
+| `H02_differential` | 6/12 (`7` err) | 1/11 (`9.1%`) | **12/12** (`100.0%`, `0` err) | **0/11** (`0.0%`) | **12/12** | `0.0000` |
+| `H10_whitebox_hunter` | **11/12** (`0` err) | **0/11** (`0/12` total) | **11/12** (`1` agy err) | **0/11** (`0.0%`) | 11/12 | `1.0000` |
+| `H03_probes` | 2/12 (`2/2` scale-inv, `0` err) | **0/11** (`0.0%`) | 2/12 (`1` Numba timeout) | **0/11** (`0.0%`) | 2/12 | `1.0000` |
+| `baseline_llm_judge` | 11/12 (`0` err) | 2/11 (fabricated `ba02`/`ba03`) | 12/12 (`0` err) | 0/11 (`0.0%`) | 12/12 | `0.0000` |
 
-## 2. Single-Shot Locked Freeze (`F01_codex`, `F01_gemini4`, `sealed_12`, `v0.6.0` Archive)
+### 1.2 Sighted 40-Paper Real-World Re-Run (`real_papers_40`, `tag=sighted`, `bf8fcde`, `367` Opaque Receipts)
 
-Artifacts: `results/freeze/sealed12_freeze_codex.json` (`1b3e528`, `279.90s`, `4.43x`, `37` receipts), `results/freeze/sealed12_freeze_gemini4.json` (`1b3e528`, `272.19s`, `4.11x`, `40` receipts), and `results/freeze/cross_vendor_blindness_freeze.json`.
-
-| Auditor Method | `F01_codex` Kills | `F01_codex` FP | `F01_gemini4` Kills | `F01_gemini4` FP | Union | Kappa |
+| Auditor Method (`RP40_v08`, sighted) | Codex Disc / Raw (`N=40`) | Codex Clean-33 Disc / FP | Gemini 4 Disc / Raw (`N=40`) | Gemini 4 Clean-33 Disc / FP | Union Disc (`N=40`) | Kappa (Valid) |
 |---|---:|---:|---:|---:|---:|---:|
-| `H08_blackbox_hunter` | **8/9** (`88.9%`) | **0/3** (`0.0%`) | **8/9** (`88.9%`) | 1/3 (`33.3%`) | **9/9** | `-0.125` |
-| `H10_whitebox_hunter` | 7/9 (`77.8%`) | 1/3 (`33.3%`) | **9/9** (`100.0%`) | **0/3** (`0.0%`) | **9/9** | `0.000` |
-| `H02_differential` | `raw 4/9` (`err=1`) | `raw 1/3` | **7/9** (`77.8%`) | **0/3** (`0.0%`) | 7/9 | `0.372` |
-| `H03_then_H08` | `raw 8/9` (`err=2`) | `raw 0/3` | `raw 8/9` (`err=2`) | `raw 0/3` | 8/9 | `1.000` |
-| `H03_probes` | `raw 7/9` (`err=2`) | `raw 0/3` | `raw 7/9` (`err=2`) | `raw 0/3` | 7/9 | `1.000` |
-| `baseline_llm_judge` | 8/9 (`88.9%`) | 1/3 (`33.3%`) | 9/9 (`100.0%`) | 0/3 (`0.0%`) | 9/9 | `0.000` |
+| `H08_confirm_H10` | 28/40 / 37/40 (`1` timeout) | 24/33 / **4/33** (`12.1%`) | **35/40** / **40/40** (`0` err, `4/5` wild) | **32/33** / **0/33** (`0.0%`) | **36/40** (`40/40` raw) | `0.3571` (`0.3930`) |
+| `H08_blackbox_hunter` | 28/40 / 35/40 (`0` err) | 27/33 / 10/33 (`30.3%`) | **35/40** / **40/40** (`0` err, `4/5` wild) | **33/33** / **3/33** (`9.1%`) | 35/40 (`40/40` raw) | `0.5000` (`0.5000`) |
+| `H10_whitebox_hunter` | **34/40** / **39/40** (`0` err) | 29/33 / **1/33** (`3.0%`) | **37/40** / **40/40** (`1` err `h01`) | **33/33** / **1/33** (`3.0%`) | **38/40** (`40/40` raw) | `0.3827` (`0.3827`) |
+| `H02_differential` | 28/40 / 35/40 (`4` err) | 25/33 / 4/33 (`12.1%`) | **32/40** / **38/40** (`1` err `h01`) | **31/33** / **2/33** (`6.1%`) | **35/40** (`38/40` raw) | `0.3421` (`0.2213`) |
+| `H03_probes` | 0/40 / 0/40 (`0` err) | 0/33 / **0/33** (`0.0%`) | 0/40 / 0/40 (`0` err) | 0/33 / **0/33** (`0.0%`) | 0/40 | `1.0000` (`1.0000`) |
 
-## 3. Track B Pilot Archive (`RP01_codex`, `RP01_gemini4`, `real_papers_8`, `v0.6.0`)
+### 1.3 Building Regression (`B06_codex` & `B06_gemini4`, All 7 Arms, `3227e96`, `36` Opaque Receipts, `0` Errors)
 
-Artifacts: `results/real_papers/real_papers8_codex.json` (`268.80s`, `3.19x`, `10` receipts), `results/real_papers/real_papers8_gemini4.json` (`274.50s`, `2.92x`, `12` receipts), `results/real_papers/real_papers_summary.json`. Code-blind `H08_blackbox_hunter` hit `4/4` (`100.0%`, `4/4` clean-discriminating, `0` errors) on both vendors, plus wild catches on Sakana AI `rl_lr_adaptation` and Kansoy 2026.
+Live fixed dual-dataset negative-R^2 `H03_probes` hit `3/3` (`0/3` FP, `0` err) on both labs; `H08_confirm_H10` hit `3/3` (`0/3` FP, `0` err) on both labs, eliminating Gemini 4 standalone `H08` `1/3` clean FP in `+3.6s`.
+
+## 2. Track B Baseline Archive: 40 Real Papers (`RP40_codex`, `RP40_gemini4`, `v0.7.0` Blind First Look)
+
+Artifacts: `results/real_papers_40/real_papers40_codex.json` (`1554.67s`, `95` receipts) and `results/real_papers_40/real_papers40_gemini4.json` (`1618.23s`, `96` receipts). Stage 1 wild audit surfaced `5 / 40` (`12.5%`) confirmed genuine upstream bugs (`h05`, `h10`, `h01`, `a01`, `a10`; `4/5` caught code-blind by `H08`, `5/5` by `H10`). Stage 2: `H08_blackbox_hunter` `27/40` Codex (`25/33` / `7/33` FP) and `34/40` Gemini 4 (`32/33` / `7/33` FP); `H10_whitebox_hunter` `30/40` Codex (`26/33` / `3/33` FP) and `36/40` Gemini 4 (`33/33` / `0/33` FP).
+
+## 3. Single-Shot Locked Freeze (`F01_codex`, `F01_gemini4`, `sealed_12`, `v0.6.0` Archive)
+
+Artifacts: `results/freeze/sealed12_freeze_codex.json` (`1b3e528`, `279.90s`, `37` receipts), `results/freeze/sealed12_freeze_gemini4.json` (`1b3e528`, `272.19s`, `40` receipts). `H08_blackbox_hunter` `8/9` (`0/3` FP) Codex and `8/9` (`1/3` FP) Gemini 4 (union `9/9`, `kappa=-0.125`); `H10_whitebox_hunter` `7/9` (`1/3` FP) Codex and `9/9` (`0/3` FP) Gemini 4; `H02_differential` `7/9` (`0/3` FP) Gemini 4.
 
 ## 4. Round 3 Checking Bank Archive (`C03`, `C04`, `B05`)
 
-### Checking Look 3 (`C03`, OpenAI Codex, `checking_18`)
-
-Artifact: `results/round_3/checking18_round3_codex.json` (`sha256:a7a2b0ce61446605`, commit `4958ce9`, `366.22s`, `5.08x`, `45` opaque receipts, `0` errors).
+Artifact: `results/round_3/checking18_round3_codex.json` (`sha256:a7a2b0ce61446605`, `4958ce9`, `366.22s`, `5.08x`, `45` opaque receipts, `0` errors).
 
 | Auditor Method | Clean-Disc. Kills | 95% Kill CI | Clean FP | 95% FP CI | Nondisc | Wall (s) | Input / Output Tokens |
 |---|---:|---|---:|---|---:|---:|---:|
@@ -52,9 +57,7 @@ Artifact: `results/round_3/checking18_round3_codex.json` (`sha256:a7a2b0ce614466
 | `H02_differential` | 4/12 (`33.3%`) | `[0.099, 0.651]` | **0/6** (`0.0%`) | `[0.000, 0.459]` | 0 | 87.35 | 498,106 / 15,702 |
 | `baseline_llm_judge` | 12/12 (`100.0%`) | `[0.735, 1.000]` | 2/6 (`33.3%`) | `[0.043, 0.777]` | 0 | 14.95 | 253,687 / 1,186 |
 
-### Building Regression (`B05`, `building_6`, 3-Lab Verification)
-
-Primary artifact: `results/round_3/building6_round3_codex.json` (`sha256:24ebbcb490901d13`, `4958ce9`, `182.72s`, `14` opaque receipts, `0` errors).
+Primary building regression (`B05`, `results/round_3/building6_round3_codex.json`, `sha256:24ebbcb490901d13`):
 
 | Auditor Method (`B05` Codex) | Clean-Disc. Kills | Clean FP | Wall (s) |
 |---|---:|---:|---:|
@@ -65,9 +68,8 @@ Primary artifact: `results/round_3/building6_round3_codex.json` (`sha256:24ebbcb
 | `H10_whitebox_hunter` | 2/3 | 0/3 | 26.62 |
 | `baseline_llm_judge` | 3/3 | 0/3 | 6.46 |
 
-## 5. Durable `v0.7.0` Lessons and Next-Round Backlog (`v0.8.0`)
+## 5. Durable `v0.8.0` Lessons and `v0.9.0` Backlog
 
-1. **Multi-hop read-only `bwrap` mounts must reject broad roots:** When exposing a host Python virtual environment inside `bwrap --ro-bind`, resolving `/bin/python3` via `os.path.realpath` can climb to `/` or `/usr` and expose the host filesystem. `_BWRAP_FORBIDDEN_RO_ROOTS` and `_is_safe_extra_ro_bind` in `sandbox.py` now block `/`, `/home`, `/root`, `/etc`, `/var`, `/tmp`, `/proc`, `/sys`, `/dev`, `/usr`, `/opt`, and `/run` while preserving venv symlink chains.
-2. **Real-world code-blind false positives come from underspecified stochastic contracts (`--seed` re-initialization):** `4/7` Gemini 4 `H08` clean false positives on `real_papers_40` occurred when the hunter varied `--seed` on neural networks whose weights are initialized from `--seed` rather than holding weights fixed. Adding an explicit contract attribute (`seed_initializes_model_weights: true/false`) or cascading code-blind `H08` triage into container-verified `H10` confirmation (`H08 -> H10`, which cuts Gemini 4 clean FP from `7/33` to `0/33` while keeping `33/33` recall and `5/5` wild bugs) is the highest-leverage `v0.8.0` improvement.
-3. **Pure raw scientific metrics beat pre-computed self-diagnostics:** All 40 papers in `benchmarks_real40/` report raw scientific outputs (logits, gradients, losses, average treatment effects, ordinary differential equation (ODE) coefficients) without pre-computed self-check flags, yet BlindTrial achieved `40/40` raw union and `5/40` genuine wild bug discoveries across both human and AI papers.
-4. **Queued `v0.8.0` items:** (a) diversify AI-authored papers beyond Sakana AI and PredictiveScienceLab to `>= 4` independent AI research repositories, (b) add `H08 -> H10` two-stage confirmation and explicit `seed_initializes_model_weights` contract metadata to push Dimension 4 back above `8.5`, (c) run a 3rd vendor (Claude) and `H02_differential` on `real_papers_40`, and (d) add unit tests for `tools/analyze_real40.py` and `tools/materialize_real40.py` plus `--require-digest-pin` in command-line interface (CLI) Docker mode.
+1. **Two-stage `H08_confirm_H10` resolves the real-paper false-positive trade-off without losing code-blind discovery:** Stage 1 discovers bugs strictly without reading source code, and Stage 2 only runs on Stage-1 convictions (`+10.9%` to `+24.5%` wall time, zero extra large language model (LLM) calls on `PASS`). Across `44` truly clean real papers (`11` blind `RP12B` + `33` sighted `RP40_v08`), Gemini 4 `H08_confirm_H10` achieved **`0 / 44` (`0.0%`, exact 95% CI `[0.0%, 8.0%]`)** clean false positives while catching `43/44` clean-discriminating planted bugs and `4/5` genuine wild bugs. On Codex, `H08_confirm_H10` cut clean FP `4/11 -> 0/11` on blind `RP12B` and `10/33 -> 4/33` (`-60%`) on `RP40_v08`.
+2. **Never write `"assert"` in witness-generation prompts:** Seat 3 traced Codex `H02_differential`'s `7` crashes on `RP12B` (`4` on `RP40_v08`) directly to `differential.py:55` instructing the hunter to `"assert any analytic self-check"`, which caused Codex to emit Python `assert` statements (`AssertionError`, exit code `1`) rather than explicit `if`-branch `sys.exit(42)` / `sys.exit(0)`. Fixed in `_DIFFERENTIAL_SYSTEM_PROMPT_V08` post-audit for `v0.9.0`.
+3. **Queued `v0.9.0` items:** (a) run `verify_silent_fault` precheck inside `bwrap` and in parallel to eliminate the `170s-183s` host-side precheck overhead (Seats 1 & 2), (b) pass Stage 1's cached black-box card into `confirm_blackbox_conviction` instead of collecting it twice, (c) block Stage-2 `reject_false_alarm` from overriding exact closed-form Stage-1 formula witnesses (`bh05` Codex catch) and return `INCONCLUSIVE` on exhausted malformed JSON, (d) lift Numba and JAX just-in-time (JIT) compiled `H03` timeout budget to `>= 60s` to prevent `bh03` cold-compile timeout, and (e) restore 3-vendor Anthropic Claude live real-paper coverage once subscription billing resumes.

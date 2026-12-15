@@ -1,11 +1,11 @@
 {
-  "active_round": "v0.7.0 Real-40",
-  "date": "2026-12-14",
-  "version_tag": "v0.7.0",
-  "release_status": "private murzua7/blindtrial (sealed_12 SCORED_ONCE + real_papers_40: 20 human + 20 AI)",
-  "previous_composite": 8.84,
+  "active_round": "v0.8.0 Round 4",
+  "date": "2026-12-15",
+  "version_tag": "v0.8.0",
+  "release_status": "private murzua7/blindtrial (sealed_12 SCORED_ONCE + real_papers_40 sighted + real_papers_12_blind blind)",
+  "previous_composite": 8.88,
   "checking_looks_spent": "4 / 8",
-  "verifier_summary": "50/50 self-test refused",
+  "verifier_summary": "56/56 self-test refused",
   "dimensions": [
     {
       "id": 1,
@@ -14,9 +14,9 @@
       "pillar": "isolation_and_speed",
       "seat": "Seat 1",
       "round0_score": 5.4,
-      "prev_score": 9.1,
-      "score": 9.2,
-      "evidence": "Best-in-Class (+0.1, post-fix Seat 1 sign-off): verified 191/191 host-RAM opaque bwrap 0.13.1 receipts across 40 real papers x 2 vendors (95 Codex + 96 Gemini 4), 2 live cli:agy zero-tool refusals, hardened _bwrap_extra_ro_binds rejecting broad system/home roots with unit tests in test_sandbox.py, and untouched holdout_sealed/ (SCORED_ONCE)."
+      "prev_score": 9.2,
+      "score": 9.3,
+      "evidence": "Best-in-Class (+0.1, Seat 1 signed off): 504/504 verified opaque bwrap 0.13.1 receipts across v0.8.0 (36 B06 + 101 blind RP12B + 367 sighted RP40_v08), 0 source leaks, 0 bluff_detected errors, 0 step_type='tool' breaches, strict Stage-1 code-blindness in H08_confirm_H10, end-to-end CLI --require-digest-pin plumbing, and untouched holdout_sealed/ (SCORED_ONCE)."
     },
     {
       "id": 2,
@@ -26,8 +26,8 @@
       "seat": "Seat 1",
       "round0_score": 4.5,
       "prev_score": 9.1,
-      "score": 9.1,
-      "evidence": "Best-in-Class (holds): chunked resumable workers=8 completed all 80 real scientific repos (incl. PyTorch/JAX/SciPy) in 1554.7s Codex (4.08x speedup, 4.48x arm sum) and 1618.2s Gemini 4 (4.09x speedup, 4.49x arm sum) with additive timing gap <= 0.035s across 480 verdicts and 80/80 opaque bwrap smoke in 26.4s."
+      "score": 9.0,
+      "evidence": "Best-in-Class (-0.1 honest precheck drag, Seat 1 signed off): workers=6 hit 4.45x-4.52x speedup on blind RP12B (905.2s Codex / 862.1s Gemini 4), 3.57x-3.67x on sighted RP40_v08 (3518.0s / 3407.6s), and 3.38x-3.66x on B06 with max timing additivity gap <= 0.0389s. H08_confirm_H10 adds only +10.9% to +24.5% wall time over H08."
     },
     {
       "id": 3,
@@ -36,9 +36,9 @@
       "pillar": "detection_and_calibration",
       "seat": "Seat 2",
       "round0_score": 5.2,
-      "prev_score": 8.9,
-      "score": 9.1,
-      "evidence": "Best-in-Class (+0.2): scaled to N=40 real published papers on pure raw metrics: H08 raw union 40/40 (100%, CI [91.2%, 100.0%]), clean-discriminating union 35/40 (87.5%, CI [73.2%, 95.8%]; Gemini 4 34/40, Codex 27/40); on 33 truly clean papers Gemini 4 H08 hit 32/33 (97.0%, CI [84.2%, 99.9%]) plus 4/5 wild bugs caught code-blind."
+      "prev_score": 9.1,
+      "score": 9.3,
+      "evidence": "Best-in-Class (+0.2, Seat 2 signed off): on unseen blind real_papers_12_blind, H08 reached 12/12 (100.0%, CI [73.5%, 100.0%]) cross-vendor discriminating union (Gemini 4 11/12, 11/11 clean; Codex 10/12, 0 errors); on sighted real_papers_40, Gemini 4 H08 hit 40/40 raw / 35/40 disc / 33/33 (100.0%) clean-disc with 0 errors and 4/5 genuine wild bugs caught code-blind."
     },
     {
       "id": 4,
@@ -47,9 +47,9 @@
       "pillar": "detection_and_calibration",
       "seat": "Seat 2",
       "round0_score": 3.2,
-      "prev_score": 8.2,
-      "score": 7.3,
-      "evidence": "Frontier (-0.9 honest real-world downgrade): scaling to 40 real non-tabular papers exposed 7/33 (21.2%, CI [9.0%, 38.9%]) clean FPR on standalone code-blind H08 on both labs (4/7 Gemini 4 from --seed re-initializing random NN weights; 7/7 Codex from convention over-assumptions), contrasted with 0/33 (0.0%, CI [0.0%, 10.6%]) clean FPR on Gemini 4 H10."
+      "prev_score": 7.3,
+      "score": 8.3,
+      "evidence": "Frontier (+1.0 recovery, Seat 2 signed off): explicit-only seed_stability_tolerance wiped out 4/4 Gemini 4 NN seed FPs (H08 clean-33 FP 7/33 -> 3/33), and new two-stage H08_confirm_H10 hit 0/33 (0.0%, CI [0.0%, 10.6%]) clean FP on Gemini 4 RP40_v08 and 0/11 (0.0%) clean FP on BOTH Codex and Gemini 4 on blind RP12B (0/12 total on Gemini 4). Held <9.0 because Codex standalone H08 stayed noisy (10/33 RP40, 4/11 RP12B; cut to 4/33 and 0/11 by H08_confirm_H10)."
     },
     {
       "id": 5,
@@ -58,9 +58,9 @@
       "pillar": "detection_and_calibration",
       "seat": "Seat 3",
       "round0_score": 5.4,
-      "prev_score": 6.4,
-      "score": 7.7,
-      "evidence": "Frontier (+1.3 recovery from 6.4 Developing, 0 Developing dims remain): fixed build_pure_noise_witness and build_contract_probes to execute baseline + pure noise (>=2 distinct input hashes) with same-sign calibrated_null_guard and zero-nesting switch-off, verified by unit regression tests and Mechanism Card without re-scoring locked sealed_12."
+      "prev_score": 7.7,
+      "score": 8.0,
+      "evidence": "Frontier (+0.3, Seat 3 signed off): live host bwrap regression test verified dual-dataset same-sign pure_noise negative-R^2 fix; B06 H03_probes hit 3/3 (0/3 FP, 0 err, 0 tokens) on both vendors; universal build_real_paper_probes caught 2/2 scale-invariant papers on blind RP12B (0/11 clean FP, 0 tokens; 1 Numba 30s timeout on bh03 Gemini 4) and held 0/33 FP / 0 err on RP40_v08 (0/40 scale-invariant)."
     },
     {
       "id": 6,
@@ -69,9 +69,9 @@
       "pillar": "detection_and_calibration",
       "seat": "Seat 3",
       "round0_score": 4.3,
-      "prev_score": 8.1,
-      "score": 8.6,
-      "evidence": "Frontier (+0.5): Gemini 4 H10 hit 33/33 (100%, CI [89.4%, 100.0%]) clean-discriminating with 0/33 clean FP + 4/5 wild bugs; Codex H10 hit 5/5 wild bugs (incl. Kansoy denominator) with 3/33 clean FP vs Codex static judge 7/33 clean FP (incl. fabricated claims on a05/h16). Held <9.0 because H02 was not run on real_papers_40 and H10 had 3 transient errors."
+      "prev_score": 8.6,
+      "score": 8.9,
+      "evidence": "Frontier (+0.3, Seat 3 signed off): H02_differential ran live across all 3 banks (Gemini 4 PERFECT 12/12 disc / 0/11 clean FP / 0 err on blind RP12B; RP40_v08 cross-vendor union 35/40 disc, valid kappa 0.2213); Codex H10 fixed h02 cardinality error (0 err across all 3 banks: 11/12 disc / 0/12 FP on RP12B; 34/40 disc / 1/33 FP on RP40_v08); Gemini 4 H10 hit 37/40 disc / 33/33 clean-disc / 1/33 FP. Held 0.1 below 9.0 by Codex H02 script-assert crashes (prompt fixed post-audit for v0.9.0) and Gemini 4 h01 error."
     },
     {
       "id": 7,
@@ -80,9 +80,9 @@
       "pillar": "benchmark_and_generalization",
       "seat": "Seat 4",
       "round0_score": 5.3,
-      "prev_score": 9.1,
-      "score": 9.2,
-      "evidence": "Best-in-Class (+0.1): expanded Track B 10x from 4 to 40 real public papers (80 repos) alongside the 36-pipeline post-cutoff suite (124 total pipelines audited), narrowing exact Clopper-Pearson 95% CIs (H08 disc union 35/40 [73.2%, 95.8%], H10 clean-33 33/33 [89.4%, 100.0%], Gemini 4 H10 clean FP 0/33 [0.0%, 10.6%])."
+      "prev_score": 9.2,
+      "score": 9.4,
+      "evidence": "Best-in-Class (+0.2, Seat 4 signed off): total audited corpus expanded to 140 pipelines (36 post-cutoff synthetic + 80 real_papers_40 + 24 real_papers_12_blind = 52 real repositories); 88/88 exact Clopper-Pearson 95% CIs verified against clopper_pearson_ci with zero mismatches; both cohens_kappa and cohens_kappa_valid_only emitted across all cross-vendor blindness artifacts."
     },
     {
       "id": 8,
@@ -91,9 +91,9 @@
       "pillar": "benchmark_and_generalization",
       "seat": "Seat 4",
       "round0_score": 4.8,
-      "prev_score": 9.1,
-      "score": 9.3,
-      "evidence": "Best-in-Class (+0.2): 40 real open-licensed GitHub papers (20 human + 20 AI) pinned to 40-hex commit SHAs + verbatim LICENSEs, exact 5x4 balance across all four silent-fault families, pure raw scientific outputs (zero pre-computed self-diagnostics), surfacing 5/40 confirmed genuine wild upstream bugs (3/20 human + 2/20 AI)."
+      "prev_score": 9.3,
+      "score": 9.4,
+      "evidence": "Best-in-Class (+0.1, Seat 4 signed off): added benchmarks_real12_blind/ (0 overlap with real40 or sealed_12): 6 human MIT/Apache repos + 6 AI-discovery benchmarks (4 AI-evolved solvers + 2 AI-discovery benchmark evaluators across OpenEvolve, LLM4AD_Next [BSD-3-Clause], CodeEvolve, ThetaEvolve), exact 3x4 fault-family balance, 12/12 pinned 40-hex SHAs, 29/29 git blob SHAs, 36/36 verbatim LICENSE files, pure raw outputs, with bh02 median wording transparently disclosed."
     },
     {
       "id": 9,
@@ -102,9 +102,9 @@
       "pillar": "benchmark_and_generalization",
       "seat": "Seat 5",
       "round0_score": 4.8,
-      "prev_score": 9.5,
-      "score": 9.1,
-      "evidence": "Best-in-Class (-0.4 honest scope discount): fixed compute_cross_vendor_blindness pair_name keying + error separation + cohens_kappa_valid_only; N=40 real-paper cross-vendor union reached 35/40 disc (kappa 0.404) & 40/40 raw for H08 and 38/40 disc (kappa 0.1667) & 40/40 raw for H10. Discounted for 2-vendor real40 scope and 2-repo AI concentration."
+      "prev_score": 9.1,
+      "score": 9.3,
+      "evidence": "Best-in-Class (+0.2, Seat 5 signed off): diversified AI-discovery repositories from 2 to 6 distinct public repos (adding OpenEvolve, LLM4AD_Next, CodeEvolve, ThetaEvolve; explicitly separating 4 AI-evolved solvers from 2 benchmark evaluators); blind RP12B H08 disc union 12/12 (kappa=-0.125), H02 disc union 12/12, H08_confirm_H10 0/11 clean FP on both labs; sighted RP40_v08 H08_confirm_H10 union 36/40 (kappa=0.357), H10 union 38/40 (kappa=0.383); B05_claude55 preserves 3-lab portability."
     },
     {
       "id": 10,
@@ -113,9 +113,9 @@
       "pillar": "rigour_and_provenance",
       "seat": "Seat 4",
       "round0_score": 4.5,
-      "prev_score": 9.3,
-      "score": 9.2,
-      "evidence": "Best-in-Class (-0.1): all 24/24 files in holdout_sealed/ remain untouched SCORED_ONCE with exact SHA-256 parity across v0.7.0, checking looks remain 4/8, and RP40_codex + RP40_gemini4 logged under bank=real_papers_40 tag=blind commit=e01c5df git_dirty=false. Minor deduction: no standalone pre-run prediction file separate from look_ledger."
+      "prev_score": 9.2,
+      "score": 9.3,
+      "evidence": "Best-in-Class (+0.1, Seat 4 signed off): holdout_sealed/ 24/24 SHA-256 unchanged SCORED_ONCE, checking_18 untouched at 4/8 looks, pre-registered predictions committed at 3227e96 prior to B06/RP12B/RP40_v08, RP12B tagged blind and RP40_v08 honestly tagged sighted in look_ledger.tsv (with run_real12_blind.py hardened to default --tag sighted), and Mechanism 1 Codex breach reported honestly."
     },
     {
       "id": 11,
@@ -124,9 +124,9 @@
       "pillar": "rigour_and_provenance",
       "seat": "Seat 5",
       "round0_score": 5.4,
-      "prev_score": 9.5,
-      "score": 9.1,
-      "evidence": "Best-in-Class (-0.4): added regression tests for pure-noise dual-dataset same-sign guard, pair-keyed blindness + valid-only kappa, indented JSON black-box cards, and bwrap forbidden-root mount rejection; ruff 0 across src/tests/tools, mypy --strict 0 across 30 files, 82+ pytest passing. Discounted for untested tools/*real40*.py."
+      "prev_score": 9.1,
+      "score": 9.6,
+      "evidence": "Best-in-Class (+0.5, post-fix Seat 5 review): added tests/test_real40_tools.py and tests/test_v08_tools.py (covering build_real12_blind, run_real12_blind, analyze_v08), verify-witness + compare --require-digest-pin tests, live bwrap negative-R^2 test, differential non-assert test; removed hardcoded GH_BIN; ruff 0 across src/tests/tools, mypy --strict 0 across 35 files, 98/98 pytest tests passing."
     },
     {
       "id": 12,
@@ -135,36 +135,36 @@
       "pillar": "rigour_and_provenance",
       "seat": "Seat 6",
       "round0_score": 3.5,
-      "prev_score": 9.8,
-      "score": 9.6,
-      "evidence": "Best-in-Class (Seat 6 signed off): expanded verify_blindtrial_deliverables.py to 50/50 planted fabrications refused (m45..m50 enforcing 40-paper PROVENANCE/blob/LICENSE custody, pair-keyed cross-vendor kappa, forensic 5+2+33 partition, and real40 HTML/STATUS/generator parity) with 0 live findings and green CI."
+      "prev_score": 9.6,
+      "score": 9.7,
+      "evidence": "Best-in-Class (+0.1, Seat 6 review): expanded verify_blindtrial_deliverables.py to 56/56 planted fabrications refused (m51..m56 enforcing real_papers_12_blind disjointness/blob/LICENSE custody, blind vs sighted tag rules, H08_confirm_H10 and receipt parity, valid-only kappa, and STATUS/Playbook/Report/generator sync), closed all 5 Seat 6 blind spots, and synced look_ledger.tsv B06 timings."
     }
   ],
   "rivals": [
     {
       "id": "blindtrial_stack",
-      "label": "BlindTrial Stack (H03_then_H08)",
-      "scores": [9.2, 9.1, 8.8, 7.6, 7.7, 8.4, 9.2]
+      "label": "BlindTrial Stack (H03 + H08_confirm_H10)",
+      "scores": [9.3, 9.0, 9.2, 8.8, 8.0, 8.9, 9.4]
     },
     {
       "id": "h08_blackbox",
       "label": "H08 Code-Blind Witness Hunter Alone",
-      "scores": [9.1, 7.6, 9.1, 7.2, 2.5, 8.4, 9.3]
+      "scores": [9.3, 8.1, 9.3, 7.6, 2.5, 8.5, 9.4]
     },
     {
       "id": "h10_whitebox",
       "label": "H10 White-Box Witness Hunter",
-      "scores": [7.8, 7.8, 8.8, 8.6, 2.0, 8.6, 9.1]
+      "scores": [7.9, 8.1, 9.1, 9.1, 2.0, 8.9, 9.3]
     },
     {
       "id": "h03_probes",
       "label": "H03 Fixed Perturbation Probes Alone",
-      "scores": [9.3, 9.3, 6.2, 7.8, 7.7, 2.8, 6.4]
+      "scores": [9.4, 9.4, 6.2, 8.4, 8.0, 2.8, 6.6]
     },
     {
       "id": "static_llm_judge",
       "label": "Static LLM-as-a-Judge Code Review",
-      "scores": [3.4, 8.1, 4.8, 3.8, 0.5, 4.8, 6.0]
+      "scores": [3.4, 8.2, 4.9, 3.8, 0.5, 4.8, 6.0]
     },
     {
       "id": "unit_tests_only",
@@ -230,15 +230,25 @@
       "looks": "real_papers_40 (RP40_codex + RP40_gemini4 blind; sealed_12 untouched SCORED_ONCE; 4/8 checking)",
       "composite": 8.88,
       "bands": "0 / 0 / 12 / 9",
-      "milestone": "12/12 Frontier+ (9 BiC, 0 Dev): fixed H03 pure_noise + pair-keyed blindness + venv bwrap RO mounts (with P0 forbidden-root hardening); scaled Track B 10x to 40 real papers (20 human + 20 AI, 191 opaque receipts): caught 5/40 genuine wild upstream bugs (4/5 code-blind H08, 5/5 H10), planted union 40/40 raw / 35/40 disc H08 & 38/40 disc H10, Gemini 4 H10 33/33 (0% FP) on clean papers; 50/50 verifier.",
+      "milestone": "12/12 Frontier+ (9 BiC, 0 Dev): fixed H03 pure_noise + pair-keyed blindness + venv bwrap RO mounts; scaled Track B 10x to 40 real papers (191 opaque receipts): caught 5/40 genuine wild bugs, union 40/40 raw / 35/40 disc H08 & 38/40 disc H10; Dim 4 dropped to 7.3 on H08 real-paper clean FPs; 50/50 verifier.",
+      "active": false
+    },
+    {
+      "round": "v0.8.0 Round 4",
+      "date": "2026-12-15",
+      "commit": "bf8fcde",
+      "looks": "building_6 (B06), real_papers_12_blind (RP12B blind), real_papers_40 (RP40_v08 sighted; sealed_12 SCORED_ONCE; 4/8 checking)",
+      "composite": 9.13,
+      "bands": "0 / 0 / 12 / 9",
+      "milestone": "Crossed 9.0 Best-in-Class composite (9.13/10.0, 0 Crit, 0 Dev, 12/12 Frontier+, 9 BiC, 504/504 opaque receipts): explicit-only seed stability wiped 4/4 Gemini 4 NN seed FPs; new two-stage H08_confirm_H10 hit 0/11 clean FP on BOTH labs on unseen blind RP12B (Gemini 4 12/12 raw / 11/12 disc / 0/12 total FP) and 0/33 clean FP on sighted RP40_v08 Gemini 4 (40/40 raw / 35/40 disc / 4/5 wild bugs / 0 err); Gemini 4 H02 PERFECT 12/12 blind & union 35/40 on RP40; Codex H10 fixed h02 error (34/40 disc, 1/33 FP, 0 err); 56/56 verifier.",
       "active": true
     }
   ],
   "report_highlights": [
-    "Post-freeze v0.7.0 discharged all three v0.6.0 engineering defects without ever re-scoring locked sealed_12 (24/24 files unchanged SCORED_ONCE): dual-dataset same-sign build_pure_noise_witness (Dim 5 recovered 6.4 -> 7.7, 0 Developing dims remaining), pair-keyed error-separated compute_cross_vendor_blindness (with valid-only kappa), and read-only venv bwrap mounts hardened against broad system/home roots (Seat 1 P0 fix signed off at Dim 1 = 9.2).",
-    "Track B scaled 10x from 4 to 40 real open-licensed academic replication packages (20 human-authored + 20 AI-authored, exact 5x4 balance across all four silent-bug families, 100% pure raw scientific metrics, 191/191 verified opaque bwrap 0.13.1 receipts across Codex and Gemini 4 Low, git_dirty=false).",
-    "Stage 1 Wild Unmodified Audit discovered 5 confirmed genuine upstream bugs in published research code (3/20 = 15.0% human-authored: Mishkin et al. NeurIPS 2024 logistic_hessian missing /len(y), Jiang et al. ACL 2023 npc_gzip CLM misplaced parentheses, Kansoy 2026 change() step-0 denominator; 2/20 = 10.0% AI-authored: Sakana AI rl_lr_adaptation best_val_loss=1e9 sentinel, Sakana AI multi_style_adapter GPT x[:,-1,:] future-token causal leakage). Code-blind H08 caught 4/5 without reading a line of code; container-verified H10 caught 5/5.",
-    "Stage 2 Planted Silent-Bug Detection across all 40 real papers: unfiltered raw union reached 40/40 (100.0%, 95% CI [91.2%, 100.0%]) for both H08 (Codex 37/40, Gemini 4 39/40) and H10 (Codex 36/40, Gemini 4 39/40); clean-discriminating union reached 35/40 (87.5%, kappa=0.404) for H08 and 38/40 (95.0%, kappa=0.1667) for H10. On the 33 truly clean papers, Gemini 4 H10 hit 33/33 (100.0%, CI [89.4%, 100.0%]) with 0/33 (0.0%, CI [0.0%, 10.6%]) clean FP, while code-blind Gemini 4 H08 hit 32/33 (97.0%, CI [84.2%, 99.9%]).",
-    "Honest real-world boundary surfaced by Seat 2 (Dim 4 downgraded 8.2 -> 7.3): standalone code-blind H08 had 7/33 (21.2%) clean FP on both labs on complex non-tabular papers (4/7 Gemini 4 from --seed re-initializing random neural weights; 7/7 Codex from convention over-assumptions), whereas container-verified Gemini 4 H10 held 0/33 clean FP and Codex H10 cut clean FP from 7/33 (static judge, including fabricated claims on a05/h16) down to 3/33."
+    "Crossed the 9.0 Best-in-Class composite threshold at 9.13 / 10.0 (+0.25 vs v0.7.0, +4.44 vs Round 0; 0 Critical, 0 Developing, 12/12 Frontier or higher, 9 Best-in-Class) across 504/504 verified opaque bwrap 0.13.1 receipts (36 B06 + 101 blind RP12B + 367 sighted RP40_v08) with holdout_sealed/ (24/24 files) untouched SCORED_ONCE and checking_18 untouched at 4/8 looks.",
+    "Brand-new unseen 12-paper blind real-world holdout (benchmarks_real12_blind/, zero overlap with real40 or sealed_12; 6 human MIT/Apache repos + 6 AI-discovery benchmarks across 4 new repos OpenEvolve, LLM4AD_Next, CodeEvolve, ThetaEvolve; 3x4 family balanced): two-stage H08_confirm_H10 achieved 0/11 (0.0%) clean FP on BOTH vendors (Gemini 4 12/12 raw / 11/12 disc / 0/12 total FP / 0 err; Codex 10/12 raw / 9/12 disc / 0/11 clean FP / 0 err), Gemini 4 H02_differential hit PERFECT 12/12 (100.0%, 0 err), and standalone H08 cross-vendor union hit 12/12 (kappa=-0.125).",
+    "Sighted real_papers_40 re-run (RP40_v08, honestly tagged sighted on the identical fixed 5+2+33 forensic partition): explicit-only seed_stability_tolerance wiped out 4/4 Gemini 4 neural-network seed FPs (H08 clean-33 FP fell 7/33 -> 3/33 while lifting recall to 40/40 raw / 33/33 clean-disc / 0 err), and two-stage H08_confirm_H10 eliminated 100% of Gemini 4 clean FPs (7/33 -> 0/33 = 0.0%, CI [0.0%, 10.6%]) at 40/40 raw / 35/40 disc / 4/5 wild bugs / 0 err, while cutting Codex clean-33 FP by 60% (10/33 -> 4/33).",
+    "White-box H10 and differential H02 complementarity reached 8.9/10 Frontier: v0.8 cardinality rules eliminated Codex's h02 error (Codex H10 0 errors across all 3 banks: 11/12 disc / 0/12 FP on RP12B and 34/40 disc / 1/33 FP on RP40_v08; Gemini 4 H10 37/40 disc / 33/33 clean-disc / 1/33 FP; union 38/40 disc); live H02_differential reached 35/40 disc union on RP40_v08 (valid kappa 0.2213) and 12/12 disc on Gemini 4 RP12B.",
+    "Honest remaining engineering boundaries kept transparent: Codex standalone H08 stayed noisy on complex non-tabular contracts (10/33 clean FP on RP40_v08, 4/11 on RP12B; cut to 4/33 and 0/11 by H08_confirm_H10), Codex H02 hit script-assert crashes (7 err RP12B, 4 err RP40_v08; root cause fixed in differential.py v0.8 prompt post-audit for v0.9.0), verify_silent_fault precheck still runs serially outside bwrap, and ba04/ba05 in real12_blind are explicitly documented as AI-discovery benchmark evaluators rather than evolved solvers."
   ]
 }

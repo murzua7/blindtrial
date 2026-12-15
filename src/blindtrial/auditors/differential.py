@@ -133,6 +133,10 @@ _DIFFERENTIAL_SYSTEM_PROMPT_V08 = (
     identities only).
   * NEVER invent unstated boundary padding modes, unstated scale invariance when
     `is_scale_invariant` is false, or empty 0-row edge cases.
+  * NEVER use Python `assert` statements inside witness scripts: an `AssertionError` exits with
+    code 1 and aborts the witness as an error instead of returning exit 42 or exit 0. Compare
+    `target_val` against `ref_val` using an explicit `if` check, print one final JSON metrics line
+    to stdout, and call `sys.exit(42)` on violation or `sys.exit(0)` on pass.
 """
 )
 

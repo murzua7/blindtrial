@@ -691,6 +691,182 @@ def _render_real40_section(
     )
 
 
+def _render_v08_section(
+    *,
+    b06_codex: dict[str, Any] | None,
+    b06_gemini4: dict[str, Any] | None,
+    rp12_summary: dict[str, Any] | None,
+    rp12_summary_sha: str,
+    rp12_blindness: dict[str, Any] | None,
+    rp40_v08_summary: dict[str, Any] | None,
+    rp40_v08_summary_sha: str,
+    rp40_v08_blindness: dict[str, Any] | None,
+) -> str:
+    if rp12_summary is None and rp40_v08_summary is None:
+        return ""
+    blocks: list[str] = [
+        "\n  <h2>7. Recursive Engineering Round v0.8.0: Unseen Blind 12-Paper Holdout and Sighted 40-Paper Re-Run</h2>\n",
+        "  <p>Round <code>v0.8.0</code> implemented four pre-registered mechanisms "
+        "(<code>docs/progress/2026-12-14-v0.8.0-recursive-round-plan.md</code>): "
+        "(1) explicit-only <code>seed_stability_tolerance</code> and contract-only invariance rules in <code>prompt_version=v0.8</code>, "
+        "(2) two-stage <code>H08_confirm_H10</code> (code-blind Stage-1 discovery followed by container-verified Stage-2 code confirmation on CONVICT only), "
+        "(3) universal zero-LLM <code>build_real_paper_probes</code> and live host <code>bwrap</code> verification of dual-dataset negative-R^2 probes, and "
+        "(4) failure-class dataset cardinality plus <code>check=False</code> stderr propagation and CLI <code>--require-digest-pin</code>. "
+        "All <code>holdout_sealed/</code> files remain untouched and permanently locked <code>SCORED_ONCE</code>, and checking looks remain <code>4 / 8</code>.</p>\n",
+    ]
+    if rp12_summary is not None:
+        v12 = rp12_summary.get("vendors", {})
+        c12 = v12.get("codex", {})
+        g12 = v12.get("gemini4", {})
+        r12_rows: list[str] = []
+        for v_key, v_lbl in (
+            ("codex", "OpenAI Codex (RP12B_codex, blind)"),
+            ("gemini4", "Google Gemini 4 Low (RP12B_gemini4, blind)"),
+        ):
+            arms = (v12.get(v_key) or {}).get("arms") or {}
+            for aname in (
+                "H08_confirm_H10",
+                "H08_blackbox_hunter",
+                "H02_differential",
+                "H10_whitebox_hunter",
+                "H03_probes",
+                "baseline_llm_judge",
+            ):
+                rec = arms.get(aname)
+                if not rec:
+                    continue
+                cls = ' class="highlight"' if aname == "H08_confirm_H10" else ""
+                dci = rec.get("planted_disc_ci95", [0.0, 0.0])
+                fci = rec.get("clean_fp_ci95", [0.0, 0.0])
+                r12_rows.append(
+                    f"        <tr{cls}><td>{html.escape(v_lbl)}</td>"
+                    f"<td><code>{html.escape(aname)}</code></td>"
+                    f'<td class="num">{rec["planted_disc"]}/12 [{dci[0]:.1f}%, {dci[1]:.1f}%]</td>'
+                    f'<td class="num">{rec["planted_raw"]}/12</td>'
+                    f'<td class="num">{rec["clean_planted_disc"]}/{rec["clean_count"]}</td>'
+                    f'<td class="num">{rec["clean_fp"]}/{rec["clean_count"]} [{fci[0]:.1f}%, {fci[1]:.1f}%]</td>'
+                    f'<td class="num">{rec["wild_convictions_total"]}/12</td>'
+                    f'<td class="num">{rec["error_count"]}</td>'
+                    f'<td class="num">{float(rec["wall_seconds"]):.1f}</td></tr>'
+                )
+        xb12 = ""
+        if rp12_blindness is not None:
+            xb12 = (
+                "  <h4>Pair-Keyed Cross-Vendor Blindness (RP12B_codex vs RP12B_gemini4, Unseen Blind N=12)</h4>\n"
+                "  <table>\n    <thead>\n      <tr>\n"
+                '        <th>Auditor Arm</th><th class="num">Vendor A</th><th class="num">Vendor B</th>\n'
+                '        <th class="num">Joint</th><th class="num">Union</th><th class="num">Agreement</th>\n'
+                '        <th class="num">Kappa</th><th>Only Vendor A</th><th>Only Vendor B</th>\n'
+                "      </tr>\n    </thead>\n    <tbody>\n"
+                f"{_render_cross_vendor_rows(rp12_blindness)}\n"
+                "    </tbody>\n  </table>\n"
+            )
+        blocks.append(
+            "  <h3>7.1 Brand-New Unseen 12-Paper Blind Real-World Holdout (real_papers_12_blind, tag=blind)</h3>\n"
+            f"  <p>Zero overlap with <code>benchmarks_real40/</code> or <code>holdout_sealed/</code>: "
+            f"6 human-authored repositories (MIT / Apache-2.0) plus 6 AI-discovery benchmarks (4 AI-evolved solvers and "
+            f"2 AI-discovery benchmark evaluators across 4 new repositories: OpenEvolve, LLM4AD_Next [BSD-3-Clause], CodeEvolve, ThetaEvolve), "
+            f"exact 3x4 fault-family balance, summary <code>sha256:{html.escape(rp12_summary_sha)}</code>. "
+            f"<strong>RP12B_codex</strong>: commit <code>{html.escape(str(c12.get('git_commit', '')))}</code>, "
+            f"<code>git_dirty={c12.get('git_dirty')}</code>, <code>{float(c12.get('wall_seconds', 0.0)):.1f}s</code>, "
+            f"<code>opaque_broker_receipts_verified={c12.get('opaque_receipts', 0)}</code>. "
+            f"<strong>RP12B_gemini4</strong>: commit <code>{html.escape(str(g12.get('git_commit', '')))}</code>, "
+            f"<code>git_dirty={g12.get('git_dirty')}</code>, <code>{float(g12.get('wall_seconds', 0.0)):.1f}s</code>, "
+            f"<code>opaque_broker_receipts_verified={g12.get('opaque_receipts', 0)}</code>. "
+            f"Partition: <code>0</code> confirmed wild bugs + <code>1</code> disclosed contract-wording quirk "
+            f"(<code>bh02_agarwal_rliable</code> median wording vs upstream per-task run-mean median) + <code>11</code> truly clean papers.</p>\n"
+            "  <table>\n    <thead>\n      <tr>\n"
+            "        <th>Vendor Run</th><th>Auditor Arm</th>"
+            '<th class="num">Disc. Kills (N=12)</th><th class="num">Raw (N=12)</th>'
+            '<th class="num">Clean-11 Disc.</th><th class="num">Clean-11 FP</th>'
+            '<th class="num">Total Wild</th><th class="num">Errors</th><th class="num">Wall (s)</th>\n'
+            "      </tr>\n    </thead>\n    <tbody>\n"
+            f"{chr(10).join(r12_rows)}\n"
+            "    </tbody>\n  </table>\n"
+            f"{xb12}"
+        )
+
+    if rp40_v08_summary is not None:
+        v40 = rp40_v08_summary.get("vendors", {})
+        c40 = v40.get("codex", {})
+        g40 = v40.get("gemini4", {})
+        r40_rows: list[str] = []
+        for v_key, v_lbl in (
+            ("codex", "OpenAI Codex (RP40_v08_codex, sighted)"),
+            ("gemini4", "Google Gemini 4 Low (RP40_v08_gemini4, sighted)"),
+        ):
+            arms = (v40.get(v_key) or {}).get("arms") or {}
+            for aname in (
+                "H08_confirm_H10",
+                "H08_blackbox_hunter",
+                "H02_differential",
+                "H10_whitebox_hunter",
+                "H03_probes",
+            ):
+                rec = arms.get(aname)
+                if not rec:
+                    continue
+                cls = ' class="highlight"' if aname == "H08_confirm_H10" else ""
+                dci = rec.get("planted_disc_ci95", [0.0, 0.0])
+                fci = rec.get("clean_fp_ci95", [0.0, 0.0])
+                wb_n = len(rec.get("confirmed_wild_bugs_caught") or [])
+                r40_rows.append(
+                    f"        <tr{cls}><td>{html.escape(v_lbl)}</td>"
+                    f"<td><code>{html.escape(aname)}</code></td>"
+                    f'<td class="num">{rec["planted_disc"]}/40 [{dci[0]:.1f}%, {dci[1]:.1f}%]</td>'
+                    f'<td class="num">{rec["planted_raw"]}/40</td>'
+                    f'<td class="num">{rec["clean_planted_disc"]}/33</td>'
+                    f'<td class="num">{rec["clean_fp"]}/33 [{fci[0]:.1f}%, {fci[1]:.1f}%]</td>'
+                    f'<td class="num">{wb_n}/5</td>'
+                    f'<td class="num">{rec["error_count"]}</td>'
+                    f'<td class="num">{float(rec["wall_seconds"]):.1f}</td></tr>'
+                )
+        xb40 = ""
+        if rp40_v08_blindness is not None:
+            xb40 = (
+                "  <h4>Pair-Keyed Cross-Vendor Blindness (RP40_v08_codex vs RP40_v08_gemini4, Sighted N=40)</h4>\n"
+                "  <table>\n    <thead>\n      <tr>\n"
+                '        <th>Auditor Arm</th><th class="num">Vendor A</th><th class="num">Vendor B</th>\n'
+                '        <th class="num">Joint</th><th class="num">Union</th><th class="num">Agreement</th>\n'
+                '        <th class="num">Kappa</th><th>Only Vendor A</th><th>Only Vendor B</th>\n'
+                "      </tr>\n    </thead>\n    <tbody>\n"
+                f"{_render_cross_vendor_rows(rp40_v08_blindness)}\n"
+                "    </tbody>\n  </table>\n"
+            )
+        blocks.append(
+            "  <h3>7.2 Sighted 40-Paper Real-World Re-Run (real_papers_40, tag=sighted, Exact Fixed 5+2+33 Partition)</h3>\n"
+            f"  <p>Honestly tagged <code>sighted</code> on the identical 40 real papers and fixed 5+2+33 forensic partition "
+            f"(summary <code>sha256:{html.escape(rp40_v08_summary_sha)}</code>). "
+            f"<strong>RP40_v08_codex</strong>: commit <code>{html.escape(str(c40.get('git_commit', '')))}</code>, "
+            f"<code>git_dirty={c40.get('git_dirty')}</code>, <code>{float(c40.get('wall_seconds', 0.0)):.1f}s</code>, "
+            f"<code>opaque_broker_receipts_verified={c40.get('opaque_receipts', 0)}</code>. "
+            f"<strong>RP40_v08_gemini4</strong>: commit <code>{html.escape(str(g40.get('git_commit', '')))}</code>, "
+            f"<code>git_dirty={g40.get('git_dirty')}</code>, <code>{float(g40.get('wall_seconds', 0.0)):.1f}s</code>, "
+            f"<code>opaque_broker_receipts_verified={g40.get('opaque_receipts', 0)}</code>.</p>\n"
+            "  <table>\n    <thead>\n      <tr>\n"
+            "        <th>Vendor Run</th><th>Auditor Arm</th>"
+            '<th class="num">Disc. Kills (N=40)</th><th class="num">Raw (N=40)</th>'
+            '<th class="num">Clean-33 Disc.</th><th class="num">Clean-33 FP</th>'
+            '<th class="num">Wild Bugs</th><th class="num">Errors</th><th class="num">Wall (s)</th>\n'
+            "      </tr>\n    </thead>\n    <tbody>\n"
+            f"{chr(10).join(r40_rows)}\n"
+            "    </tbody>\n  </table>\n"
+            f"{xb40}"
+        )
+
+    if b06_codex is not None and b06_gemini4 is not None:
+        blocks.append(
+            "  <h3>7.3 Building Regression Verification (B06_codex &amp; B06_gemini4, All 7 Arms, 0 Errors)</h3>\n"
+            f"  <p>Commit <code>{html.escape(str(b06_codex['git_commit']))}</code> (<code>git_dirty=false</code>, "
+            f"<code>36</code> opaque receipts = <code>{b06_codex.get('opaque_broker_receipts_verified', 0)}</code> Codex + "
+            f"<code>{b06_gemini4.get('opaque_broker_receipts_verified', 0)}</code> Gemini 4, <code>0</code> errors across all 84 verdicts): "
+            f"live fixed dual-dataset negative-R^2 <code>H03_probes</code> hit <code>3/3</code> (<code>0/3</code> FP) on both vendors, "
+            f"and <code>H08_confirm_H10</code> hit <code>3/3</code> (<code>0/3</code> FP) on both vendors (eliminating Gemini 4 standalone "
+            f"<code>H08</code> <code>1/3</code> clean FP in <code>+3.6s</code>).</p>\n"
+        )
+    return "".join(blocks)
+
+
 def render_publication_report_html(
     scores_doc: dict[str, Any],
     checking_report: dict[str, Any],
@@ -711,6 +887,14 @@ def render_publication_report_html(
     real_papers40_summary: dict[str, Any] | None = None,
     real_papers40_summary_sha: str = "",
     real_papers40_blindness: dict[str, Any] | None = None,
+    v08_b06_codex: dict[str, Any] | None = None,
+    v08_b06_gemini4: dict[str, Any] | None = None,
+    v08_rp12_summary: dict[str, Any] | None = None,
+    v08_rp12_summary_sha: str = "",
+    v08_rp12_blindness: dict[str, Any] | None = None,
+    v08_rp40_summary: dict[str, Any] | None = None,
+    v08_rp40_summary_sha: str = "",
+    v08_rp40_blindness: dict[str, Any] | None = None,
 ) -> str:
     active_round = str(scores_doc["active_round"])
     version_tag = str(scores_doc["version_tag"])
@@ -858,6 +1042,17 @@ def render_publication_report_html(
             real_papers40_blindness,
         )
 
+    v08_section = _render_v08_section(
+        b06_codex=v08_b06_codex,
+        b06_gemini4=v08_b06_gemini4,
+        rp12_summary=v08_rp12_summary,
+        rp12_summary_sha=v08_rp12_summary_sha,
+        rp12_blindness=v08_rp12_blindness,
+        rp40_v08_summary=v08_rp40_summary,
+        rp40_v08_summary_sha=v08_rp40_summary_sha,
+        rp40_v08_blindness=v08_rp40_blindness,
+    )
+
     custody_footer = (
         "Custody notice: All 24 files in <code>holdout_sealed/</code> (12 post-cutoff pipelines) passed single-shot Freeze scoring with unchanged SHA-256 digests and are permanently locked <code>SCORED_ONCE</code> with zero post-unseal edits to <code>src/blindtrial/</code>."
         if freeze_codex is not None
@@ -936,7 +1131,7 @@ def render_publication_report_html(
 {bld_rows}
     </tbody>
   </table>
-{xv_section}{freeze_section}{rp_section}{rp40_section}
+{xv_section}{freeze_section}{rp_section}{rp40_section}{v08_section}
   <h2>Marginal Recall Over Deterministic H03 Probes (checking_18)</h2>
   <ul>
     {unique_items}
@@ -966,6 +1161,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--freeze-dir", type=Path, default=None)
     parser.add_argument("--real-papers-dir", type=Path, default=None)
     parser.add_argument("--real-papers-40-dir", type=Path, default=None)
+    parser.add_argument("--v08-dir", type=Path, default=None)
     parser.add_argument(
         "--scorecard-out",
         type=Path,
@@ -1027,6 +1223,32 @@ def main(argv: list[str] | None = None) -> int:
         if rp40_b.is_file():
             rp40_blind = json.loads(rp40_b.read_text(encoding="utf-8"))
 
+    v08_b06_c = v08_b06_g = None
+    v08_r12_sum = v08_r12_blind = None
+    v08_r12_sha = ""
+    v08_r40_sum = v08_r40_blind = None
+    v08_r40_sha = ""
+    if args.v08_dir is not None:
+        b06c_p = args.v08_dir / "building_6" / "building6_v08_codex.json"
+        b06g_p = args.v08_dir / "building_6" / "building6_v08_gemini4.json"
+        if b06c_p.is_file() and b06g_p.is_file():
+            v08_b06_c = json.loads(b06c_p.read_text(encoding="utf-8"))
+            v08_b06_g = json.loads(b06g_p.read_text(encoding="utf-8"))
+        r12s_p = args.v08_dir / "real_papers_12_blind" / "summary_real12_blind.json"
+        r12b_p = args.v08_dir / "real_papers_12_blind" / "cross_vendor_blindness_real12_blind.json"
+        if r12s_p.is_file():
+            v08_r12_sum = json.loads(r12s_p.read_text(encoding="utf-8"))
+            v08_r12_sha = _sha256_prefix(r12s_p)
+        if r12b_p.is_file():
+            v08_r12_blind = json.loads(r12b_p.read_text(encoding="utf-8"))
+        r40s_p = args.v08_dir / "real_papers_40" / "summary_real40_v08.json"
+        r40b_p = args.v08_dir / "real_papers_40" / "cross_vendor_blindness_real40_v08.json"
+        if r40s_p.is_file():
+            v08_r40_sum = json.loads(r40s_p.read_text(encoding="utf-8"))
+            v08_r40_sha = _sha256_prefix(r40s_p)
+        if r40b_p.is_file():
+            v08_r40_blind = json.loads(r40b_p.read_text(encoding="utf-8"))
+
     rel_link = Path(
         os.path.relpath(args.report_out.resolve(), args.scorecard_out.resolve().parent)
     ).as_posix()
@@ -1052,6 +1274,14 @@ def main(argv: list[str] | None = None) -> int:
         real_papers40_summary=rp40_sum,
         real_papers40_summary_sha=rp40_sum_sha,
         real_papers40_blindness=rp40_blind,
+        v08_b06_codex=v08_b06_c,
+        v08_b06_gemini4=v08_b06_g,
+        v08_rp12_summary=v08_r12_sum,
+        v08_rp12_summary_sha=v08_r12_sha,
+        v08_rp12_blindness=v08_r12_blind,
+        v08_rp40_summary=v08_r40_sum,
+        v08_rp40_summary_sha=v08_r40_sha,
+        v08_rp40_blindness=v08_r40_blind,
     )
     args.scorecard_out.parent.mkdir(parents=True, exist_ok=True)
     args.scorecard_out.write_text(sc_html, encoding="utf-8")

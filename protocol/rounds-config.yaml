@@ -8,8 +8,8 @@ project:
   track: "Code-Free Adversarial Scientific Code Auditing & Meta-Calibration"
   repo_path: "/home/matzua/Work/Repos/blindtrial"
   vault_outputs_dir: "/home/matzua/Work/Repos/knowledge-vault/outputs"
-  current_round: 5
-  version_tag_prefix: "v0.7.0"
+  current_round: 6
+  version_tag_prefix: "v0.8.0"
 
 compute:
   primary_host: "g14-linux-bwrap"

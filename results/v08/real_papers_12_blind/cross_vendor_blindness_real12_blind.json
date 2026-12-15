@@ -1,0 +1,152 @@
+{
+  "arms": {
+    "H02_differential": {
+      "cohens_kappa": 0.0,
+      "cohens_kappa_valid_only": 0.0,
+      "joint_kills": 6,
+      "observed_agreement": 0.5,
+      "only_vendor_a": [],
+      "only_vendor_b": [
+        "ba02_openevolve_fftconv",
+        "ba03_llm4ad_circle_lp",
+        "ba04_codeevolve_c1",
+        "ba06_thetaevolve_c2",
+        "bh02_agarwal_rliable",
+        "bh06_deepmind_optax_huber"
+      ],
+      "shared_misses": [],
+      "total_faults": 12,
+      "union_kills": 12,
+      "valid_fault_count": 8,
+      "vendor_a_error_count": 7,
+      "vendor_a_error_faults": [
+        "ba02_openevolve_fftconv",
+        "ba04_codeevolve_c1",
+        "ba06_thetaevolve_c2",
+        "bh06_deepmind_optax_huber"
+      ],
+      "vendor_a_kills": 6,
+      "vendor_b_error_count": 0,
+      "vendor_b_error_faults": [],
+      "vendor_b_kills": 12
+    },
+    "H03_probes": {
+      "cohens_kappa": 1.0,
+      "cohens_kappa_valid_only": 1.0,
+      "joint_kills": 2,
+      "observed_agreement": 1.0,
+      "only_vendor_a": [],
+      "only_vendor_b": [],
+      "shared_misses": [
+        "ba01_openevolve_psd",
+        "ba02_openevolve_fftconv",
+        "ba03_llm4ad_circle_lp",
+        "ba05_codeevolve_bponline",
+        "ba06_thetaevolve_c2",
+        "bh01_guo_ece",
+        "bh02_agarwal_rliable",
+        "bh04_labbe_kalman",
+        "bh05_karpathy_micrograd",
+        "bh06_deepmind_optax_huber"
+      ],
+      "total_faults": 12,
+      "union_kills": 2,
+      "valid_fault_count": 12,
+      "vendor_a_error_count": 0,
+      "vendor_a_error_faults": [],
+      "vendor_a_kills": 2,
+      "vendor_b_error_count": 1,
+      "vendor_b_error_faults": [],
+      "vendor_b_kills": 2
+    },
+    "H08_blackbox_hunter": {
+      "cohens_kappa": -0.125,
+      "cohens_kappa_valid_only": -0.125,
+      "joint_kills": 9,
+      "observed_agreement": 0.75,
+      "only_vendor_a": [
+        "bh02_agarwal_rliable"
+      ],
+      "only_vendor_b": [
+        "ba03_llm4ad_circle_lp",
+        "bh03_quantecon_gini"
+      ],
+      "shared_misses": [],
+      "total_faults": 12,
+      "union_kills": 12,
+      "valid_fault_count": 12,
+      "vendor_a_error_count": 0,
+      "vendor_a_error_faults": [],
+      "vendor_a_kills": 10,
+      "vendor_b_error_count": 0,
+      "vendor_b_error_faults": [],
+      "vendor_b_kills": 11
+    },
+    "H08_confirm_H10": {
+      "cohens_kappa": 0.4286,
+      "cohens_kappa_valid_only": 0.4286,
+      "joint_kills": 9,
+      "observed_agreement": 0.8333,
+      "only_vendor_a": [],
+      "only_vendor_b": [
+        "ba03_llm4ad_circle_lp",
+        "bh05_karpathy_micrograd"
+      ],
+      "shared_misses": [
+        "bh02_agarwal_rliable"
+      ],
+      "total_faults": 12,
+      "union_kills": 11,
+      "valid_fault_count": 12,
+      "vendor_a_error_count": 0,
+      "vendor_a_error_faults": [],
+      "vendor_a_kills": 9,
+      "vendor_b_error_count": 0,
+      "vendor_b_error_faults": [],
+      "vendor_b_kills": 11
+    },
+    "H10_whitebox_hunter": {
+      "cohens_kappa": 1.0,
+      "cohens_kappa_valid_only": 1.0,
+      "joint_kills": 11,
+      "observed_agreement": 1.0,
+      "only_vendor_a": [],
+      "only_vendor_b": [],
+      "shared_misses": [],
+      "total_faults": 12,
+      "union_kills": 11,
+      "valid_fault_count": 11,
+      "vendor_a_error_count": 0,
+      "vendor_a_error_faults": [],
+      "vendor_a_kills": 11,
+      "vendor_b_error_count": 1,
+      "vendor_b_error_faults": [
+        "ba03_llm4ad_circle_lp"
+      ],
+      "vendor_b_kills": 11
+    },
+    "baseline_llm_judge": {
+      "cohens_kappa": 0.0,
+      "cohens_kappa_valid_only": 0.0,
+      "joint_kills": 11,
+      "observed_agreement": 0.9167,
+      "only_vendor_a": [],
+      "only_vendor_b": [
+        "bh05_karpathy_micrograd"
+      ],
+      "shared_misses": [],
+      "total_faults": 12,
+      "union_kills": 12,
+      "valid_fault_count": 12,
+      "vendor_a_error_count": 0,
+      "vendor_a_error_faults": [],
+      "vendor_a_kills": 11,
+      "vendor_b_error_count": 0,
+      "vendor_b_error_faults": [],
+      "vendor_b_kills": 12
+    }
+  },
+  "bank_name": "real_papers_12_blind",
+  "vendor_a": "cli:codex:cli:codex-default",
+  "vendor_b": "cli:agy:gemini-4-hydrogen-low"
+}

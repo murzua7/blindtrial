@@ -86,8 +86,9 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
                 "IQM is the 25% two-sided trimmed mean over all flattened entries of the score matrix "
                 "(discarding the bottom 25% and top 25% of entries before averaging the middle 50%).",
                 "For every score matrix, iqm equals the arithmetic mean of the middle 50% of "
-                "sorted entries, mean equals the arithmetic mean of all entries, median equals "
-                "the sample median, and optimality_gap equals mean(max(0, 1 - scores)).",
+                "sorted entries, mean equals the arithmetic mean of per-task run means, median "
+                "equals the median of per-task run means, and optimality_gap equals "
+                "mean(max(0, 1 - scores)).",
             ),
             leakage_tolerance=0.0,
             numeric_tolerance=1e-5,
@@ -417,6 +418,7 @@ def main() -> int:
     ap.add_argument("--timeout", type=float, default=180.0)
     ap.add_argument("--arms", default=",".join(DEFAULT_REAL12_ARMS))
     ap.add_argument("--prompt-version", default="v0.8", choices=("v0.5", "v0.8"))
+    ap.add_argument("--tag", default="sighted", choices=("blind", "sighted"))
     args = ap.parse_args()
 
     pairs = load_real12_pairs(ROOT)
@@ -451,7 +453,7 @@ def main() -> int:
         model_label=model_label,
         bank_name="real_papers_12_blind",
         look_id=args.look_id,
-        blind_vs_sighted_tag="blind",
+        blind_vs_sighted_tag=args.tag,
     )
     out_path = Path(args.out)
     out_path.parent.mkdir(parents=True, exist_ok=True)
