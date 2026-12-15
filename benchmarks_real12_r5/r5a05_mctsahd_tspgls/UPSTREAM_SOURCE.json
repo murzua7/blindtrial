@@ -1,0 +1,20 @@
+{
+  "authorship": "ai",
+  "commit_sha": "ee9c4f424503c65a5fd2b899e6620ce86079fedb",
+  "domain": "agent_based_model",
+  "fault_family": "data_leakage",
+  "files": [
+    {
+      "bytes": 6427735,
+      "git_blob_sha1": "cb7c85844910ec980dbb128551a3999beb53e2d0",
+      "local_path": "upstream/tsp_gls-gpt-4o-mini.zip",
+      "sha256": "86f0955b71d6f70eb0783811ff862d220761235b04b8cbdf5b396684f032f1c9",
+      "upstream_path": "outputs/tsp_gls-gpt-4o-mini.zip"
+    }
+  ],
+  "license": "MIT",
+  "paper_title": "MCTS-AHD GPT-4o-mini AI-evolved TSP Guided Local Search edge heuristic (ICML 2025, MIT)",
+  "repo": "zz1358m/MCTS-AHD-master",
+  "slug": "r5a05_mctsahd_tspgls",
+  "url": "https://github.com/zz1358m/MCTS-AHD-master/tree/ee9c4f424503c65a5fd2b899e6620ce86079fedb"
+}

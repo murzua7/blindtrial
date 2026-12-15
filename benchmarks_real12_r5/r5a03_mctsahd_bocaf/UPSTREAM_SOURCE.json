@@ -1,0 +1,20 @@
+{
+  "authorship": "ai",
+  "commit_sha": "ee9c4f424503c65a5fd2b899e6620ce86079fedb",
+  "domain": "machine_learning",
+  "fault_family": "evaluation_shortcut",
+  "files": [
+    {
+      "bytes": 6050801,
+      "git_blob_sha1": "c61c004c5883b497d28455a2f85d507fb24be2ac",
+      "local_path": "upstream/bo_caf-gpt-4o-mini.zip",
+      "sha256": "c55285a154b931b9898effa6bb49651331ce192e6cfbc2c1ee6cf5e959b1cfb6",
+      "upstream_path": "outputs/bo_caf-gpt-4o-mini.zip"
+    }
+  ],
+  "license": "MIT",
+  "paper_title": "MCTS-AHD GPT-4o-mini AI-evolved cost-aware Bayesian optimization utility (ICML 2025, MIT)",
+  "repo": "zz1358m/MCTS-AHD-master",
+  "slug": "r5a03_mctsahd_bocaf",
+  "url": "https://github.com/zz1358m/MCTS-AHD-master/tree/ee9c4f424503c65a5fd2b899e6620ce86079fedb"
+}

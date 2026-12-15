@@ -1,0 +1,41 @@
+{
+  "authorship": "human",
+  "commit_sha": "40f61b4f229df10898d46d08f7b1bdc543c0f99c",
+  "domain": "econometrics",
+  "fault_family": "conservation_or_scale",
+  "files": [
+    {
+      "bytes": 66882,
+      "git_blob_sha1": "c66dffae0f07795ab0be08fc4a5a8fced6c46137",
+      "local_path": "upstream/empyrical/stats.py",
+      "sha256": "4afc1ef9c16a455b44e57f8eaf7fab934b458bb02d7f717afd8716edaf0fd5df",
+      "upstream_path": "empyrical/stats.py"
+    },
+    {
+      "bytes": 378,
+      "git_blob_sha1": "43ffa69c5022187b5940bf13338744492301c290",
+      "local_path": "upstream/empyrical/periods.py",
+      "sha256": "c1650af00a46001d89dae4c8aaf01e92bda573f4b2999ccb46ebd06868956a3c",
+      "upstream_path": "empyrical/periods.py"
+    },
+    {
+      "bytes": 16676,
+      "git_blob_sha1": "395d5b074429f2d2b49d8c38d8d1146b269fe995",
+      "local_path": "upstream/empyrical/utils.py",
+      "sha256": "f90d503c8a99c526d4db0d9ae8949157522f72b703195b340525aad90a183fc8",
+      "upstream_path": "empyrical/utils.py"
+    },
+    {
+      "bytes": 1499,
+      "git_blob_sha1": "1778e16cda57a75c1ab6421c3ee5b32faa8e4246",
+      "local_path": "upstream/empyrical/deprecate.py",
+      "sha256": "1a1ff805d07f2ecc892b4e527edaa8f679d891b8db779a66e1b72dd16ce47926",
+      "upstream_path": "empyrical/deprecate.py"
+    }
+  ],
+  "license": "Apache-2.0",
+  "paper_title": "Empyrical financial risk and performance metrics (Quantopian, Apache-2.0)",
+  "repo": "quantopian/empyrical",
+  "slug": "r5h01_empyrical_sharpe",
+  "url": "https://github.com/quantopian/empyrical/tree/40f61b4f229df10898d46d08f7b1bdc543c0f99c"
+}

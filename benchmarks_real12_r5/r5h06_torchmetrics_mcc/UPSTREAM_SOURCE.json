@@ -1,0 +1,20 @@
+{
+  "authorship": "human",
+  "commit_sha": "1802f1d2798181cb3deca1fb9c406e0c1dcd4b52",
+  "domain": "machine_learning",
+  "fault_family": "formula_or_lag",
+  "files": [
+    {
+      "bytes": 12683,
+      "git_blob_sha1": "4b412b0d7fd6b3e5aef85a453135a332e2b850d1",
+      "local_path": "upstream/matthews_corrcoef.py",
+      "sha256": "333a912e85394dee6788065ca29a0de452586e8f153854ec353ddfe2b1eb8090",
+      "upstream_path": "src/torchmetrics/functional/classification/matthews_corrcoef.py"
+    }
+  ],
+  "license": "Apache-2.0",
+  "paper_title": "Matthews Correlation Coefficient (TorchMetrics, Lightning AI, Apache-2.0)",
+  "repo": "Lightning-AI/torchmetrics",
+  "slug": "r5h06_torchmetrics_mcc",
+  "url": "https://github.com/Lightning-AI/torchmetrics/tree/1802f1d2798181cb3deca1fb9c406e0c1dcd4b52"
+}

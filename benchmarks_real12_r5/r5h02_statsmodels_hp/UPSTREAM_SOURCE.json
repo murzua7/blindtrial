@@ -1,0 +1,20 @@
+{
+  "authorship": "human",
+  "commit_sha": "fcf7f93bde78d9871dcbe1c8b9119e37becd6368",
+  "domain": "econometrics",
+  "fault_family": "data_leakage",
+  "files": [
+    {
+      "bytes": 6986,
+      "git_blob_sha1": "7f9201e081eb0b647a7a2526bca4e918d38a9f83",
+      "local_path": "upstream/hp_filter.py",
+      "sha256": "41ba2045f409eafa5abcab38954a476c13bd223642c1e8329a74593d7cd54403",
+      "upstream_path": "statsmodels/tsa/filters/hp_filter.py"
+    }
+  ],
+  "license": "BSD-3-Clause",
+  "paper_title": "One-sided causal Hodrick-Prescott macroeconomic filter (Statsmodels, BSD-3-Clause)",
+  "repo": "statsmodels/statsmodels",
+  "slug": "r5h02_statsmodels_hp",
+  "url": "https://github.com/statsmodels/statsmodels/tree/fcf7f93bde78d9871dcbe1c8b9119e37becd6368"
+}

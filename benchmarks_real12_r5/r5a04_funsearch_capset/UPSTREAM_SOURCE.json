@@ -1,0 +1,20 @@
+{
+  "authorship": "ai",
+  "commit_sha": "cc53f274237d7ab05c19df939edbc1f9616a7c19",
+  "domain": "agent_based_model",
+  "fault_family": "evaluation_shortcut",
+  "files": [
+    {
+      "bytes": 17080,
+      "git_blob_sha1": "51b093ffda84bf0664d3c08af7605213e0e05c13",
+      "local_path": "upstream/cap_set.ipynb",
+      "sha256": "f97f6f6ec331e5809ca4d40205224d2c5c613687d4f65316ecc2dd04a1724203",
+      "upstream_path": "cap_set/cap_set.ipynb"
+    }
+  ],
+  "license": "Apache-2.0",
+  "paper_title": "FunSearch AI-discovered Cap Set priority heuristic (Romera-Paredes et al., Nature 2024, Apache-2.0)",
+  "repo": "google-deepmind/funsearch",
+  "slug": "r5a04_funsearch_capset",
+  "url": "https://github.com/google-deepmind/funsearch/tree/cc53f274237d7ab05c19df939edbc1f9616a7c19"
+}

@@ -1,0 +1,118 @@
+{
+  "authorship": "human",
+  "commit_sha": "42f5d498677ceca311d56bcd0a65e37dafa5ddf6",
+  "domain": "agent_based_model",
+  "fault_family": "conservation_or_scale",
+  "files": [
+    {
+      "bytes": 1080,
+      "git_blob_sha1": "4b63c846b4b22d1aae800fb6ea9d853dce6ab384",
+      "local_path": "upstream/agentpy/__init__.py",
+      "sha256": "c9195c19898da903b7953e0fd52e1a21f1cecf6385c4f42f35567040d2804724",
+      "upstream_path": "agentpy/__init__.py"
+    },
+    {
+      "bytes": 785,
+      "git_blob_sha1": "207f75b16d15245fca659f14a7be86a78750bbed",
+      "local_path": "upstream/agentpy/agent.py",
+      "sha256": "a26d6823394f573f7e56a06c478362b7fea3a5c5ab2d3006636ee71b27e8e2df",
+      "upstream_path": "agentpy/agent.py"
+    },
+    {
+      "bytes": 20983,
+      "git_blob_sha1": "8e3473971df55e9cc15723d1048fb6cd4e09aec8",
+      "local_path": "upstream/agentpy/datadict.py",
+      "sha256": "8edeac40e8d633bb955a60e87f8c4780f8322b4a636a913b1839e214044db3a4",
+      "upstream_path": "agentpy/datadict.py"
+    },
+    {
+      "bytes": 3699,
+      "git_blob_sha1": "583367d98cf20d9032cfe24a93a55ab908fa6746",
+      "local_path": "upstream/agentpy/examples.py",
+      "sha256": "78e8f505be5494b25258da133a55b9503f9c037f6a3be30c75d6c10c84579f3b",
+      "upstream_path": "agentpy/examples.py"
+    },
+    {
+      "bytes": 11771,
+      "git_blob_sha1": "c77c256f55ddeafb1e34a4cab97472100792233d",
+      "local_path": "upstream/agentpy/experiment.py",
+      "sha256": "acfcec87c599fc57e5aaf2d8ece7843d04cc2b8b4a8aad20e3a5d6aa3162e7da",
+      "upstream_path": "agentpy/experiment.py"
+    },
+    {
+      "bytes": 15816,
+      "git_blob_sha1": "0089e2167357cb6946ad9c60e07653059ab7d8ea",
+      "local_path": "upstream/agentpy/grid.py",
+      "sha256": "52977c30edf5ec9975955877c2ac502c341320414b0a229e0aba2307297ba1d1",
+      "upstream_path": "agentpy/grid.py"
+    },
+    {
+      "bytes": 16900,
+      "git_blob_sha1": "b3643ce00063453c39a778c4431214730130b4aa",
+      "local_path": "upstream/agentpy/model.py",
+      "sha256": "0a54ba222a4c891e8cbe7422e022523de5b45f405eee9c2479f7f3644ae7e4ad",
+      "upstream_path": "agentpy/model.py"
+    },
+    {
+      "bytes": 5351,
+      "git_blob_sha1": "2d5f27de233df02079ed8a81981f2d94a78492cd",
+      "local_path": "upstream/agentpy/network.py",
+      "sha256": "9dad475e887d9153d9389669171936a2cc6696b4b32e37b3fdd46cb2315ca556",
+      "upstream_path": "agentpy/network.py"
+    },
+    {
+      "bytes": 4923,
+      "git_blob_sha1": "b0d13c93de69e1e5511fea5045739db509c0a4f6",
+      "local_path": "upstream/agentpy/objects.py",
+      "sha256": "db11322a62594bba97bfa2a2f182599703720099b219970dc2d6c6799bd78405",
+      "upstream_path": "agentpy/objects.py"
+    },
+    {
+      "bytes": 8536,
+      "git_blob_sha1": "c913dc3b3ed97a9662575d2f52701a13e53f61e9",
+      "local_path": "upstream/agentpy/sample.py",
+      "sha256": "8b2265bf69e6585f01e0c309fafc8042c769edf7c999921708a8849d3d258cc0",
+      "upstream_path": "agentpy/sample.py"
+    },
+    {
+      "bytes": 18262,
+      "git_blob_sha1": "5381f1844d014ad33d0971fc417ecda57f921168",
+      "local_path": "upstream/agentpy/sequences.py",
+      "sha256": "85c4ea8459159ee103832e2bc4e63bb936e48dee168f0cf94158a1bec6720338",
+      "upstream_path": "agentpy/sequences.py"
+    },
+    {
+      "bytes": 7575,
+      "git_blob_sha1": "1d0dc6a71cfcda294a7afa476691264050167f10",
+      "local_path": "upstream/agentpy/space.py",
+      "sha256": "75ef4386c835c90f9ee90a98867e08f31b0a54534ba4422b8b536c4732c44f67",
+      "upstream_path": "agentpy/space.py"
+    },
+    {
+      "bytes": 3846,
+      "git_blob_sha1": "3dca7e2a093248ec6e2bd46e27615a827c5fc334",
+      "local_path": "upstream/agentpy/tools.py",
+      "sha256": "bba527e494deeffbbe8bf46fbe2253433199e581615fcce8e3f84cc419f9b76d",
+      "upstream_path": "agentpy/tools.py"
+    },
+    {
+      "bytes": 185,
+      "git_blob_sha1": "6d88ffab575a0b0ef7bfdfafcb56f3290f404ff5",
+      "local_path": "upstream/agentpy/version.py",
+      "sha256": "e01e91eb31739303445c1529b4e38b434b9e9a3abe25046389851a07c9b6f3db",
+      "upstream_path": "agentpy/version.py"
+    },
+    {
+      "bytes": 5295,
+      "git_blob_sha1": "c864eebcaedca60c1ade446ccb9f2c45ee88dfac",
+      "local_path": "upstream/agentpy/visualization.py",
+      "sha256": "546a532d306ebcaf26920696196f327422c5c68da350aac0636134962acd65bc",
+      "upstream_path": "agentpy/visualization.py"
+    }
+  ],
+  "license": "BSD-3-Clause",
+  "paper_title": "AgentPy Boltzmann Wealth Transfer Agent-Based Model (Foramitti, JOSS 2021, BSD-3-Clause)",
+  "repo": "jofmi/agentpy",
+  "slug": "r5h05_agentpy_wealth",
+  "url": "https://github.com/jofmi/agentpy/tree/42f5d498677ceca311d56bcd0a65e37dafa5ddf6"
+}

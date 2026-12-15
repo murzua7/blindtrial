@@ -1,0 +1,27 @@
+{
+  "authorship": "human",
+  "commit_sha": "6300e8f30def996f99a00663d679fab14f6d0ba9",
+  "domain": "econometrics",
+  "fault_family": "formula_or_lag",
+  "files": [
+    {
+      "bytes": 3228,
+      "git_blob_sha1": "1a75923bae0f83f4447c57a97f395736860d0666",
+      "local_path": "upstream/alphagen/utils/correlation.py",
+      "sha256": "94327fb4e53da501fc8ddf288228688fd3bd7f2d9da820783530a951dd8db773",
+      "upstream_path": "AlphaForge/alphagen/utils/correlation.py"
+    },
+    {
+      "bytes": 1026,
+      "git_blob_sha1": "d5a255fe97a51e0bfbd48c891237762a3d20e902",
+      "local_path": "upstream/alphagen/utils/pytorch_utils.py",
+      "sha256": "8192aec8389a38e725c512a9974c0ee9711be182258804c00dd204e03a23ae5f",
+      "upstream_path": "AlphaForge/alphagen/utils/pytorch_utils.py"
+    }
+  ],
+  "license": "MIT",
+  "paper_title": "Cross-sectional Pearson IC and Spearman Rank IC (AlphaEval, arXiv:2508.13174, MIT)",
+  "repo": "dhj74/AlphaEval",
+  "slug": "r5h04_alphaeval_rankic",
+  "url": "https://github.com/dhj74/AlphaEval/tree/6300e8f30def996f99a00663d679fab14f6d0ba9"
+}

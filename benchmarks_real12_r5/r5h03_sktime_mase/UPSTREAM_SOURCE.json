@@ -1,0 +1,41 @@
+{
+  "authorship": "human",
+  "commit_sha": "f377ce28042bf30271d1e6137782ec269a28a071",
+  "domain": "econometrics",
+  "fault_family": "evaluation_shortcut",
+  "files": [
+    {
+      "bytes": 113076,
+      "git_blob_sha1": "a305b5d0930c20386b824e12e7e6ea97de504c29",
+      "local_path": "upstream/sktime/performance_metrics/forecasting/_functions.py",
+      "sha256": "1fbecd205a72ad92320e0b114f652af0655783d8382297f9efdba42a037510ea",
+      "upstream_path": "sktime/performance_metrics/forecasting/_functions.py"
+    },
+    {
+      "bytes": 1283,
+      "git_blob_sha1": "6ff63fc65aa33cd5f21f99c91914d264f5d66902",
+      "local_path": "upstream/sktime/performance_metrics/forecasting/_coerce.py",
+      "sha256": "def5c3d7b932c9ad83adce4f80ed675593ca8b3748ccbb7f0e3fe92be664f4f2",
+      "upstream_path": "sktime/performance_metrics/forecasting/_coerce.py"
+    },
+    {
+      "bytes": 4284,
+      "git_blob_sha1": "5cf38a75b9bf78bb2e7bf134042aee731f2ae900",
+      "local_path": "upstream/sktime/performance_metrics/forecasting/_common.py",
+      "sha256": "2795b900e19a6c490ba76e8184ba7ea1a7ba2bfef35b9bdb9a02e443a535e755",
+      "upstream_path": "sktime/performance_metrics/forecasting/_common.py"
+    },
+    {
+      "bytes": 6096,
+      "git_blob_sha1": "df026937446994b7585b4d26c3d8679e59a8a91d",
+      "local_path": "upstream/sktime/utils/stats.py",
+      "sha256": "54ba5cd858c16c2ef94ec682d28cb62a17548668ed8a4eb430125c18a051ba33",
+      "upstream_path": "sktime/utils/stats.py"
+    }
+  ],
+  "license": "BSD-3-Clause",
+  "paper_title": "Mean Absolute Scaled Error (MASE) forecasting metric (sktime, BSD-3-Clause)",
+  "repo": "sktime/sktime",
+  "slug": "r5h03_sktime_mase",
+  "url": "https://github.com/sktime/sktime/tree/f377ce28042bf30271d1e6137782ec269a28a071"
+}

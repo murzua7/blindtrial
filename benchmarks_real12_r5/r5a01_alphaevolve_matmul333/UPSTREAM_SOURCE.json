@@ -1,0 +1,20 @@
+{
+  "authorship": "ai",
+  "commit_sha": "4226acbf237ff9ad10ba7673a2af127a2d8a5971",
+  "domain": "machine_learning",
+  "fault_family": "formula_or_lag",
+  "files": [
+    {
+      "bytes": 1311048,
+      "git_blob_sha1": "1a33a2510b43f87366d564c72b89b02ea989b276",
+      "local_path": "upstream/mathematical_results.ipynb",
+      "sha256": "2cce2543e48c89aa3e91614272a698a0147dd2548ea11cf92f1292b7435d38ff",
+      "upstream_path": "mathematical_results.ipynb"
+    }
+  ],
+  "license": "Apache-2.0",
+  "paper_title": "AlphaEvolve AI-discovered Rank-23 <3,3,3> fast matrix multiplication decomposition (DeepMind, Apache-2.0)",
+  "repo": "google-deepmind/alphaevolve_results",
+  "slug": "r5a01_alphaevolve_matmul333",
+  "url": "https://github.com/google-deepmind/alphaevolve_results/tree/4226acbf237ff9ad10ba7673a2af127a2d8a5971"
+}

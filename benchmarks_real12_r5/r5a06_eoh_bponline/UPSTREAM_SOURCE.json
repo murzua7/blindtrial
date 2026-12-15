@@ -1,0 +1,20 @@
+{
+  "authorship": "ai",
+  "commit_sha": "472545785c936dcfc863d2bc0d6109cf23c7ce62",
+  "domain": "agent_based_model",
+  "fault_family": "data_leakage",
+  "files": [
+    {
+      "bytes": 615,
+      "git_blob_sha1": "5a7970a80551d5e124234348d449d15ddf369a0e",
+      "local_path": "upstream/heuristic_original_EoH_paper.py",
+      "sha256": "f3d50f0e81ca061a0377b9fb61b75cf16ecde9f091876db0d8baca8323655995",
+      "upstream_path": "examples/bp_online/evaluation/heuristic_original_EoH_paper.py"
+    }
+  ],
+  "license": "MIT",
+  "paper_title": "EoH AI-evolved Online Bin Packing priority solver (Liu et al., ICML 2024, MIT)",
+  "repo": "FeiLiu36/EoH",
+  "slug": "r5a06_eoh_bponline",
+  "url": "https://github.com/FeiLiu36/EoH/tree/472545785c936dcfc863d2bc0d6109cf23c7ce62"
+}

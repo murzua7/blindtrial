@@ -37,6 +37,9 @@ select = ["E", "F", "I", "W", "UP", "B"]
 "tools/build_real12_blind.py" = ["E501"]
 "tools/run_real12_blind.py" = ["E501"]
 "tools/analyze_v08.py" = ["E501"]
+"tools/build_real12_r5.py" = ["E501"]
+"tools/run_real12_r5.py" = ["E501"]
+"tools/analyze_v09.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.12"

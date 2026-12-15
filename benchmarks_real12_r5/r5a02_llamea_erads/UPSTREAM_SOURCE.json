@@ -1,0 +1,20 @@
+{
+  "authorship": "ai",
+  "commit_sha": "bfbd0e11e5f7d4919ca0449835fb6d18dd09db54",
+  "domain": "machine_learning",
+  "fault_family": "conservation_or_scale",
+  "files": [
+    {
+      "bytes": 3454,
+      "git_blob_sha1": "18497a0d2069280a8fe63f022bc5feda5a972030",
+      "local_path": "upstream/ERADS_QuantumFluxUltraRefined.py",
+      "sha256": "9c28f3f25e2630c78c98ef148c1a0879263cfa62edb1f1d6abb06a87083ff439",
+      "upstream_path": "llamea/bbobalgs/ERADS_QuantumFluxUltraRefined.py"
+    }
+  ],
+  "license": "MIT",
+  "paper_title": "LLaMEA AI-evolved ERADS_QuantumFluxUltraRefined continuous optimizer (van Stein & Back, IEEE TEVC, MIT)",
+  "repo": "XAI-liacs/LLaMEA",
+  "slug": "r5a02_llamea_erads",
+  "url": "https://github.com/XAI-liacs/LLaMEA/tree/bfbd0e11e5f7d4919ca0449835fb6d18dd09db54"
+}
