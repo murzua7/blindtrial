@@ -702,18 +702,21 @@ def test_bwrap_extra_ro_binds_rejects_broad_roots_and_preserves_venv_symlink(
 
 
 def test_v09_bwrap_blocks_home_local_root_allows_deep_uv_and_broker_receipt_zero_rc_only(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """v0.9.0 Seat 1 hardening: ~/.local blocked as mount root, broker strips <frozen runpy>
     and refuses to count failed target runs as valid execution receipts."""
     from blindtrial.sandbox import _is_safe_extra_ro_bind, run_target_script_isolated
 
-    home = Path.home().resolve()
-    assert _is_safe_extra_ro_bind(home / ".local") is False
-    assert _is_safe_extra_ro_bind(home / ".config") is False
-    assert _is_safe_extra_ro_bind(home / ".cache") is False
-    assert _is_safe_extra_ro_bind(home / ".ssh") is False
-    assert _is_safe_extra_ro_bind(home / ".local" / "share" / "uv" / "python") is True
+    fake_home = (tmp_path / "fake_home").resolve()
+    for rel_sub in (".local/share/uv/python", ".config", ".cache", ".ssh"):
+        (fake_home / rel_sub).mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: fake_home))
+    assert _is_safe_extra_ro_bind(fake_home / ".local") is False
+    assert _is_safe_extra_ro_bind(fake_home / ".config") is False
+    assert _is_safe_extra_ro_bind(fake_home / ".cache") is False
+    assert _is_safe_extra_ro_bind(fake_home / ".ssh") is False
+    assert _is_safe_extra_ro_bind(fake_home / ".local" / "share" / "uv" / "python") is True
 
     # Broker receipt only increments on rc==0, and strips <frozen runpy> boilerplate from stderr
     fail_repo = tmp_path / "fail_repo"
