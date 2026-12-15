@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+title: "BlindTrial: Container-Verified Black-Box Auditing for Scientific Code"
+message: "If you use BlindTrial in your research, please cite this software using the metadata below."
+type: software
+authors:
+  - family-names: Urzua
+    given-names: Matias
+    affiliation: "University of Oxford"
+repository-code: "https://github.com/murzua7/blindtrial"
+url: "https://github.com/murzua7/blindtrial"
+license: MIT
+version: "1.0.0"
+date-released: "2026-12-15"
+keywords:
+  - scientific-computing
+  - code-auditing
+  - verification
+  - reproducibility
+  - sandboxing
+  - agent-evaluation
+abstract: >
+  BlindTrial audits scientific code inside read-only, network-isolated Linux
+  containers (bubblewrap or Docker) by requiring every bug report to be proven
+  by a standalone, double-replayed failing witness script rather than a
+  subjective language model review. It pairs zero-token deterministic
+  perturbation probes with a two-stage code-blind hunter and source-code
+  confirmation gate plus a cross-paradigm differential oracle.

@@ -4,13 +4,32 @@ build-backend = "hatchling.build"
 
 [project]
 name = "blindtrial"
-version = "0.9.0"
+version = "1.0.0"
 description = "Auditing agent-written scientific code without reading code: deterministic isolated witnesses, causal-collapse probes, and pipeline-level semantic fault calibration."
 readme = "README.md"
+license = { text = "MIT" }
 requires-python = ">=3.12"
 authors = [{ name = "Matias Urzua" }]
 keywords = ["scientific-computing", "verification", "code-auditing", "reproducibility"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Software Development :: Testing",
+]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/murzua7/blindtrial"
+Repository = "https://github.com/murzua7/blindtrial"
+Issues = "https://github.com/murzua7/blindtrial/issues"
+Documentation = "https://github.com/murzua7/blindtrial/blob/main/docs/adoption-guide.md"
 
 [project.optional-dependencies]
 benchmark = ["numpy>=1.26"]
@@ -40,6 +59,9 @@ select = ["E", "F", "I", "W", "UP", "B"]
 "tools/build_real12_r5.py" = ["E501"]
 "tools/run_real12_r5.py" = ["E501"]
 "tools/analyze_v09.py" = ["E501"]
+"tools/build_real12_r6.py" = ["E501"]
+"tools/run_real12_r6.py" = ["E501"]
+"tools/analyze_v10.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.12"

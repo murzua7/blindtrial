@@ -259,6 +259,7 @@ class SingleRepoAuditReport:
     summary: str = ""
     lint_findings: tuple[LintFinding, ...] = ()
     stage_history: tuple[str, ...] = ()
+    overturned_witness_names: tuple[str, ...] = ()
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), indent=2, sort_keys=True, allow_nan=False) + "\n"
@@ -922,6 +923,7 @@ def audit_repository(
     all_verdicts: list[ReplayVerdict] = []
     stages_run: list[str] = []
     stage_history: list[str] = []
+    overturned_witness_names: list[str] = []
     total_in = 0
     total_out = 0
     overall = VerdictStatus.PASS
@@ -982,13 +984,17 @@ def audit_repository(
                 docker_image=docker_image,
                 require_digest_pin=require_digest_pin,
                 fail_loud_on_zero_valid_probes=True,
-                prompt_version="v0.9",
+                prompt_version="v1.0",
                 already_passed_probes=passed_h03,
             )
             total_in += out_h08.input_tokens
             total_out += out_h08.output_tokens
             if out_h08.executed_verdicts:
                 all_verdicts.extend(out_h08.executed_verdicts)
+                if out_h08.status == VerdictStatus.PASS:
+                    for ev in out_h08.executed_verdicts:
+                        if ev.status == VerdictStatus.CONVICT:
+                            overturned_witness_names.append(ev.witness_name)
             elif out_h08.convicting_verdict is not None:
                 all_verdicts.append(out_h08.convicting_verdict)
             stage_history.extend(f"[H08_confirm_H10] {line}" for line in out_h08.history)
@@ -1021,7 +1027,7 @@ def audit_repository(
                 docker_image=docker_image,
                 require_digest_pin=require_digest_pin,
                 fail_loud_on_zero_valid_probes=True,
-                prompt_version="v0.9",
+                prompt_version="v1.0",
             )
             total_in += out_h02.input_tokens
             total_out += out_h02.output_tokens
@@ -1077,6 +1083,7 @@ def audit_repository(
         summary=summary,
         lint_findings=lint_findings,
         stage_history=tuple(stage_history),
+        overturned_witness_names=tuple(overturned_witness_names),
     )
 
 
@@ -1084,14 +1091,18 @@ def render_audit_report_html(report: SingleRepoAuditReport) -> str:
     """Render a clean, self-contained HTML certificate report for one audited repository."""
     st = report.overall_status.value.upper()
     badge_bg = "#1e8449" if st == "PASS" else ("#b03a2e" if st == "CONVICT" else "#b7950b")
+    overturned_set = set(report.overturned_witness_names)
     rows: list[str] = []
     for v in report.certificate.verdicts:
         m_str = ", ".join(f"{k}={val:.6g}" for k, val in sorted(v.metrics.items())[:6]) or "none"
+        status_label = v.status.value.upper()
+        if v.status == VerdictStatus.CONVICT and v.witness_name in overturned_set:
+            status_label = "CONVICT (overturned by Stage 2)"
         rows.append(
             "<tr>"
             f"<td><code>{html.escape(v.witness_name)}</code></td>"
             f"<td>{html.escape(v.failure_class.value)}</td>"
-            f"<td><strong>{html.escape(v.status.value.upper())}</strong></td>"
+            f"<td><strong>{html.escape(status_label)}</strong></td>"
             f"<td>{v.reproducible_double_replay}</td>"
             f"<td>{v.target_invocations if v.target_invocations is not None else 'n/a'}</td>"
             f"<td><code>{html.escape(m_str)}</code></td>"

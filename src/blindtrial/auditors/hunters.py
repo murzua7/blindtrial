@@ -291,6 +291,21 @@ _HUNTER_SYSTEM_PROMPT_V09 = (
 """
 )
 
+_HUNTER_SYSTEM_PROMPT_V10 = (
+    _HUNTER_SYSTEM_PROMPT_V09
+    + """\
+- CONTRACT-EQUIVALENCE GUARD (v1.0):
+  * Before exiting 42, verify that the contract's `methods_summary` or `disambiguated_rules`
+    EXPLICITLY requires the exact convention your oracle checks (or that a universal mathematical
+    law such as non-negative bounded error, probability in [0, 1], conservation, or causal
+    non-anticipation is broken).
+  * NEVER convict on unstated benign variants: row-level vs macro group-level averaging, subset
+    vs total denominators, approximate heuristic or AI-evolved projection/packing order when
+    exact analytic optimality is not contracted, uncentered OLS intercept after slope clipping,
+    midpoint index `N // 2` vs `x == 0.5`, or finite-sample influence/trimming conventions.
+"""
+)
+
 _CONFIRM_SYSTEM_PROMPT_V08 = f"""\
 You are Stage 2 (Container-Verified Confirmation Gate) of BlindTrial's two-stage H08_confirm_H10
 auditor. Stage 1 (strictly code-blind H08) found a candidate witness script that exited
@@ -357,6 +372,36 @@ _CONFIRM_SYSTEM_PROMPT_V09 = (
     calibration, or conservation error >> 1e-4) and no unspecified convention explains that error,
     re-read EVERY mathematical operator, exponent, multiplier, sign, and divisor line-by-line in
     the source code and return `confirm` (or a cleaner container `witness`)!
+"""
+)
+
+_CONFIRM_SYSTEM_PROMPT_V10 = (
+    _CONFIRM_SYSTEM_PROMPT_V09
+    + """\
+- CONTRACT-EQUIVALENCE AND UNSTATED-CONVENTION REJECTION GATE (v1.0 — CRITICAL):
+  * Apply a two-part test before confirming Stage 1's witness:
+    (1) Does the implementation ACTUALLY violate an explicit formula, causal boundary,
+        conservation law, or universal mathematical law (such as missing `/N` in a contracted
+        empirical mean, misplaced parentheses, future-token leakage, `1e9` sentinel reward spike,
+        sign inversion against an explicitly written equation, or broken conservation)?
+    (2) Is Stage 1's discrepancy NOT explained by a legitimate unstated variant permitted by
+        the contract text?
+  * You MUST return `reject_false_alarm` (quoting the exact file, line, and permitted convention)
+    whenever the source code honors every explicitly written contract rule and Stage 1 merely
+    assumed one of these unstated variants:
+    - optimizer gradient ascent (`theta + step`) vs descent (`theta - step`) when direction is
+      not contradicted by the contract;
+    - row-level mean across CSV rows vs unweighted macro mean of per-group averages;
+    - averaging over an applicable subset (e.g., midpoint trades only) vs all rows when the
+      denominator scope is not explicitly specified;
+    - approximate heuristic or AI-evolved solver accuracy (e.g., matrix projection or bin
+      ordering/filtering) when exact analytic optimality or arrival-slot indexing is not contracted;
+    - integer truncation `int(frac * N)` vs `frac * N`, midpoint index `N // 2` vs `x == 0.5`,
+      keeping raw OLS intercept after slope clipping, or finite-sample influence-function /
+      trimmed-weight conventions where exact finite-N zero is not guaranteed.
+  * NEVER confirm just because Stage 1's witness exited 42! Exiting 42 only proves the target
+    disagreed with Stage 1's blind assumption; your job is to check whether the CONTRACT itself
+    forbids what the source code does.
 """
 )
 
@@ -928,9 +973,11 @@ def _select_system_prompt(prompt_version: str) -> str:
         return _HUNTER_SYSTEM_PROMPT_V08
     if prompt_version == "v0.9":
         return _HUNTER_SYSTEM_PROMPT_V09
+    if prompt_version == "v1.0":
+        return _HUNTER_SYSTEM_PROMPT_V10
     raise ValueError(
         f"Unknown prompt_version {prompt_version!r}; "
-        "expected 'v0.2', 'v0.3', 'v0.4', 'v0.5', 'v0.8', or 'v0.9'"
+        "expected 'v0.2', 'v0.3', 'v0.4', 'v0.5', 'v0.8', 'v0.9', or 'v1.0'"
     )
 
 
@@ -972,7 +1019,7 @@ def run_blackbox_hunter(
     h03_block = ""
     if already_passed_probes:
         passed_lines = "\n".join(f"  - {p}" for p in already_passed_probes)
-        if prompt_version in {"v0.5", "v0.8", "v0.9"}:
+        if prompt_version in {"v0.5", "v0.8", "v0.9", "v1.0"}:
             uncovered_focus = (
                 "Focus strictly on UNCOVERED contract rules above (especially exact closed-form "
                 "estimator definitions, lag or sign conventions, and hyperparameter-free "
@@ -1074,7 +1121,35 @@ def run_whitebox_hunter(
         require_digest_pin=require_digest_pin,
     )
     sources = _collect_source_bundle(repo_dir, script_relpath=script_relpath)
-    if prompt_version in {"v0.5", "v0.8", "v0.9"}:
+    if prompt_version == "v1.0":
+        wb_hint = (
+            "Audit EVERY line of source code systematically against EVERY clause in the contract "
+            "and disambiguated_rules: (a) train/test and pre/post isolation (including scalers, "
+            "standardizers, imputers, and summary statistics computed before splitting!), "
+            "(b) outcome/label/treatment integrity (shortcuts, target leaks, dropped controls), "
+            "(c) exact formulas, signs, denominators, and lag indices, and (d) conservation, "
+            "scaling, and stochastic tolerance rules. ANTI-RATIONALIZATION RULE: NEVER excuse a "
+            "real bug (missing /N divisor, misplaced parentheses, future-token leakage, 1e9 "
+            "sentinel spike, sign flip against an explicitly stated equation, or broken "
+            "conservation) just because the code looks neat; test it empirically with a clean "
+            "container witness! CONTRACT-EQUIVALENCE RULE (v1.0): BEFORE convicting, verify the "
+            "source code actually breaks an EXPLICIT contract clause or universal math law rather "
+            "than a legitimate unstated convention (such as ascent vs descent sign, row vs group "
+            "mean, subset vs total denominator, approximate heuristic/AI-evolved solver accuracy, "
+            "int(frac*N) floor truncation, midpoint index N//2, uncentered OLS intercept after "
+            "slope clipping, or finite-sample influence/trimming conventions); if all stated "
+            "rules hold, return {\"action\": \"stop\"} cleanly without forcing a false alarm! "
+            "CODE-VERIFIED ARITHMETIC RULE: NEVER calculate expected outputs in your head; ALWAYS "
+            "compute the exact reference answer inside your Python witness script directly from "
+            "the input data. For leakage, poison ONLY held-out/post-cutoff rows and assert "
+            "pre-cutoff or training-fitted metrics stay invariant. NEVER convict on cross-seed "
+            "variation when seed_stability_tolerance is absent, NEVER use Python `assert` "
+            "statements inside witnesses, and NEVER invent empty 0-row edge cases. Use "
+            "identity_violation or formula_or_lag for 1-dataset checks, and check=False with TAIL "
+            "stderr propagation (`p.stderr.strip()[-400:]`). If Turn 1 passes despite a real bug "
+            "in source code, refine your counterexample on Turn 2 instead of quitting."
+        )
+    elif prompt_version in {"v0.5", "v0.8", "v0.9"}:
         wb_hint = (
             "Audit EVERY line of source code systematically against EVERY clause in the contract "
             "and disambiguated_rules: (a) train/test and pre/post isolation (including scalers, "
@@ -1220,9 +1295,12 @@ def confirm_blackbox_conviction(
             docker_image=docker_image,
             require_digest_pin=require_digest_pin,
         )
-    confirm_sys = (
-        _CONFIRM_SYSTEM_PROMPT_V09 if prompt_version == "v0.9" else _CONFIRM_SYSTEM_PROMPT_V08
-    )
+    if prompt_version == "v1.0":
+        confirm_sys = _CONFIRM_SYSTEM_PROMPT_V10
+    elif prompt_version == "v0.9":
+        confirm_sys = _CONFIRM_SYSTEM_PROMPT_V09
+    else:
+        confirm_sys = _CONFIRM_SYSTEM_PROMPT_V08
     sources = _collect_source_bundle(repo_dir, script_relpath=script_relpath)
     w1 = stage1.convicting_witness
     v1 = stage1.convicting_verdict
@@ -1373,7 +1451,7 @@ def confirm_blackbox_conviction(
         history.append(msg)
         feedback.append(msg)
 
-    if prompt_version == "v0.9":
+    if prompt_version in {"v0.9", "v1.0"}:
         history.append("Confirm stage exhausted without valid JSON action; failing loud as ERROR.")
         return AuditorOutcome(
             auditor_name="H08_confirm_H10",

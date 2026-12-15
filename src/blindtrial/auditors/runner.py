@@ -40,7 +40,7 @@ from blindtrial.semantic_faults import (
     verify_silent_fault,
     verify_witness_discriminates,
 )
-from blindtrial.spec import VerdictStatus
+from blindtrial.spec import ReplayVerdict, VerdictStatus
 
 ALL_ARMS: tuple[str, ...] = (
     "H03_probes",
@@ -138,6 +138,7 @@ class BenchmarkComparisonReport:
     require_target_execution: bool = False
     opaque_target: bool = False
     parallel_double_replay: bool = False
+    docker_image: str = DEFAULT_DOCKER_IMAGE
     require_digest_pin: bool = False
     sandboxed_precheck: bool = False
     precheck_seconds: float = 0.0
@@ -187,6 +188,7 @@ def _run_h03_probes(
 ) -> AuditorOutcome:
     t0 = time.monotonic()
     history: list[str] = []
+    executed_verdicts: list[ReplayVerdict] = []
     container_s = 0.0
     first_inconclusive_name: str | None = None
     for idx, witness in enumerate(pair.witnesses, start=1):
@@ -206,6 +208,7 @@ def _run_h03_probes(
             require_digest_pin=require_digest_pin,
         )
         container_s += verdict.wall_seconds
+        executed_verdicts.append(verdict)
         history.append(
             f"Probe {idx} ({witness.name}): status={verdict.status.value} "
             f"exit={verdict.exit_code} detail={verdict.detail}"
@@ -220,6 +223,7 @@ def _run_h03_probes(
                 wall_seconds=time.monotonic() - t0,
                 convicting_verdict=verdict if verdict.status == VerdictStatus.CONVICT else None,
                 convicting_witness=witness if verdict.status == VerdictStatus.CONVICT else None,
+                executed_verdicts=tuple(executed_verdicts),
                 reason=f"Deterministic probe {witness.name} returned {verdict.status.value}",
                 history=tuple(history),
                 container_seconds=container_s,
@@ -236,6 +240,7 @@ def _run_h03_probes(
             wall_seconds=time.monotonic() - t0,
             convicting_verdict=None,
             convicting_witness=None,
+            executed_verdicts=tuple(executed_verdicts),
             reason=f"Deterministic probe {first_inconclusive_name} returned inconclusive",
             history=tuple(history),
             container_seconds=container_s,
@@ -249,6 +254,7 @@ def _run_h03_probes(
         wall_seconds=time.monotonic() - t0,
         convicting_verdict=None,
         convicting_witness=None,
+        executed_verdicts=tuple(executed_verdicts),
         reason="All deterministic probes passed.",
         history=tuple(history),
         container_seconds=container_s,
@@ -285,7 +291,7 @@ def _run_h03_then_h08(
         docker_image=docker_image,
         require_digest_pin=require_digest_pin,
     )
-    if h03.status != VerdictStatus.PASS:
+    if h03.status in {VerdictStatus.CONVICT, VerdictStatus.ERROR}:
         return AuditorOutcome(
             auditor_name="H03_then_H08",
             status=h03.status,
@@ -295,17 +301,24 @@ def _run_h03_then_h08(
             wall_seconds=time.monotonic() - t0,
             convicting_verdict=h03.convicting_verdict,
             convicting_witness=h03.convicting_witness,
+            executed_verdicts=h03.executed_verdicts,
             reason=f"Short-circuited by H03: {h03.reason}",
             history=h03.history,
             startup_seconds=h03.startup_seconds,
             llm_seconds=0.0,
             container_seconds=h03.container_seconds,
         )
-    passed_probes = (
-        tuple(f"{w.name} ({w.failure_class.value})" for w in pair.witnesses)
-        if pass_h03_context_to_h08
-        else ()
-    )
+    if pass_h03_context_to_h08:
+        if h03.executed_verdicts:
+            passed_probes = tuple(
+                f"{v.witness_name} ({v.failure_class.value})"
+                for v in h03.executed_verdicts
+                if v.status == VerdictStatus.PASS
+            )
+        else:
+            passed_probes = tuple(f"{w.name} ({w.failure_class.value})" for w in pair.witnesses)
+    else:
+        passed_probes = ()
     h08 = run_blackbox_hunter(
         repo_dir,
         pair.contract,
@@ -805,6 +818,7 @@ def compare_auditors(
         require_target_execution=require_target_execution,
         opaque_target=opaque_target,
         parallel_double_replay=parallel_double_replay,
+        docker_image=docker_image,
         require_digest_pin=require_digest_pin,
         sandboxed_precheck=sandboxed_precheck,
         precheck_seconds=precheck_s,

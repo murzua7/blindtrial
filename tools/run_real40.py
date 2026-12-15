@@ -1255,8 +1255,8 @@ def main() -> int:
     ap.add_argument("--arms", default=",".join(DEFAULT_REAL40_ARMS))
     ap.add_argument(
         "--prompt-version",
-        default="v0.9",
-        choices=("v0.2", "v0.3", "v0.4", "v0.5", "v0.8", "v0.9"),
+        default="v1.0",
+        choices=("v0.2", "v0.3", "v0.4", "v0.5", "v0.8", "v0.9", "v1.0"),
     )
     ap.add_argument("--tag", default="sighted", choices=("blind", "sighted"))
     ap.add_argument(

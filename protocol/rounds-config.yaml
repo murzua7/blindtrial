@@ -1,13 +1,13 @@
 # Recursive Engineering and Empirical Rounds Configuration for `blindtrial`
-# Grounded in Co-Scientist shortlist (`knowledge-vault@848c46b3`) and v0.2.0 baseline (`75707f0`).
+# Grounded in the initial design shortlist and v0.2.0 baseline (`75707f0`).
 
 schema_version: "1.0"
 
 project:
   name: "blindtrial"
   track: "Code-Free Adversarial Scientific Code Auditing & Meta-Calibration"
-  repo_path: "/home/matzua/Work/Repos/blindtrial"
-  vault_outputs_dir: "/home/matzua/Work/Repos/knowledge-vault/outputs"
+  repo_path: "."
+  vault_outputs_dir: "docs/reports"
   current_round: 7
   version_tag_prefix: "v0.9.0"
 
@@ -30,9 +30,8 @@ custody_and_rmi:
     4 bug families, bringing the 36-pipeline suite to exactly 12 clean + 24 buggy) kept
     strictly unopened and unscored until an advance-fixed Freeze Rule is signed by the owner.
   forbidden_paths:
-    - "~/Work/sealed/"
-    - "~/Work/macronexus-truth/"
-    - "~/Work/run10-archive-c2351e3/"
+    - "sealed/"
+    - "licensed_microdata/"
   date_cutoff_guard: "100% freshly authored post-cutoff synthetic benchmarks; zero pretraining-contaminated public errata or licensed micro-data."
   licensed_microdata_allowed_in_public_runs: false
   require_blind_vs_sighted_tags: true

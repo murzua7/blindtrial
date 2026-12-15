@@ -157,6 +157,33 @@ _DIFFERENTIAL_SYSTEM_PROMPT_V09 = (
 """
 )
 
+_DIFFERENTIAL_SYSTEM_PROMPT_V10 = (
+    _DIFFERENTIAL_SYSTEM_PROMPT_V09
+    + """\
+- CONTRACT-EQUIVALENCE DISCIPLINE (v1.0):
+  * Convict ONLY when an EXPLICIT mathematical equation, bound, causality guarantee, or
+    conservation law stated in `methods_summary` or `disambiguated_rules` is violated.
+  * NEVER convict on legitimate unstated variants permitted by the contract text: optimizer
+    ascent (+) vs descent (-) sign, row-level vs macro group-level averaging, subset vs full
+    denominator, approximate heuristic or AI-evolved solver error when exact analytic optimality
+    is not promised, uncentered ordinary-least-squares intercept after slope clipping, midpoint
+    index rounding (`N // 2` vs `x == 0.5`), or finite-sample influence/trimming conventions.
+"""
+)
+
+_ACTIVE_PROMPT_VERSIONS: frozenset[str] = frozenset({"v0.5", "v0.8", "v0.9", "v1.0"})
+
+
+def _is_active_prompt_version(prompt_version: str) -> bool:
+    """Return True for v0.5+ active differential prompt versions (never drops on v1.x)."""
+    if prompt_version in _ACTIVE_PROMPT_VERSIONS:
+        return True
+    if prompt_version.startswith("v"):
+        head = prompt_version[1:].split(".", 1)[0]
+        if head.isdigit() and int(head) >= 1:
+            return True
+    return False
+
 
 def run_differential_auditor(
     repo_dir: Path,
@@ -190,7 +217,9 @@ def run_differential_auditor(
         docker_image=docker_image,
         require_digest_pin=require_digest_pin,
     )
-    if prompt_version == "v0.9":
+    if prompt_version == "v1.0":
+        sys_prompt = _DIFFERENTIAL_SYSTEM_PROMPT_V10
+    elif prompt_version == "v0.9":
         sys_prompt = _DIFFERENTIAL_SYSTEM_PROMPT_V09
     elif prompt_version == "v0.8":
         sys_prompt = _DIFFERENTIAL_SYSTEM_PROMPT_V08
@@ -219,7 +248,7 @@ def run_differential_auditor(
         script_relpath=script_relpath,
         data_relpath=data_relpath,
         max_turns=max_turns,
-        min_probes_before_stop=1 if prompt_version in {"v0.5", "v0.8", "v0.9"} else 0,
+        min_probes_before_stop=1 if _is_active_prompt_version(prompt_version) else 0,
         preferred_backend=preferred_backend,
         strict_isolation=strict_isolation,
         require_target_execution=require_target_execution,

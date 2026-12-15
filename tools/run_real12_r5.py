@@ -441,7 +441,7 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--timeout", type=float, default=180.0)
     ap.add_argument("--arms", default=",".join(DEFAULT_REAL12_R5_ARMS))
-    ap.add_argument("--prompt-version", default="v0.9", choices=("v0.5", "v0.8", "v0.9"))
+    ap.add_argument("--prompt-version", default="v1.0", choices=("v0.5", "v0.8", "v0.9", "v1.0"))
     ap.add_argument("--tag", default="sighted", choices=("blind", "sighted"))
     ap.add_argument("--sandboxed-precheck", action="store_true")
     ap.add_argument("--ledger-path", default=str(ROOT / "protocol/look_ledger.tsv"))

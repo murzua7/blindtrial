@@ -431,10 +431,14 @@ def _cmd_audit(args: argparse.Namespace) -> int:
         if rep.provider and rep.provider != "none":
             print(f"  Provider: {rep.provider} ({rep.model_name})")
         print(f"  Repo SHA-256: {rep.certificate.repo_hash[:16]}...")
+        overturned_set = set(rep.overturned_witness_names)
         for v in rep.certificate.verdicts:
+            v_lbl = v.status.value.upper()
+            if v.status == VerdictStatus.CONVICT and v.witness_name in overturned_set:
+                v_lbl = "CONVICT (overturned by Stage 2)"
             print(
                 f"  - {v.witness_name} ({v.failure_class.value}): "
-                f"{v.status.value.upper()} [2x={v.reproducible_double_replay}, "
+                f"{v_lbl} [2x={v.reproducible_double_replay}, "
                 f"calls={v.target_invocations}]"
             )
         if rep.saved_witness_path:
@@ -610,7 +614,9 @@ def build_parser() -> argparse.ArgumentParser:
     cmp_p.add_argument("--calibrated-null-guard", action="store_true")
     cmp_p.add_argument("--check-discriminability", action="store_true")
     cmp_p.add_argument(
-        "--prompt-version", default="v0.2", choices=("v0.2", "v0.3", "v0.4", "v0.5", "v0.8", "v0.9")
+        "--prompt-version",
+        default="v0.2",
+        choices=("v0.2", "v0.3", "v0.4", "v0.5", "v0.8", "v0.9", "v1.0"),
     )
     cmp_p.add_argument("--enforce-look-budget", action="store_true")
     cmp_p.add_argument("--allow-post-edit-blind", action="store_true")
