@@ -1,0 +1,1144 @@
+"""Zero-friction researcher workflow: `init`, `doctor`, and `audit` for any repository.
+
+Provides single-command onboarding, contract and isolation diagnostics, layered
+auditing (zero-token H03 probes first, optional H08_confirm_H10 and H02_differential),
+replayable failing witness export, and self-contained HTML certificate reports.
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import math
+import os
+import shutil
+import tempfile
+import time
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+
+from blindtrial import __version__
+from blindtrial.adapter import prepare_staged_target
+from blindtrial.auditors.client import ModelClient, build_model_client
+from blindtrial.auditors.differential import run_differential_auditor
+from blindtrial.auditors.hunters import run_h08_confirm_h10
+from blindtrial.config import (
+    DEFAULT_CONFIG_FILENAME,
+    LintFinding,
+    ProjectConfig,
+    TargetSpec,
+    lint_project_config,
+    load_project_config,
+    render_project_config_toml,
+    resolve_config_path,
+)
+from blindtrial.probes import build_real_paper_probes
+from blindtrial.sandbox import (
+    DEFAULT_DOCKER_IMAGE,
+    IsolationMode,
+    get_backend_version,
+    probe_backend,
+    run_target_script_isolated,
+    select_backend,
+    verify_witness,
+)
+from blindtrial.spec import (
+    AuditCertificate,
+    DomainKind,
+    ExperimentContract,
+    ReplayVerdict,
+    VerdictStatus,
+    WitnessScript,
+    hash_directory,
+)
+
+AUDIT_MODES: tuple[str, ...] = ("fast", "standard", "deep")
+
+_UNIT_INTERVAL_METRICS: frozenset[str] = frozenset(
+    {
+        "accuracy",
+        "acc",
+        "auc",
+        "roc_auc",
+        "auroc",
+        "auprc",
+        "pr_auc",
+        "f1",
+        "f1_score",
+        "precision",
+        "recall",
+        "ece",
+        "brier",
+        "brier_score",
+        "pass_at_1",
+        "mean_pass_at_k",
+        "coverage",
+        "win_rate",
+    }
+)
+_SIGNED_UNIT_METRICS: frozenset[str] = frozenset(
+    {
+        "corr",
+        "correlation",
+        "pearson_r",
+        "spearman_rho",
+        "rank_ic",
+        "ic",
+        "mcc",
+        "kappa",
+        "cohens_kappa",
+    }
+)
+_NON_NEGATIVE_METRICS: frozenset[str] = frozenset(
+    {
+        "mse",
+        "rmse",
+        "mae",
+        "mape",
+        "loss",
+        "nll",
+        "cross_entropy",
+        "perplexity",
+        "variance",
+        "std",
+        "gini",
+        "error",
+        "l1_error",
+        "l2_error",
+    }
+)
+
+_PREFERRED_SCRIPTS: tuple[str, ...] = (
+    "run.py",
+    "evaluate.py",
+    "experiment.py",
+    "main.py",
+    "train.py",
+    "run.R",
+    "main.R",
+    "run.jl",
+    "main.jl",
+)
+_PREFERRED_DATA_FILES: tuple[str, ...] = (
+    "data.csv",
+    "data/data.csv",
+    "dataset.csv",
+    "data/dataset.csv",
+    "input.csv",
+    "data.jsonl",
+    "data.tsv",
+)
+_SKIP_SCAN_DIRS: frozenset[str] = frozenset(
+    {
+        ".git",
+        ".venv",
+        "venv",
+        "__pycache__",
+        ".pytest_cache",
+        ".mypy_cache",
+        ".ruff_cache",
+        "node_modules",
+        ".github",
+    }
+)
+
+GITHUB_ACTION_STARTER_YAML = """\
+name: BlindTrial Scientific Audit
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  blindtrial-fast-probes:
+    name: Zero-Token Scientific Probes (H03)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Linux bubblewrap container and BlindTrial
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap
+          python -m pip install --upgrade pip
+          python -m pip install "blindtrial"
+
+      - name: Check repository setup and baseline determinism
+        run: blindtrial doctor .
+
+      - name: Run zero-token BlindTrial probes inside isolated container
+        run: |
+          blindtrial audit . --mode fast \\
+            --out blindtrial-certificate.json \\
+            --html-out blindtrial-report.html \\
+            --save-witness blindtrial-failing-witness.py
+
+      - name: Upload BlindTrial audit report and certificate
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: blindtrial-audit-artifacts
+          path: |
+            blindtrial-certificate.json
+            blindtrial-report.html
+            blindtrial-failing-witness.py
+          if-no-files-found: ignore
+"""
+
+
+@dataclass(frozen=True)
+class InitResult:
+    """Result returned by `scaffold_repository` (`blindtrial init`)."""
+
+    repo_dir: Path
+    config_path: Path
+    workflow_path: Path | None
+    config: ProjectConfig
+    observed_metrics: dict[str, float] = field(default_factory=dict)
+    baseline_error: str = ""
+    backend_used: str = ""
+    review_notes: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class DoctorReport:
+    """Diagnostic health report returned by `diagnose_repository` (`blindtrial doctor`)."""
+
+    repo_dir: str
+    config_path: str
+    healthy: bool
+    bwrap_available: bool
+    docker_available: bool
+    selected_backend: str
+    backend_version: str
+    strict_isolation: bool
+    baseline_ok: bool
+    baseline_deterministic: bool
+    baseline_metrics: dict[str, float] = field(default_factory=dict)
+    baseline_error: str = ""
+    lint_findings: tuple[LintFinding, ...] = ()
+    guidance: tuple[str, ...] = ()
+
+    def to_json(self) -> str:
+        return json.dumps(asdict(self), indent=2, sort_keys=True, allow_nan=False) + "\n"
+
+
+@dataclass(frozen=True)
+class SingleRepoAuditReport:
+    """Complete result returned by `audit_repository` (`blindtrial audit`)."""
+
+    package_version: str
+    timestamp_utc: str
+    repo_dir: str
+    config_path: str
+    mode: str
+    provider: str
+    model_name: str
+    backend: str
+    backend_version: str
+    network_isolated: bool
+    overall_status: VerdictStatus
+    stages_run: tuple[str, ...]
+    certificate: AuditCertificate
+    wall_seconds: float
+    input_tokens: int = 0
+    output_tokens: int = 0
+    failing_stage: str = ""
+    failing_witness_name: str = ""
+    failing_witness_code: str = ""
+    saved_witness_path: str = ""
+    summary: str = ""
+    lint_findings: tuple[LintFinding, ...] = ()
+
+    def to_json(self) -> str:
+        return json.dumps(asdict(self), indent=2, sort_keys=True, allow_nan=False) + "\n"
+
+    def to_html(self) -> str:
+        return render_audit_report_html(self)
+
+
+def _iter_repo_files_shallow(repo_dir: Path, *, max_depth: int = 3) -> list[Path]:
+    found: list[Path] = []
+    for p in sorted(repo_dir.rglob("*")):
+        if not p.is_file():
+            continue
+        rel = p.relative_to(repo_dir)
+        if len(rel.parts) > max_depth:
+            continue
+        if any(part in _SKIP_SCAN_DIRS for part in rel.parts[:-1]):
+            continue
+        found.append(p)
+    return found
+
+
+def detect_target_and_data(repo_dir: Path) -> tuple[TargetSpec, DomainKind, tuple[str, ...]]:
+    """Heuristically discover target script/command, dataset file, and domain from `repo_dir`."""
+    notes: list[str] = []
+    files = _iter_repo_files_shallow(repo_dir)
+    rel_set = {p.relative_to(repo_dir).as_posix() for p in files}
+
+    chosen_script: str | None = None
+    chosen_cmd: tuple[str, ...] = ()
+    for cand in _PREFERRED_SCRIPTS:
+        if cand in rel_set:
+            if cand.endswith(".R"):
+                chosen_cmd = (
+                    "Rscript",
+                    cand,
+                    "--data",
+                    "{data}",
+                    "--out",
+                    "{out}",
+                    "--seed",
+                    "{seed}",
+                )
+            elif cand.endswith(".jl"):
+                chosen_cmd = (
+                    "julia",
+                    cand,
+                    "--data",
+                    "{data}",
+                    "--out",
+                    "{out}",
+                    "--seed",
+                    "{seed}",
+                )
+            else:
+                chosen_script = cand
+            break
+    if chosen_script is None and not chosen_cmd:
+        py_top = [
+            p.relative_to(repo_dir).as_posix()
+            for p in files
+            if len(p.relative_to(repo_dir).parts) == 1
+            and p.suffix == ".py"
+            and not p.name.startswith(("test_", "_"))
+            and p.name != "setup.py"
+        ]
+        if py_top:
+            chosen_script = py_top[0]
+            if len(py_top) > 1:
+                notes.append(
+                    f"Multiple Python scripts found ({', '.join(py_top[:4])}); "
+                    f"selected {chosen_script!r}. Edit [target] to pick another entrypoint."
+                )
+        else:
+            r_top = [
+                p.relative_to(repo_dir).as_posix()
+                for p in files
+                if len(p.relative_to(repo_dir).parts) == 1 and p.suffix == ".R"
+            ]
+            jl_top = [
+                p.relative_to(repo_dir).as_posix()
+                for p in files
+                if len(p.relative_to(repo_dir).parts) == 1 and p.suffix == ".jl"
+            ]
+            if r_top:
+                chosen_cmd = (
+                    "Rscript",
+                    r_top[0],
+                    "--data",
+                    "{data}",
+                    "--out",
+                    "{out}",
+                    "--seed",
+                    "{seed}",
+                )
+            elif jl_top:
+                chosen_cmd = (
+                    "julia",
+                    jl_top[0],
+                    "--data",
+                    "{data}",
+                    "--out",
+                    "{out}",
+                    "--seed",
+                    "{seed}",
+                )
+            else:
+                chosen_script = "run.py"
+                notes.append(
+                    "No top-level script found; defaulted target.script = 'run.py'. "
+                    "Set target.script, target.entrypoint, or target.command in blindtrial.toml."
+                )
+
+    chosen_data: str | None = None
+    for cand in _PREFERRED_DATA_FILES:
+        if cand in rel_set:
+            chosen_data = cand
+            break
+    if chosen_data is None:
+        data_cands = [
+            p.relative_to(repo_dir).as_posix()
+            for p in files
+            if p.suffix.lower() in {".csv", ".tsv", ".jsonl"}
+        ]
+        if data_cands:
+            chosen_data = data_cands[0]
+        else:
+            chosen_data = "data.csv"
+            notes.append(
+                "No CSV/TSV/JSONL dataset found; defaulted target.data = 'data.csv'. "
+                "Update target.data to point to your benchmark input file."
+            )
+
+    # Lightweight domain hint from README and script text
+    hint_blob = ""
+    for name in ("README.md", "readme.md", chosen_script or ""):
+        if name and (repo_dir / name).is_file():
+            snippet = (repo_dir / name).read_text(encoding="utf-8", errors="replace")[:4000]
+            hint_blob += "\n" + snippet
+    low = hint_blob.lower()
+    if any(k in low for k in ("agentpy", "mesa", "agent-based", "gini", "wealth", "ledger")):
+        domain = DomainKind.AGENT_BASED_MODEL
+    elif any(
+        k in low
+        for k in (
+            "statsmodels",
+            "econometric",
+            "diff-in-diff",
+            "instrumental",
+            "panel",
+            "ols",
+            "var(",
+        )
+    ):
+        domain = DomainKind.ECONOMETRICS
+    else:
+        domain = DomainKind.MACHINE_LEARNING
+
+    target = TargetSpec(
+        script=chosen_script,
+        command=chosen_cmd,
+        data=chosen_data,
+    )
+    return target, domain, tuple(notes)
+
+
+def detect_default_provider() -> tuple[str, str | None] | None:
+    """Auto-detect an available LLM provider from environment keys or local headless CLIs."""
+    if os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY"):
+        return ("gemini", None)
+    if os.environ.get("OPENAI_API_KEY"):
+        return ("openai", None)
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        return ("anthropic", None)
+    for cli_bin, prov in (
+        ("agy", "cli:agy"),
+        ("codex", "cli:codex"),
+        ("claude", "cli:claude"),
+        ("gemini", "cli:gemini"),
+    ):
+        if shutil.which(cli_bin) is not None:
+            return (prov, None)
+    return None
+
+
+def suggest_safe_metric_bounds(
+    metrics: dict[str, float],
+) -> tuple[tuple[str, float | None, float | None], ...]:
+    """Suggest mathematically safe metric bounds verified against the observed baseline output."""
+    bounds: list[tuple[str, float | None, float | None]] = []
+    for key, val in sorted(metrics.items()):
+        low = key.lower()
+        if low in _UNIT_INTERVAL_METRICS and 0.0 <= val <= 1.0:
+            bounds.append((key, 0.0, 1.0))
+        elif low in _SIGNED_UNIT_METRICS and -1.0 <= val <= 1.0:
+            bounds.append((key, -1.0, 1.0))
+        elif low in _NON_NEGATIVE_METRICS and val >= 0.0:
+            bounds.append((key, 0.0, None))
+    return tuple(bounds)
+
+
+def _select_backend_for_user(
+    *,
+    allow_subprocess_clean: bool,
+) -> tuple[IsolationMode | None, bool, str]:
+    bwrap_ok = probe_backend(IsolationMode.BWRAP)
+    docker_ok = probe_backend(IsolationMode.DOCKER)
+    if bwrap_ok:
+        return IsolationMode.BWRAP, True, ""
+    if docker_ok:
+        return IsolationMode.DOCKER, True, ""
+    if allow_subprocess_clean:
+        return (
+            IsolationMode.SUBPROCESS_CLEAN,
+            False,
+            "Running with --allow-subprocess-clean (no network isolation). "
+            "Use Linux bubblewrap, Docker, or GitHub Actions for strict container isolation.",
+        )
+    return (
+        None,
+        True,
+        "No strict container backend (bubblewrap or Docker) is active on this machine. "
+        "On macOS/Windows, install Docker Desktop or run `blindtrial init --github-action` to "
+        "audit inside Linux bubblewrap on GitHub Actions. For quick local testing only, pass "
+        "--allow-subprocess-clean.",
+    )
+
+
+def scaffold_repository(
+    repo_dir: Path,
+    *,
+    script: str | None = None,
+    command: tuple[str, ...] = (),
+    entrypoint: str | None = None,
+    data: str | None = None,
+    domain: str | None = None,
+    env: tuple[tuple[str, str], ...] = (),
+    allow_subprocess_clean: bool = False,
+    docker_image: str = DEFAULT_DOCKER_IMAGE,
+    write_github_action: bool = False,
+    overwrite: bool = False,
+) -> InitResult:
+    """Auto-discover a repository's target and metrics and write a starter `blindtrial.toml`."""
+    repo_root = repo_dir.resolve()
+    if not repo_root.is_dir():
+        raise FileNotFoundError(f"Repository directory does not exist: {repo_dir}")
+    cfg_path = repo_root / DEFAULT_CONFIG_FILENAME
+    if cfg_path.exists() and not overwrite:
+        raise FileExistsError(
+            f"{cfg_path} already exists; pass overwrite=True (or --overwrite) to replace it."
+        )
+
+    detected_target, detected_domain, det_notes = detect_target_and_data(repo_root)
+    notes = list(det_notes)
+
+    if command:
+        target = TargetSpec(
+            script=None,
+            command=command,
+            entrypoint=None,
+            data=data or detected_target.data,
+            env=env,
+        )
+    elif entrypoint:
+        target = TargetSpec(
+            script=None,
+            command=(),
+            entrypoint=entrypoint,
+            data=data or detected_target.data,
+            env=env,
+        )
+    elif script:
+        target = TargetSpec(
+            script=script,
+            command=(),
+            entrypoint=None,
+            data=data or detected_target.data,
+            env=env,
+        )
+    else:
+        target = TargetSpec(
+            script=detected_target.script,
+            command=detected_target.command,
+            entrypoint=detected_target.entrypoint,
+            data=data or detected_target.data,
+            env=env,
+        )
+
+    dom_val = DomainKind(domain.strip()) if domain else detected_domain
+
+    observed: dict[str, float] = {}
+    baseline_err = ""
+    backend_used = "not_run"
+    mode, strict_iso, iso_note = _select_backend_for_user(
+        allow_subprocess_clean=allow_subprocess_clean
+    )
+    if iso_note:
+        notes.append(iso_note)
+    if mode is not None and (repo_root / target.data).is_file():
+        backend_used = mode.value
+        try:
+            with tempfile.TemporaryDirectory(prefix="blindtrial_init_") as td:
+                eff_repo, eff_script, eff_data = prepare_staged_target(
+                    repo_root, target, Path(td)
+                )
+                observed = run_target_script_isolated(
+                    eff_repo,
+                    eff_script,
+                    eff_data,
+                    seed=target.seed,
+                    preferred_backend=mode,
+                    strict_isolation=strict_iso,
+                    timeout_seconds=30.0,
+                    docker_image=docker_image,
+                )
+        except Exception as exc:
+            baseline_err = str(exc)
+            notes.append(
+                f"Baseline probe did not complete during init ({baseline_err[:160]}); "
+                "adjust [target] in blindtrial.toml and run `blindtrial doctor .`."
+            )
+
+    primary_metric = next(iter(observed.keys())) if observed else "score"
+    suggested_bounds = suggest_safe_metric_bounds(observed)
+    if suggested_bounds:
+        notes.append(
+            "Review auto-suggested [invariants].metric_bounds and set "
+            "is_row_order_invariant / prefix_invariant_metrics before auditing."
+        )
+    else:
+        notes.append(
+            "Add your mathematical [invariants] (metric_bounds, is_row_order_invariant, "
+            "or prefix_invariant_metrics) to unlock additional zero-token probes."
+        )
+
+    summary_text = (
+        f"TODO: Describe {repo_root.name} in 1 to 2 exact sentences naming the estimator, "
+        f"data split, and primary metric ({primary_metric})."
+    )
+    contract = ExperimentContract(
+        name=repo_root.name,
+        domain=dom_val,
+        methods_summary=summary_text,
+        primary_metric=primary_metric,
+        metric_bounds=suggested_bounds,
+    )
+    config = ProjectConfig(contract=contract, target=target, source_path=cfg_path)
+    cfg_path.write_text(
+        render_project_config_toml(
+            config,
+            observed_metrics=observed or None,
+            review_notes=tuple(notes),
+        ),
+        encoding="utf-8",
+    )
+
+    workflow_path: Path | None = None
+    if write_github_action:
+        wf_dir = repo_root / ".github" / "workflows"
+        wf_dir.mkdir(parents=True, exist_ok=True)
+        workflow_path = wf_dir / "blindtrial.yml"
+        workflow_path.write_text(GITHUB_ACTION_STARTER_YAML, encoding="utf-8")
+
+    return InitResult(
+        repo_dir=repo_root,
+        config_path=cfg_path,
+        workflow_path=workflow_path,
+        config=config,
+        observed_metrics=observed,
+        baseline_error=baseline_err,
+        backend_used=backend_used,
+        review_notes=tuple(notes),
+    )
+
+
+def diagnose_repository(
+    repo_or_toml: Path,
+    *,
+    allow_subprocess_clean: bool = False,
+    docker_image: str = DEFAULT_DOCKER_IMAGE,
+) -> DoctorReport:
+    """Verify isolation backend, `blindtrial.toml` validity, and 2-run baseline determinism."""
+    repo_dir, cfg_path = resolve_config_path(repo_or_toml)
+    bwrap_ok = probe_backend(IsolationMode.BWRAP)
+    docker_ok = probe_backend(IsolationMode.DOCKER)
+    guidance: list[str] = []
+
+    mode, strict_iso, iso_note = _select_backend_for_user(
+        allow_subprocess_clean=allow_subprocess_clean
+    )
+    if iso_note:
+        guidance.append(iso_note)
+    backend_str = mode.value if mode is not None else "none"
+    backend_ver = get_backend_version(mode) if mode is not None else "unavailable"
+
+    try:
+        config = load_project_config(cfg_path)
+    except (FileNotFoundError, ValueError) as exc:
+        return DoctorReport(
+            repo_dir=str(repo_dir),
+            config_path=str(cfg_path),
+            healthy=False,
+            bwrap_available=bwrap_ok,
+            docker_available=docker_ok,
+            selected_backend=backend_str,
+            backend_version=backend_ver,
+            strict_isolation=strict_iso,
+            baseline_ok=False,
+            baseline_deterministic=False,
+            baseline_error=str(exc),
+            lint_findings=(LintFinding("error", "config_load_error", str(exc)),),
+            guidance=tuple(guidance),
+        )
+
+    lint_findings = list(lint_project_config(repo_dir, config))
+    has_lint_errors = any(f.severity == "error" for f in lint_findings)
+
+    baseline_ok = False
+    baseline_det = False
+    baseline_metrics: dict[str, float] = {}
+    baseline_err = ""
+
+    if mode is not None and not has_lint_errors:
+        try:
+            with tempfile.TemporaryDirectory(prefix="blindtrial_doctor_") as td:
+                eff_repo, eff_script, eff_data = prepare_staged_target(
+                    repo_dir, config.target, Path(td)
+                )
+                m1 = run_target_script_isolated(
+                    eff_repo,
+                    eff_script,
+                    eff_data,
+                    seed=config.target.seed,
+                    preferred_backend=mode,
+                    strict_isolation=strict_iso,
+                    timeout_seconds=config.contract.timeout_seconds,
+                    docker_image=docker_image,
+                )
+                m2 = run_target_script_isolated(
+                    eff_repo,
+                    eff_script,
+                    eff_data,
+                    seed=config.target.seed,
+                    preferred_backend=mode,
+                    strict_isolation=strict_iso,
+                    timeout_seconds=config.contract.timeout_seconds,
+                    docker_image=docker_image,
+                )
+            baseline_metrics = m1
+            baseline_ok = True
+            tol = config.contract.numeric_tolerance
+            if set(m1.keys()) == set(m2.keys()) and all(
+                math.isclose(m1[k], m2[k], rel_tol=0.0, abs_tol=tol) for k in m1
+            ):
+                baseline_det = True
+            else:
+                lint_findings.append(
+                    LintFinding(
+                        severity="error",
+                        code="baseline_nondeterministic",
+                        message=(
+                            "Two identical fixed-seed runs produced different metrics "
+                            f"(run1={m1}, run2={m2}); fix random seeds before auditing."
+                        ),
+                    )
+                )
+            pm = config.contract.primary_metric
+            if pm not in m1:
+                lint_findings.append(
+                    LintFinding(
+                        severity="error",
+                        code="missing_primary_metric",
+                        message=(
+                            f"primary_metric {pm!r} not in target output keys {sorted(m1.keys())}"
+                        ),
+                    )
+                )
+            for m_name, lo, hi in config.contract.metric_bounds:
+                if m_name not in m1:
+                    lint_findings.append(
+                        LintFinding(
+                            severity="warning",
+                            code="bound_metric_absent",
+                            message=f"metric_bounds metric {m_name!r} absent from baseline output",
+                        )
+                    )
+                    continue
+                val = m1[m_name]
+                if (lo is not None and val < lo - tol) or (hi is not None and val > hi + tol):
+                    lint_findings.append(
+                        LintFinding(
+                            severity="warning",
+                            code="baseline_violates_declared_bound",
+                            message=(
+                                f"Baseline metric {m_name}={val} already falls outside "
+                                f"declared bound [{lo}, {hi}]"
+                            ),
+                        )
+                    )
+        except Exception as exc:
+            baseline_err = str(exc)
+            lint_findings.append(
+                LintFinding("error", "baseline_execution_failed", f"Baseline run failed: {exc}")
+            )
+
+    healthy = (
+        mode is not None
+        and baseline_ok
+        and baseline_det
+        and not any(f.severity == "error" for f in lint_findings)
+    )
+    return DoctorReport(
+        repo_dir=str(repo_dir),
+        config_path=str(cfg_path),
+        healthy=healthy,
+        bwrap_available=bwrap_ok,
+        docker_available=docker_ok,
+        selected_backend=backend_str,
+        backend_version=backend_ver,
+        strict_isolation=strict_iso,
+        baseline_ok=baseline_ok,
+        baseline_deterministic=baseline_det,
+        baseline_metrics=baseline_metrics,
+        baseline_error=baseline_err,
+        lint_findings=tuple(lint_findings),
+        guidance=tuple(guidance),
+    )
+
+
+def _run_h03_stage(
+    eff_repo: Path,
+    eff_script: str,
+    eff_data: str,
+    config: ProjectConfig,
+    *,
+    preferred_backend: IsolationMode | None,
+    strict_isolation: bool,
+    docker_image: str,
+    require_digest_pin: bool,
+) -> tuple[list[ReplayVerdict], WitnessScript | None, tuple[str, ...]]:
+    probes = build_real_paper_probes(
+        config.contract,
+        script_relpath=eff_script,
+        data_relpath=eff_data,
+        seed=config.target.seed,
+        csv_scale_cols=config.target.csv_scale_cols,
+    )
+    verdicts: list[ReplayVerdict] = []
+    passed_names: list[str] = []
+    probe_timeout = max(config.contract.timeout_seconds * 2.0, 60.0)
+    for probe in probes:
+        verdict = verify_witness(
+            eff_repo,
+            probe,
+            preferred_backend=preferred_backend,
+            strict_isolation=strict_isolation,
+            timeout_seconds=probe_timeout,
+            parallel_double_replay=True,
+            require_target_execution=True,
+            opaque_target=True,
+            target_script_relpath=eff_script,
+            docker_image=docker_image,
+            require_digest_pin=require_digest_pin,
+        )
+        verdicts.append(verdict)
+        if verdict.status == VerdictStatus.CONVICT:
+            return verdicts, probe, tuple(passed_names)
+        if verdict.status == VerdictStatus.ERROR:
+            return verdicts, None, tuple(passed_names)
+        if verdict.status == VerdictStatus.PASS:
+            passed_names.append(probe.name)
+    return verdicts, None, tuple(passed_names)
+
+
+def audit_repository(
+    repo_or_toml: Path,
+    *,
+    mode: str = "fast",
+    provider: str | None = None,
+    model: str | None = None,
+    base_url: str | None = None,
+    client: ModelClient | None = None,
+    max_turns: int = 3,
+    timeout_seconds: float | None = None,
+    docker_image: str = DEFAULT_DOCKER_IMAGE,
+    require_digest_pin: bool = False,
+    allow_subprocess_clean: bool = False,
+    save_witness_path: Path | None = None,
+) -> SingleRepoAuditReport:
+    """Audit a single research repository using `blindtrial.toml`.
+
+    Modes:
+      - `fast` (default, 0 tokens): runs H03 universal deterministic probes only.
+      - `standard`: runs H03 probes first, then two-stage H08_confirm_H10 if H03 passes.
+      - `deep`: runs H03, then H08_confirm_H10, then H02_differential if still passing.
+    """
+    if mode not in AUDIT_MODES:
+        raise ValueError(f"Unknown audit mode {mode!r}; expected one of {list(AUDIT_MODES)}")
+
+    t0 = time.monotonic()
+    repo_dir, cfg_path = resolve_config_path(repo_or_toml)
+    config = load_project_config(cfg_path)
+    lint_findings = lint_project_config(repo_dir, config)
+    blocking = [f for f in lint_findings if f.severity == "error"]
+    if blocking:
+        msgs = "; ".join(f.message for f in blocking)
+        raise ValueError(f"Repository failed pre-audit checks: {msgs}")
+
+    preferred = IsolationMode.SUBPROCESS_CLEAN if allow_subprocess_clean else None
+    strict_iso = not allow_subprocess_clean
+    chosen_backend, net_iso = select_backend(preferred=preferred, strict_isolation=strict_iso)
+    backend_ver = get_backend_version(chosen_backend)
+    real_repo_hash = hash_directory(repo_dir)
+
+    resolved_client = client
+    provider_label = "none"
+    model_label = "deterministic"
+    if mode in {"standard", "deep"}:
+        if resolved_client is None:
+            if provider is None:
+                auto = detect_default_provider()
+                if auto is None:
+                    raise ValueError(
+                        f"--mode {mode} requires an LLM provider, and no API key "
+                        "(GEMINI_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY) or CLI "
+                        "(agy, codex, claude, gemini) was detected. Set one key, pass "
+                        "--provider, or use --mode fast for zero-token deterministic probes."
+                    )
+                provider, auto_model = auto
+                if model is None:
+                    model = auto_model
+            llm_timeout = timeout_seconds or max(config.contract.timeout_seconds * 4.0, 180.0)
+            resolved_client = build_model_client(
+                provider,
+                model=model,
+                base_url=base_url,
+                timeout_seconds=llm_timeout,
+            )
+            provider_label = provider
+            model_label = model or f"{provider}-default"
+        else:
+            provider_label = provider or "custom_client"
+            model_label = model or "custom"
+
+    all_verdicts: list[ReplayVerdict] = []
+    stages_run: list[str] = []
+    total_in = 0
+    total_out = 0
+    overall = VerdictStatus.PASS
+    failing_stage = ""
+    failing_witness: WitnessScript | None = None
+    summary = "All executed probes and auditors passed with zero contract violations."
+
+    with tempfile.TemporaryDirectory(prefix="blindtrial_audit_") as td:
+        eff_repo, eff_script, eff_data = prepare_staged_target(repo_dir, config.target, Path(td))
+
+        # Layer 1: Zero-token deterministic probes (H03)
+        stages_run.append("H03_probes")
+        h03_verdicts, h03_witness, passed_h03 = _run_h03_stage(
+            eff_repo,
+            eff_script,
+            eff_data,
+            config,
+            preferred_backend=chosen_backend,
+            strict_isolation=strict_iso,
+            docker_image=docker_image,
+            require_digest_pin=require_digest_pin,
+        )
+        all_verdicts.extend(h03_verdicts)
+        if h03_witness is not None:
+            overall = VerdictStatus.CONVICT
+            failing_stage = "H03_probes"
+            failing_witness = h03_witness
+            summary = (
+                f"Zero-token probe {h03_witness.name!r} ({h03_witness.failure_class.value}) "
+                f"convicted the repository inside {chosen_backend.value}."
+            )
+        elif any(v.status == VerdictStatus.ERROR for v in h03_verdicts):
+            err_v = next(v for v in h03_verdicts if v.status == VerdictStatus.ERROR)
+            overall = VerdictStatus.ERROR
+            failing_stage = "H03_probes"
+            summary = f"H03 probe {err_v.witness_name!r} errored: {err_v.detail[:240]}"
+
+        # Layer 2: Two-stage H08_confirm_H10 (strictly blind discovery + source confirmation)
+        if overall == VerdictStatus.PASS and mode in {"standard", "deep"}:
+            assert resolved_client is not None
+            stages_run.append("H08_confirm_H10")
+            out_h08 = run_h08_confirm_h10(
+                eff_repo,
+                config.contract,
+                resolved_client,
+                script_relpath=eff_script,
+                data_relpath=eff_data,
+                max_turns=max_turns,
+                preferred_backend=chosen_backend,
+                strict_isolation=strict_iso,
+                require_target_execution=True,
+                opaque_target=True,
+                parallel_double_replay=True,
+                docker_image=docker_image,
+                require_digest_pin=require_digest_pin,
+                fail_loud_on_zero_valid_probes=True,
+                prompt_version="v0.9",
+                already_passed_probes=passed_h03,
+            )
+            total_in += out_h08.input_tokens
+            total_out += out_h08.output_tokens
+            if out_h08.convicting_verdict is not None:
+                all_verdicts.append(out_h08.convicting_verdict)
+            if out_h08.status == VerdictStatus.CONVICT:
+                overall = VerdictStatus.CONVICT
+                failing_stage = "H08_confirm_H10"
+                failing_witness = out_h08.convicting_witness
+                summary = out_h08.reason or "H08_confirm_H10 convicted the repository."
+            elif out_h08.status == VerdictStatus.ERROR:
+                overall = VerdictStatus.ERROR
+                failing_stage = "H08_confirm_H10"
+                summary = out_h08.reason or "H08_confirm_H10 encountered an error."
+
+        # Layer 3: Cross-paradigm differential oracle (H02) in --mode deep
+        if overall == VerdictStatus.PASS and mode == "deep":
+            assert resolved_client is not None
+            stages_run.append("H02_differential")
+            out_h02 = run_differential_auditor(
+                eff_repo,
+                config.contract,
+                resolved_client,
+                script_relpath=eff_script,
+                data_relpath=eff_data,
+                max_turns=max_turns,
+                preferred_backend=chosen_backend,
+                strict_isolation=strict_iso,
+                require_target_execution=True,
+                opaque_target=True,
+                parallel_double_replay=True,
+                docker_image=docker_image,
+                require_digest_pin=require_digest_pin,
+                fail_loud_on_zero_valid_probes=True,
+                prompt_version="v0.9",
+            )
+            total_in += out_h02.input_tokens
+            total_out += out_h02.output_tokens
+            if out_h02.convicting_verdict is not None:
+                all_verdicts.append(out_h02.convicting_verdict)
+            if out_h02.status == VerdictStatus.CONVICT:
+                overall = VerdictStatus.CONVICT
+                failing_stage = "H02_differential"
+                failing_witness = out_h02.convicting_witness
+                summary = out_h02.reason or "H02_differential convicted the repository."
+            elif out_h02.status == VerdictStatus.ERROR:
+                overall = VerdictStatus.ERROR
+                failing_stage = "H02_differential"
+                summary = out_h02.reason or "H02_differential encountered an error."
+
+    saved_witness_str = ""
+    if failing_witness is not None and save_witness_path is not None:
+        save_witness_path.parent.mkdir(parents=True, exist_ok=True)
+        save_witness_path.write_text(failing_witness.code, encoding="utf-8")
+        saved_witness_str = str(save_witness_path)
+
+    cert = AuditCertificate(
+        contract_name=config.contract.name,
+        contract_hash=config.contract.content_hash(),
+        repo_hash=real_repo_hash,
+        overall_status=overall,
+        verdicts=tuple(all_verdicts),
+    )
+    return SingleRepoAuditReport(
+        package_version=__version__,
+        timestamp_utc=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        repo_dir=str(repo_dir),
+        config_path=str(cfg_path),
+        mode=mode,
+        provider=provider_label,
+        model_name=model_label,
+        backend=chosen_backend.value,
+        backend_version=backend_ver,
+        network_isolated=net_iso,
+        overall_status=overall,
+        stages_run=tuple(stages_run),
+        certificate=cert,
+        wall_seconds=round(time.monotonic() - t0, 3),
+        input_tokens=total_in,
+        output_tokens=total_out,
+        failing_stage=failing_stage,
+        failing_witness_name=failing_witness.name if failing_witness is not None else "",
+        failing_witness_code=failing_witness.code if failing_witness is not None else "",
+        saved_witness_path=saved_witness_str,
+        summary=summary,
+        lint_findings=lint_findings,
+    )
+
+
+def render_audit_report_html(report: SingleRepoAuditReport) -> str:
+    """Render a clean, self-contained HTML certificate report for one audited repository."""
+    st = report.overall_status.value.upper()
+    badge_bg = "#1e8449" if st == "PASS" else ("#b03a2e" if st == "CONVICT" else "#b7950b")
+    rows: list[str] = []
+    for v in report.certificate.verdicts:
+        m_str = ", ".join(f"{k}={val:.6g}" for k, val in sorted(v.metrics.items())[:6]) or "none"
+        rows.append(
+            "<tr>"
+            f"<td><code>{html.escape(v.witness_name)}</code></td>"
+            f"<td>{html.escape(v.failure_class.value)}</td>"
+            f"<td><strong>{html.escape(v.status.value.upper())}</strong></td>"
+            f"<td>{v.reproducible_double_replay}</td>"
+            f"<td>{v.target_invocations if v.target_invocations is not None else 'n/a'}</td>"
+            f"<td><code>{html.escape(m_str)}</code></td>"
+            f"<td>{v.wall_seconds:.2f}s</td>"
+            "</tr>"
+        )
+    if not rows:
+        rows.append('<tr><td colspan="7">No container verdicts recorded.</td></tr>')
+
+    witness_block = ""
+    if report.failing_witness_code:
+        witness_block = (
+            "<h2>Replayable Failing Witness Script</h2>"
+            f"<p>Stage: <code>{html.escape(report.failing_stage)}</code>, "
+            f"witness: <code>{html.escape(report.failing_witness_name)}</code></p>"
+            f"<pre><code>{html.escape(report.failing_witness_code)}</code></pre>"
+        )
+
+    lint_block = ""
+    if report.lint_findings:
+        items = "".join(
+            f"<li><strong>{html.escape(f.severity.upper())}</strong> "
+            f"(<code>{html.escape(f.code)}</code>): {html.escape(f.message)}</li>"
+            for f in report.lint_findings
+        )
+        lint_block = f"<h2>Contract Lint Notes</h2><ul>{items}</ul>"
+
+    return (
+        "<!DOCTYPE html>\n"
+        '<html lang="en">\n'
+        "<head>\n"
+        '<meta charset="utf-8">\n'
+        f"<title>BlindTrial Certificate: {html.escape(report.certificate.contract_name)}</title>\n"
+        "<style>\n"
+        "body{font-family:system-ui,-apple-system,sans-serif;max-width:960px;margin:28px auto;"
+        "padding:0 20px;color:#1a1a1a;line-height:1.55;background:#fafafa;}\n"
+        ".card{background:#fff;border:1px solid #d9dee3;border-radius:10px;padding:24px 28px;}\n"
+        f".badge{{display:inline-block;padding:4px 12px;border-radius:999px;color:#fff;"
+        f"font-weight:700;background:{badge_bg};font-size:13px;}}\n"
+        "table{width:100%;border-collapse:collapse;font-size:13px;margin:14px 0;}\n"
+        "th,td{border-bottom:1px solid #e1e5ea;padding:8px;text-align:left;}\n"
+        "th{background:#f2f5f8;}\n"
+        "pre{background:#111827;color:#f3f4f6;padding:14px;border-radius:8px;overflow-x:auto;"
+        "font-size:12px;}\n"
+        "code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.9em;}\n"
+        "</style>\n"
+        "</head>\n"
+        "<body>\n"
+        '<div class="card">\n'
+        f'<span class="badge">{html.escape(st)}</span>\n'
+        f"<h1>BlindTrial Audit Certificate: {html.escape(report.certificate.contract_name)}</h1>\n"
+        f"<p>{html.escape(report.summary)}</p>\n"
+        "<h2>Provenance and Isolation</h2>\n"
+        "<ul>\n"
+        f"<li>Timestamp (UTC): <code>{html.escape(report.timestamp_utc)}</code></li>\n"
+        f"<li>Mode and stages: <code>{html.escape(report.mode)}</code> "
+        f"({html.escape(', '.join(report.stages_run))})</li>\n"
+        f"<li>Backend: <code>{html.escape(report.backend)}</code> "
+        f"(<code>{html.escape(report.backend_version)}</code>, "
+        f"network_isolated=<code>{report.network_isolated}</code>)</li>\n"
+        f"<li>Repository SHA-256: <code>{html.escape(report.certificate.repo_hash)}</code></li>\n"
+        f"<li>Contract SHA-256: <code>{html.escape(report.certificate.contract_hash)}</code></li>\n"
+        f"<li>Wall time: <code>{report.wall_seconds:.2f}s</code>, "
+        f"tokens: <code>{report.input_tokens:,}</code> in / "
+        f"<code>{report.output_tokens:,}</code> out</li>\n"
+        "</ul>\n"
+        "<h2>Executed Container Verdicts</h2>\n"
+        "<table><thead><tr>"
+        "<th>Witness</th><th>Failure Class</th><th>Status</th><th>2x Replay</th>"
+        "<th>Target Calls</th><th>Metrics</th><th>Wall</th>"
+        "</tr></thead><tbody>"
+        + "".join(rows)
+        + "</tbody></table>\n"
+        + witness_block
+        + lint_block
+        + "</div>\n"
+        "</body>\n"
+        "</html>\n"
+    )

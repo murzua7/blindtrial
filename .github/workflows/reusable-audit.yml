@@ -1,0 +1,116 @@
+name: Reusable BlindTrial Scientific Audit
+
+on:
+  workflow_call:
+    inputs:
+      repo_path:
+        description: "Path inside the caller repository containing blindtrial.toml"
+        required: false
+        type: string
+        default: "."
+      mode:
+        description: "Audit depth: fast (0-token H03 probes), standard (H03 + H08_confirm_H10), or deep (+ H02)"
+        required: false
+        type: string
+        default: "fast"
+      provider:
+        description: "Optional LLM provider for standard/deep mode (e.g. gemini, openai, anthropic)"
+        required: false
+        type: string
+        default: ""
+      model:
+        description: "Optional model name override for standard/deep mode"
+        required: false
+        type: string
+        default: ""
+      python_version:
+        description: "Python version used to run the repository and BlindTrial"
+        required: false
+        type: string
+        default: "3.12"
+      extra_pip_packages:
+        description: "Optional space-separated pip packages required by the caller repository"
+        required: false
+        type: string
+        default: ""
+      requirements_file:
+        description: "Optional requirements.txt path inside the caller repository"
+        required: false
+        type: string
+        default: ""
+    secrets:
+      GEMINI_API_KEY:
+        required: false
+      OPENAI_API_KEY:
+        required: false
+      ANTHROPIC_API_KEY:
+        required: false
+
+jobs:
+  blindtrial-audit:
+    name: BlindTrial Container Audit (${{ inputs.mode }})
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout caller repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ inputs.python_version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python_version }}
+
+      - name: Install Linux bubblewrap and BlindTrial
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap
+          python -m pip install --upgrade pip
+          python -m pip install "git+https://github.com/murzua7/blindtrial.git@v0.9.0"
+
+      - name: Install optional caller repository dependencies
+        env:
+          REQ_FILE: ${{ inputs.requirements_file }}
+          EXTRA_PKGS: ${{ inputs.extra_pip_packages }}
+        run: |
+          if [ -n "$REQ_FILE" ] && [ -f "$REQ_FILE" ]; then
+            python -m pip install -r "$REQ_FILE"
+          fi
+          if [ -n "$EXTRA_PKGS" ]; then
+            python -m pip install $EXTRA_PKGS
+          fi
+
+      - name: Run blindtrial doctor (isolation, config lint, 2x baseline determinism)
+        run: blindtrial doctor "${{ inputs.repo_path }}"
+
+      - name: Run blindtrial audit inside network-isolated bubblewrap container
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          BT_PROVIDER: ${{ inputs.provider }}
+          BT_MODEL: ${{ inputs.model }}
+        run: |
+          ARGS=(
+            audit "${{ inputs.repo_path }}"
+            --mode "${{ inputs.mode }}"
+            --out blindtrial-certificate.json
+            --html-out blindtrial-report.html
+            --save-witness blindtrial-failing-witness.py
+          )
+          if [ -n "$BT_PROVIDER" ]; then
+            ARGS+=(--provider "$BT_PROVIDER")
+          fi
+          if [ -n "$BT_MODEL" ]; then
+            ARGS+=(--model "$BT_MODEL")
+          fi
+          blindtrial "${ARGS[@]}"
+
+      - name: Upload BlindTrial audit certificate, HTML report, and failing witness
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: blindtrial-audit-${{ inputs.mode }}
+          path: |
+            blindtrial-certificate.json
+            blindtrial-report.html
+            blindtrial-failing-witness.py
+          if-no-files-found: ignore

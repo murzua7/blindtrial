@@ -840,7 +840,7 @@ for idx in range(cut, len(pert_rows)):
 with tempfile.TemporaryDirectory(prefix="bt_rp_tail_") as td:
     p_csv = Path(td) / "tail_pert.csv"
     with p_csv.open("w", encoding="utf-8", newline="") as fh:
-        w = csv.writer(fh)
+        w = csv.writer(fh, lineterminator="\\n")
         w.writerow(header)
         w.writerows(pert_rows)
     pert_m = run_pipeline({json.dumps(script_relpath)}, p_csv, {seed})
@@ -891,7 +891,7 @@ rev_rows = list(reversed(rows))
 with tempfile.TemporaryDirectory(prefix="bt_rp_perm_") as td:
     p_csv = Path(td) / "perm.csv"
     with p_csv.open("w", encoding="utf-8", newline="") as fh:
-        w = csv.writer(fh)
+        w = csv.writer(fh, lineterminator="\\n")
         w.writerow(header)
         w.writerows(rev_rows)
     perm_m = run_pipeline({json.dumps(script_relpath)}, p_csv, {seed})

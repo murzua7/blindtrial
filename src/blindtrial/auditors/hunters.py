@@ -1195,6 +1195,7 @@ def run_h08_confirm_h10(
     require_digest_pin: bool = False,
     fail_loud_on_zero_valid_probes: bool = False,
     prompt_version: str = "v0.8",
+    already_passed_probes: tuple[str, ...] = (),
 ) -> AuditorOutcome:
     """Run two-stage H08_confirm_H10: strictly code-blind discovery + container-verified confirm."""
     _validate_max_turns(max_turns)
@@ -1210,9 +1211,18 @@ def run_h08_confirm_h10(
         docker_image=docker_image,
         require_digest_pin=require_digest_pin,
     )
+    h03_block = ""
+    if already_passed_probes:
+        passed_lines = "\n".join(f"  - {p}" for p in already_passed_probes)
+        h03_block = (
+            "\n\nALREADY CLEARED BY DETERMINISTIC H03 PROBES (DO NOT REPEAT THESE CHECKS):\n"
+            f"{passed_lines}\n"
+            "Focus strictly on UNCOVERED contract rules (exact formulas, lag or sign conventions, "
+            "and cross-metric algebraic identities). Stop cleanly if no violation exists."
+        )
     initial = (
         "TARGET BLACK-BOX SPECIFICATION (source code intentionally withheld):\n"
-        f"{card}\n\n"
+        f"{card}{h03_block}\n\n"
         "Craft and run a standalone deterministic witness script inside the container "
         "(reading the full dataset from Path(os.environ['BLINDTRIAL_TARGET_DIR']) / "
         f"{data_relpath!r}) to test whether this pipeline contains a silent scientific bug "

@@ -6,11 +6,18 @@ import argparse
 import csv
 import json
 import math
+import shlex
 import sys
 import tempfile
 from dataclasses import asdict
 from pathlib import Path
 
+from blindtrial.audit import (
+    AUDIT_MODES,
+    audit_repository,
+    diagnose_repository,
+    scaffold_repository,
+)
 from blindtrial.auditors.client import ModelClient, build_model_client
 from blindtrial.auditors.runner import ALL_ARMS, DEFAULT_ROUND0_ARMS, compare_auditors
 from blindtrial.benchmark.checking import materialize_checking_18
@@ -184,6 +191,7 @@ def _cmd_verify_witness(args: argparse.Namespace) -> int:
         parallel_double_replay=args.parallel_double_replay,
         require_target_execution=args.require_target_execution,
         opaque_target=args.opaque_target,
+        target_script_relpath=args.target_script,
         docker_image=args.docker_image,
         require_digest_pin=args.require_digest_pin,
     )
@@ -283,12 +291,253 @@ def _cmd_compare(args: argparse.Namespace) -> int:
     return 0 if all_clean else 1
 
 
+def _parse_env_pairs(raw_items: list[str] | None) -> tuple[tuple[str, str], ...]:
+    pairs: list[tuple[str, str]] = []
+    for item in raw_items or []:
+        if "=" not in item:
+            raise SystemExit(f"--env must use KEY=VALUE format, got {item!r}")
+        k, v = item.split("=", 1)
+        pairs.append((k.strip(), v))
+    return tuple(pairs)
+
+
+def _cmd_init(args: argparse.Namespace) -> int:
+    cmd_tokens = tuple(shlex.split(args.command)) if args.command else ()
+    env_pairs = _parse_env_pairs(args.env)
+    try:
+        res = scaffold_repository(
+            Path(args.repo),
+            script=args.script,
+            command=cmd_tokens,
+            entrypoint=args.entrypoint,
+            data=args.data,
+            domain=args.domain,
+            env=env_pairs,
+            allow_subprocess_clean=args.allow_subprocess_clean,
+            docker_image=args.docker_image,
+            write_github_action=args.github_action,
+            overwrite=args.overwrite,
+        )
+    except (FileNotFoundError, FileExistsError, ValueError) as exc:
+        raise SystemExit(f"blindtrial init failed: {exc}") from exc
+
+    if args.json:
+        payload = {
+            "repo_dir": str(res.repo_dir),
+            "config_path": str(res.config_path),
+            "workflow_path": str(res.workflow_path) if res.workflow_path else None,
+            "backend_used": res.backend_used,
+            "observed_metrics": res.observed_metrics,
+            "baseline_error": res.baseline_error,
+            "review_notes": list(res.review_notes),
+        }
+        print(json.dumps(payload, indent=2, sort_keys=True, allow_nan=False))
+        return 0
+
+    print(f"Created {res.config_path}")
+    if res.workflow_path is not None:
+        print(f"Created {res.workflow_path}")
+    if res.observed_metrics:
+        preview = ", ".join(f"{k}={v:.6g}" for k, v in sorted(res.observed_metrics.items())[:6])
+        print(f"Baseline metrics ({res.backend_used}): {preview}")
+    elif res.baseline_error:
+        print(f"Baseline probe skipped or failed: {res.baseline_error}")
+    for note in res.review_notes:
+        print(f"Note: {note}")
+    print("Next steps:")
+    print(f"  1. Review and tighten methods_summary / invariants in {res.config_path.name}")
+    print(f"  2. Run `blindtrial doctor {args.repo}`")
+    print(f"  3. Run `blindtrial audit {args.repo}`")
+    return 0
+
+
+def _cmd_doctor(args: argparse.Namespace) -> int:
+    try:
+        rep = diagnose_repository(
+            Path(args.repo),
+            allow_subprocess_clean=args.allow_subprocess_clean,
+            docker_image=args.docker_image,
+        )
+    except FileNotFoundError as exc:
+        raise SystemExit(f"blindtrial doctor failed: {exc}") from exc
+
+    if args.json:
+        print(rep.to_json(), end="")
+        return 0 if rep.healthy else 1
+
+    status_lbl = "HEALTHY" if rep.healthy else "NEEDS ATTENTION"
+    print(f"BlindTrial Doctor: {status_lbl}")
+    print(f"  Config: {rep.config_path}")
+    print(
+        f"  Isolation: backend={rep.selected_backend} ({rep.backend_version}), "
+        f"strict={rep.strict_isolation}, bwrap={rep.bwrap_available}, docker={rep.docker_available}"
+    )
+    if rep.baseline_ok:
+        preview = ", ".join(f"{k}={v:.6g}" for k, v in sorted(rep.baseline_metrics.items())[:6])
+        print(f"  Baseline: OK (2x deterministic={rep.baseline_deterministic}) [{preview}]")
+    else:
+        print(f"  Baseline: FAILED ({rep.baseline_error or 'see findings below'})")
+    for f in rep.lint_findings:
+        print(f"  [{f.severity.upper()}] {f.code}: {f.message}")
+    for g in rep.guidance:
+        print(f"  Tip: {g}")
+    return 0 if rep.healthy else 1
+
+
+def _cmd_audit(args: argparse.Namespace) -> int:
+    save_w = Path(args.save_witness) if args.save_witness else None
+    try:
+        rep = audit_repository(
+            Path(args.repo),
+            mode=args.mode,
+            provider=args.provider,
+            model=args.model,
+            base_url=args.base_url,
+            max_turns=args.max_turns,
+            timeout_seconds=args.timeout,
+            docker_image=args.docker_image,
+            require_digest_pin=args.require_digest_pin,
+            allow_subprocess_clean=args.allow_subprocess_clean,
+            save_witness_path=save_w,
+        )
+    except (FileNotFoundError, ValueError, RuntimeError) as exc:
+        raise SystemExit(f"blindtrial audit failed: {exc}") from exc
+
+    if args.out:
+        out_p = Path(args.out)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(rep.to_json(), encoding="utf-8")
+    if args.html_out:
+        html_p = Path(args.html_out)
+        html_p.parent.mkdir(parents=True, exist_ok=True)
+        html_p.write_text(rep.to_html(), encoding="utf-8")
+
+    if args.json:
+        print(rep.to_json(), end="")
+    else:
+        print(
+            f"BlindTrial Audit [{rep.overall_status.value.upper()}]: "
+            f"{rep.certificate.contract_name}"
+        )
+        print(f"  Summary: {rep.summary}")
+        print(
+            f"  Backend: {rep.backend} ({rep.backend_version}, "
+            f"network_isolated={rep.network_isolated}), wall={rep.wall_seconds:.2f}s"
+        )
+        print(
+            f"  Stages: {', '.join(rep.stages_run)} "
+            f"(tokens: {rep.input_tokens:,} in / {rep.output_tokens:,} out)"
+        )
+        print(f"  Repo SHA-256: {rep.certificate.repo_hash[:16]}...")
+        for v in rep.certificate.verdicts:
+            print(
+                f"  - {v.witness_name} ({v.failure_class.value}): "
+                f"{v.status.value.upper()} [2x={v.reproducible_double_replay}, "
+                f"calls={v.target_invocations}]"
+            )
+        if rep.saved_witness_path:
+            print(f"  Saved replayable witness: {rep.saved_witness_path}")
+        if args.out:
+            print(f"  Saved JSON certificate: {args.out}")
+        if args.html_out:
+            print(f"  Saved HTML report: {args.html_out}")
+
+    if rep.overall_status == VerdictStatus.PASS:
+        return 0
+    if rep.overall_status == VerdictStatus.CONVICT:
+        return CONVICT_EXIT_CODE
+    return 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="blindtrial",
-        description="Audit agent-written scientific code without reading source code.",
+        description="Audit scientific code inside isolated containers with replayable proofs.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
+
+    init_p = sub.add_parser(
+        "init",
+        help="Auto-discover target script and metrics and write a starter blindtrial.toml.",
+    )
+    init_p.add_argument("repo", nargs="?", default=".", help="Repository directory (default: .).")
+    init_p.add_argument("--script", default=None, help="Explicit Python target script path.")
+    init_p.add_argument(
+        "--command",
+        default=None,
+        help="Arbitrary command template (e.g. 'Rscript run.R {data} {out} {seed}').",
+    )
+    init_p.add_argument(
+        "--entrypoint",
+        default=None,
+        help="Python module:function entrypoint (e.g. 'my_pkg.eval:run_experiment').",
+    )
+    init_p.add_argument("--data", default=None, help="Relative path to input dataset file.")
+    init_p.add_argument(
+        "--domain",
+        default=None,
+        choices=("machine_learning", "econometrics", "agent_based_model"),
+        help="Scientific domain override.",
+    )
+    init_p.add_argument(
+        "--env",
+        action="append",
+        default=None,
+        help="Repeatable KEY=VALUE environment override (e.g. --env FAST_MODE=1).",
+    )
+    init_p.add_argument(
+        "--github-action",
+        action="store_true",
+        help="Also write .github/workflows/blindtrial.yml for automated CI auditing.",
+    )
+    init_p.add_argument("--overwrite", action="store_true", help="Overwrite existing config.")
+    init_p.add_argument("--docker-image", default=DEFAULT_DOCKER_IMAGE)
+    init_p.add_argument("--allow-subprocess-clean", action="store_true")
+    init_p.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    init_p.set_defaults(func=_cmd_init)
+
+    doc_p = sub.add_parser(
+        "doctor",
+        help="Check isolation backend, lint blindtrial.toml, and verify baseline determinism.",
+    )
+    doc_p.add_argument("repo", nargs="?", default=".", help="Repo directory or blindtrial.toml.")
+    doc_p.add_argument("--docker-image", default=DEFAULT_DOCKER_IMAGE)
+    doc_p.add_argument("--allow-subprocess-clean", action="store_true")
+    doc_p.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
+    doc_p.set_defaults(func=_cmd_doctor)
+
+    aud_p = sub.add_parser(
+        "audit",
+        help="Audit a repository configured with blindtrial.toml (exits 0 PASS, 42 CONVICT).",
+    )
+    aud_p.add_argument("repo", nargs="?", default=".", help="Repo directory or blindtrial.toml.")
+    aud_p.add_argument(
+        "--mode",
+        default="fast",
+        choices=AUDIT_MODES,
+        help="fast (0-token H03 probes), standard (H03 + H08_confirm_H10), or deep (+ H02).",
+    )
+    aud_p.add_argument(
+        "--provider",
+        default=None,
+        help="Optional LLM provider for standard/deep mode (auto-detected from env/PATH if unset).",
+    )
+    aud_p.add_argument("--model", default=None, help="Optional model name override.")
+    aud_p.add_argument("--base-url", default=None, help="Optional OpenAI-compatible base URL.")
+    aud_p.add_argument("--max-turns", type=_positive_int, default=3)
+    aud_p.add_argument("--timeout", type=_positive_finite_float, default=None)
+    aud_p.add_argument("--out", default=None, help="Path to write JSON AuditCertificate report.")
+    aud_p.add_argument("--html-out", default=None, help="Path to write self-contained HTML report.")
+    aud_p.add_argument(
+        "--save-witness",
+        default=None,
+        help="Path to save the replayable Python witness script if a bug is convicted.",
+    )
+    aud_p.add_argument("--docker-image", default=DEFAULT_DOCKER_IMAGE)
+    aud_p.add_argument("--require-digest-pin", action="store_true")
+    aud_p.add_argument("--allow-subprocess-clean", action="store_true")
+    aud_p.add_argument("--json", action="store_true", help="Emit JSON report to stdout.")
+    aud_p.set_defaults(func=_cmd_audit)
 
     demo = sub.add_parser("demo", help="Run the 6-pipeline cross-domain building benchmark.")
     demo.add_argument(
@@ -309,6 +558,7 @@ def build_parser() -> argparse.ArgumentParser:
     vw.add_argument("--timeout", type=_positive_finite_float, default=30.0)
     vw.add_argument("--require-target-execution", action="store_true")
     vw.add_argument("--opaque-target", action="store_true")
+    vw.add_argument("--target-script", default="run.py")
     vw.add_argument("--parallel-double-replay", action="store_true")
     vw.add_argument("--docker-image", default=DEFAULT_DOCKER_IMAGE)
     vw.add_argument("--require-digest-pin", action="store_true")
