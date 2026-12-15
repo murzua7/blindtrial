@@ -46,6 +46,8 @@ _ALLOWED_INVARIANT_KEYS: frozenset[str] = frozenset(
         "is_scale_invariant",
         "is_row_order_invariant",
         "prefix_invariant_metrics",
+        "prefix_cutoff_row",
+        "future_tail_fraction",
         "metric_bounds",
         "disambiguated_rules",
     }
@@ -163,6 +165,17 @@ def _expect_opt_float(
     return float(val)
 
 
+def _expect_opt_int(
+    mapping: dict[str, Any], key: str, *, section: str, default: int | None = None
+) -> int | None:
+    if key not in mapping or mapping[key] is None:
+        return default
+    val = mapping[key]
+    if isinstance(val, bool) or not isinstance(val, int):
+        raise ValueError(f"[{section}].{key} must be an integer, got {type(val).__name__}")
+    return int(val)
+
+
 def _expect_str_tuple(
     mapping: dict[str, Any], key: str, *, section: str
 ) -> tuple[str, ...]:
@@ -268,6 +281,10 @@ def load_project_config(repo_or_toml: Path) -> ProjectConfig:
         ),
         prefix_invariant_metrics=_expect_str_tuple(
             inv, "prefix_invariant_metrics", section="invariants"
+        ),
+        prefix_cutoff_row=_expect_opt_int(inv, "prefix_cutoff_row", section="invariants"),
+        future_tail_fraction=_expect_opt_float(
+            inv, "future_tail_fraction", section="invariants"
         ),
         metric_bounds=tuple(parsed_bounds),
         disambiguated_rules=_expect_str_tuple(inv, "disambiguated_rules", section="invariants"),
@@ -397,6 +414,10 @@ def render_project_config_toml(
             f"prefix_invariant_metrics = {_toml_str_list(c.prefix_invariant_metrics)}",
         ]
     )
+    if c.prefix_cutoff_row is not None:
+        lines.append(f"prefix_cutoff_row = {c.prefix_cutoff_row}")
+    if c.future_tail_fraction is not None:
+        lines.append(f"future_tail_fraction = {c.future_tail_fraction:g}")
     if c.metric_bounds:
         lines.append("metric_bounds = [")
         for m_name, lo, hi in c.metric_bounds:
@@ -490,6 +511,24 @@ def lint_project_config(repo_dir: Path, config: ProjectConfig) -> tuple[LintFind
                 message=(
                     "is_scale_invariant=true without target.csv_scale_cols disables the "
                     "zero-token scale invariance probe"
+                ),
+            )
+        )
+    if (
+        c.is_time_series
+        and c.prefix_invariant_metrics
+        and c.prefix_cutoff_row is None
+        and c.future_tail_fraction is None
+    ):
+        findings.append(
+            LintFinding(
+                severity="warning",
+                code="default_future_tail_split",
+                message=(
+                    "prefix_invariant_metrics is set on a time series without prefix_cutoff_row "
+                    "or future_tail_fraction; the zero-token probe defaults to perturbing the "
+                    "second 50% of CSV rows, so set prefix_cutoff_row (0-based first future row) "
+                    "or future_tail_fraction (e.g. 0.2) if training uses more than 50% of rows"
                 ),
             )
         )

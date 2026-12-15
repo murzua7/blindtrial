@@ -112,6 +112,19 @@ env = { FAST_AUDIT = "1", MAX_EPOCHS = "2", DEVICE = "cpu" }
 
 This tests the exact same data pipeline, loss, conservation identities, and evaluation logic in seconds inside the container.
 
+### Option E: Realistic Time-Series Cutoffs and Multi-Metric Contracts
+
+When your time-series dataset has an 80/20 or 85/15 train/test split rather than a 50/50 split, tell BlindTrial where the held-out future tail begins inside `[invariants]` using either `prefix_cutoff_row` (0-based index of the first future data row) or `future_tail_fraction` (fraction of trailing rows to perturb, strictly between `0` and `1`):
+
+```toml
+[invariants]
+is_time_series = true
+prefix_invariant_metrics = ["train_fit_metric", "n_obs"]
+prefix_cutoff_row = 56
+```
+
+If one entrypoint tests several mechanisms and returns multiple metrics, name each secondary output metric key explicitly in `metric_bounds` or `disambiguated_rules`. Contracts with two or more rules automatically require at least two blind probes before stopping, and every passing probe is recorded in both the JSON certificate and HTML report.
+
 ## 4. macOS and Windows Users (Docker and GitHub Actions)
 
 Strict Linux namespace isolation (`bwrap --unshare-net`) runs natively on Linux workstations and GitHub Actions `ubuntu-latest` runners. On macOS or Windows, you have two zero-friction options:

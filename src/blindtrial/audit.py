@@ -20,7 +20,7 @@ from pathlib import Path
 
 from blindtrial import __version__
 from blindtrial.adapter import prepare_staged_target
-from blindtrial.auditors.client import ModelClient, build_model_client
+from blindtrial.auditors.client import DEFAULT_AGY_MODEL, ModelClient, build_model_client
 from blindtrial.auditors.differential import run_differential_auditor
 from blindtrial.auditors.hunters import run_h08_confirm_h10
 from blindtrial.config import (
@@ -258,6 +258,7 @@ class SingleRepoAuditReport:
     saved_witness_path: str = ""
     summary: str = ""
     lint_findings: tuple[LintFinding, ...] = ()
+    stage_history: tuple[str, ...] = ()
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), indent=2, sort_keys=True, allow_nan=False) + "\n"
@@ -432,14 +433,14 @@ def detect_default_provider() -> tuple[str, str | None] | None:
         return ("openai", None)
     if os.environ.get("ANTHROPIC_API_KEY"):
         return ("anthropic", None)
-    for cli_bin, prov in (
-        ("agy", "cli:agy"),
-        ("codex", "cli:codex"),
-        ("claude", "cli:claude"),
-        ("gemini", "cli:gemini"),
+    for cli_bin, prov, default_model in (
+        ("agy", "cli:agy", DEFAULT_AGY_MODEL),
+        ("codex", "cli:codex", None),
+        ("claude", "cli:claude", None),
+        ("gemini", "cli:gemini", None),
     ):
         if shutil.which(cli_bin) is not None:
-            return (prov, None)
+            return (prov, default_model)
     return None
 
 
@@ -757,6 +758,20 @@ def diagnose_repository(
                             ),
                         )
                     )
+            if config.contract.disambiguated_rules and len(m1) > 1:
+                referenced = (
+                    {pm}
+                    | {m for m, _, _ in config.contract.metric_bounds}
+                    | set(config.contract.prefix_invariant_metrics)
+                )
+                rules_blob = " ".join(config.contract.disambiguated_rules)
+                unref = sorted(k for k in m1 if k not in referenced and k not in rules_blob)
+                if unref:
+                    guidance.append(
+                        f"Secondary baseline metrics ({', '.join(unref[:6])}) are not named in "
+                        "metric_bounds or disambiguated_rules; naming exact output keys in rules "
+                        "or bounds lets BlindTrial check them reliably."
+                    )
         except Exception as exc:
             baseline_err = str(exc)
             lint_findings.append(
@@ -889,6 +904,8 @@ def audit_repository(
                 provider, auto_model = auto
                 if model is None:
                     model = auto_model
+            if provider.strip().lower() == "cli:agy" and model is None:
+                model = DEFAULT_AGY_MODEL
             llm_timeout = timeout_seconds or max(config.contract.timeout_seconds * 4.0, 180.0)
             resolved_client = build_model_client(
                 provider,
@@ -904,6 +921,7 @@ def audit_repository(
 
     all_verdicts: list[ReplayVerdict] = []
     stages_run: list[str] = []
+    stage_history: list[str] = []
     total_in = 0
     total_out = 0
     overall = VerdictStatus.PASS
@@ -945,6 +963,9 @@ def audit_repository(
         if overall == VerdictStatus.PASS and mode in {"standard", "deep"}:
             assert resolved_client is not None
             stages_run.append("H08_confirm_H10")
+            h08_min_probes = (
+                2 if (len(config.contract.disambiguated_rules) >= 2 and max_turns >= 2) else 1
+            )
             out_h08 = run_h08_confirm_h10(
                 eff_repo,
                 config.contract,
@@ -952,6 +973,7 @@ def audit_repository(
                 script_relpath=eff_script,
                 data_relpath=eff_data,
                 max_turns=max_turns,
+                min_probes_before_stop=h08_min_probes,
                 preferred_backend=chosen_backend,
                 strict_isolation=strict_iso,
                 require_target_execution=True,
@@ -965,8 +987,11 @@ def audit_repository(
             )
             total_in += out_h08.input_tokens
             total_out += out_h08.output_tokens
-            if out_h08.convicting_verdict is not None:
+            if out_h08.executed_verdicts:
+                all_verdicts.extend(out_h08.executed_verdicts)
+            elif out_h08.convicting_verdict is not None:
                 all_verdicts.append(out_h08.convicting_verdict)
+            stage_history.extend(f"[H08_confirm_H10] {line}" for line in out_h08.history)
             if out_h08.status == VerdictStatus.CONVICT:
                 overall = VerdictStatus.CONVICT
                 failing_stage = "H08_confirm_H10"
@@ -1000,8 +1025,11 @@ def audit_repository(
             )
             total_in += out_h02.input_tokens
             total_out += out_h02.output_tokens
-            if out_h02.convicting_verdict is not None:
+            if out_h02.executed_verdicts:
+                all_verdicts.extend(out_h02.executed_verdicts)
+            elif out_h02.convicting_verdict is not None:
                 all_verdicts.append(out_h02.convicting_verdict)
+            stage_history.extend(f"[H02_differential] {line}" for line in out_h02.history)
             if out_h02.status == VerdictStatus.CONVICT:
                 overall = VerdictStatus.CONVICT
                 failing_stage = "H02_differential"
@@ -1048,6 +1076,7 @@ def audit_repository(
         saved_witness_path=saved_witness_str,
         summary=summary,
         lint_findings=lint_findings,
+        stage_history=tuple(stage_history),
     )
 
 
@@ -1090,6 +1119,20 @@ def render_audit_report_html(report: SingleRepoAuditReport) -> str:
         )
         lint_block = f"<h2>Contract Lint Notes</h2><ul>{items}</ul>"
 
+    trace_block = ""
+    if report.stage_history:
+        trace_items = "".join(
+            f"<li><code>{html.escape(line)}</code></li>" for line in report.stage_history
+        )
+        trace_block = f"<h2>Auditor Turn Trace</h2><ul>{trace_items}</ul>"
+
+    provider_item = ""
+    if report.provider and report.provider != "none":
+        provider_item = (
+            f"<li>Provider / model: <code>{html.escape(report.provider)}</code> "
+            f"(<code>{html.escape(report.model_name)}</code>)</li>\n"
+        )
+
     return (
         "<!DOCTYPE html>\n"
         '<html lang="en">\n'
@@ -1120,7 +1163,8 @@ def render_audit_report_html(report: SingleRepoAuditReport) -> str:
         f"<li>Timestamp (UTC): <code>{html.escape(report.timestamp_utc)}</code></li>\n"
         f"<li>Mode and stages: <code>{html.escape(report.mode)}</code> "
         f"({html.escape(', '.join(report.stages_run))})</li>\n"
-        f"<li>Backend: <code>{html.escape(report.backend)}</code> "
+        + provider_item
+        + f"<li>Backend: <code>{html.escape(report.backend)}</code> "
         f"(<code>{html.escape(report.backend_version)}</code>, "
         f"network_isolated=<code>{report.network_isolated}</code>)</li>\n"
         f"<li>Repository SHA-256: <code>{html.escape(report.certificate.repo_hash)}</code></li>\n"
@@ -1137,6 +1181,7 @@ def render_audit_report_html(report: SingleRepoAuditReport) -> str:
         + "".join(rows)
         + "</tbody></table>\n"
         + witness_block
+        + trace_block
         + lint_block
         + "</div>\n"
         "</body>\n"

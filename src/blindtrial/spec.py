@@ -131,6 +131,8 @@ class ExperimentContract:
     seed_stability_tolerance: float | None = None
     is_row_order_invariant: bool = False
     prefix_invariant_metrics: tuple[str, ...] = ()
+    prefix_cutoff_row: int | None = None
+    future_tail_fraction: float | None = None
     metric_bounds: tuple[tuple[str, float | None, float | None], ...] = ()
 
     def __post_init__(self) -> None:
@@ -158,6 +160,23 @@ class ExperimentContract:
         for p_name in self.prefix_invariant_metrics:
             if not p_name.strip():
                 raise ValueError("prefix_invariant_metrics entries must be non-empty")
+        if self.prefix_cutoff_row is not None and self.future_tail_fraction is not None:
+            raise ValueError(
+                "Specify at most one of prefix_cutoff_row or future_tail_fraction, not both"
+            )
+        if self.prefix_cutoff_row is not None and (
+            isinstance(self.prefix_cutoff_row, bool)
+            or not isinstance(self.prefix_cutoff_row, int)
+            or self.prefix_cutoff_row < 1
+        ):
+            raise ValueError("prefix_cutoff_row must be an integer >= 1 when set")
+        if self.future_tail_fraction is not None and (
+            not _is_finite_real(self.future_tail_fraction)
+            or not (0.0 < float(self.future_tail_fraction) < 1.0)
+        ):
+            raise ValueError(
+                "future_tail_fraction must be a finite number strictly between 0 and 1"
+            )
         for m_name, lo, hi in self.metric_bounds:
             if not m_name.strip():
                 raise ValueError("metric_bounds metric name must be non-empty")

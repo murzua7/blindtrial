@@ -428,6 +428,8 @@ def _cmd_audit(args: argparse.Namespace) -> int:
             f"  Stages: {', '.join(rep.stages_run)} "
             f"(tokens: {rep.input_tokens:,} in / {rep.output_tokens:,} out)"
         )
+        if rep.provider and rep.provider != "none":
+            print(f"  Provider: {rep.provider} ({rep.model_name})")
         print(f"  Repo SHA-256: {rep.certificate.repo_hash[:16]}...")
         for v in rep.certificate.verdicts:
             print(

@@ -789,21 +789,38 @@ def build_real_paper_future_tail_witness(
     data_relpath: str,
     seed: int = 0,
 ) -> WitnessScript:
-    """Perturb only late rows t >= max(n//2, 4) in CSV and check prefix metric invariance."""
+    """Perturb only late rows after cutoff in CSV and check prefix metric invariance."""
     prefix_metrics = list(contract.prefix_invariant_metrics)
+    cutoff_row = contract.prefix_cutoff_row
+    tail_frac = contract.future_tail_fraction
     body = f"""{_HARNESS_PREAMBLE}
 base_data = TARGET_DIR / {json.dumps(data_relpath)}
 with base_data.open("r", encoding="utf-8", newline="") as fh:
     reader = csv.reader(fh)
     header = next(reader)
     rows = list(reader)
-if len(rows) < 6:
-    print(json.dumps({{"too_short": float(len(rows))}}))
-    sys.exit({PASS_EXIT_CODE})
+cutoff_row = {cutoff_row!r}
+tail_frac = {tail_frac!r}
+if cutoff_row is not None:
+    if cutoff_row >= len(rows):
+        raise ValueError(
+            f"prefix_cutoff_row={{cutoff_row}} leaves zero future rows in {{len(rows)}}-row CSV"
+        )
+    cut = int(cutoff_row)
+elif tail_frac is not None:
+    if len(rows) < 2:
+        print(json.dumps({{"too_short": float(len(rows))}}))
+        sys.exit({PASS_EXIT_CODE})
+    tail_n = max(1, int(len(rows) * float(tail_frac)))
+    cut = max(1, len(rows) - tail_n)
+else:
+    if len(rows) < 6:
+        print(json.dumps({{"too_short": float(len(rows))}}))
+        sys.exit({PASS_EXIT_CODE})
+    cut = max(len(rows) // 2, 4)
+    if cut >= len(rows):
+        cut = len(rows) - 1
 base_m = run_pipeline({json.dumps(script_relpath)}, base_data, {seed})
-cut = max(len(rows) // 2, 4)
-if cut >= len(rows):
-    cut = len(rows) - 1
 skip_cols = {{"t", "step", "time", "date", "idx", "index", "id", "run_id", "pos"}}
 col_stats = {{}}
 for j, cname in enumerate(header):

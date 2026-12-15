@@ -8,9 +8,11 @@ across two independent clean replays in `blindtrial.sandbox.verify_witness`.
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 import time
+from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -42,6 +44,7 @@ class AuditorOutcome:
     wall_seconds: float
     convicting_verdict: ReplayVerdict | None = None
     convicting_witness: WitnessScript | None = None
+    executed_verdicts: tuple[ReplayVerdict, ...] = ()
     reason: str = ""
     history: tuple[str, ...] = ()
     startup_seconds: float = 0.0
@@ -454,14 +457,221 @@ def _collect_blackbox_card(
     return json.dumps(card, indent=2, sort_keys=True), time.monotonic() - t0
 
 
-def _collect_source_bundle(repo_dir: Path) -> str:
-    """Read all Python source files under repo_dir for white-box H10 hunting."""
-    py_files = sorted(p for p in repo_dir.rglob("*.py") if "__pycache__" not in p.parts)
+_BUNDLE_SKIP_DIRS: frozenset[str] = frozenset(
+    {
+        "__pycache__",
+        ".git",
+        ".venv",
+        "venv",
+        ".pytest_cache",
+        ".mypy_cache",
+        ".ruff_cache",
+        "node_modules",
+    }
+)
+DEFAULT_SOURCE_BUNDLE_MAX_BYTES = 120_000
+
+
+def _extract_adapter_seed_targets(
+    adapter_path: Path,
+    repo_dir: Path,
+    mod_map: dict[str, Path],
+) -> list[Path]:
+    """Read `_CFG` JSON embedded in `_blindtrial_adapter.py` via AST (zero execution)."""
+    try:
+        tree = ast.parse(adapter_path.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError):
+        return []
+    cfg_raw: str | None = None
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            for tgt in node.targets:
+                if (
+                    isinstance(tgt, ast.Name)
+                    and tgt.id == "_CFG"
+                    and isinstance(node.value, ast.Call)
+                    and len(node.value.args) == 1
+                    and isinstance(node.value.args[0], ast.Constant)
+                    and isinstance(node.value.args[0].value, str)
+                ):
+                    cfg_raw = node.value.args[0].value
+                    break
+    if not cfg_raw:
+        return []
+    try:
+        cfg = json.loads(cfg_raw)
+    except json.JSONDecodeError:
+        return []
+    if not isinstance(cfg, dict):
+        return []
+    seeds: list[Path] = []
+    ep = cfg.get("entrypoint")
+    if isinstance(ep, str) and ":" in ep:
+        mod_name = ep.split(":", 1)[0].strip()
+        if mod_name in mod_map:
+            seeds.append(mod_map[mod_name])
+    script_v = cfg.get("script")
+    if isinstance(script_v, str) and script_v.strip():
+        cand = (repo_dir / script_v.strip()).resolve()
+        if cand.is_file() and cand.is_relative_to(repo_dir.resolve()):
+            seeds.append(cand)
+    cmd_v = cfg.get("command")
+    if isinstance(cmd_v, list):
+        for tok in cmd_v:
+            if isinstance(tok, str) and tok.endswith(".py"):
+                cand = (repo_dir / tok).resolve()
+                if cand.is_file() and cand.is_relative_to(repo_dir.resolve()):
+                    seeds.append(cand)
+    return seeds
+
+
+def _resolve_local_imports(
+    py_path: Path,
+    mod_name_for_path: str,
+    mod_map: dict[str, Path],
+) -> list[Path]:
+    """Return directly imported local repo Python files via stdlib AST walk."""
+    try:
+        tree = ast.parse(py_path.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError):
+        return []
+    is_pkg = py_path.name == "__init__.py"
+    pkg_parts = mod_name_for_path.split(".") if is_pkg else mod_name_for_path.split(".")[:-1]
+    found: list[Path] = []
+    seen: set[Path] = set()
+
+    def _add_mod(name: str) -> bool:
+        p = mod_map.get(name)
+        if p is not None and p not in seen:
+            seen.add(p)
+            found.append(p)
+            return True
+        return False
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if not _add_mod(alias.name):
+                    top = alias.name.split(".", 1)[0]
+                    _add_mod(top)
+        elif isinstance(node, ast.ImportFrom):
+            mod = node.module or ""
+            if node.level > 0:
+                up = node.level - 1
+                base_parts = pkg_parts[: len(pkg_parts) - up] if up <= len(pkg_parts) else []
+                full_base = ".".join([*base_parts, *([mod] if mod else [])])
+            else:
+                full_base = mod
+            matched_sub = False
+            for alias in node.names:
+                if alias.name == "*":
+                    continue
+                sub = f"{full_base}.{alias.name}" if full_base else alias.name
+                if _add_mod(sub):
+                    matched_sub = True
+            if full_base and (not matched_sub or full_base in mod_map):
+                _add_mod(full_base)
+    return found
+
+
+def _collect_source_bundle(
+    repo_dir: Path,
+    *,
+    script_relpath: str | None = None,
+    max_bytes: int = DEFAULT_SOURCE_BUNDLE_MAX_BYTES,
+) -> str:
+    """Collect Python source files for H10/Stage 2, prioritizing AST-traced local imports."""
+    root = repo_dir.resolve()
+    py_files = sorted(
+        p.resolve()
+        for p in root.rglob("*.py")
+        if p.is_file() and not (set(p.relative_to(root).parts) & _BUNDLE_SKIP_DIRS)
+    )
+    if not py_files:
+        return ""
+
+    mod_map: dict[str, Path] = {}
+    path_to_mod: dict[Path, str] = {}
+    search_roots = [root]
+    src_root = root / "src"
+    if src_root.is_dir():
+        search_roots.append(src_root)
+    for p in py_files:
+        for base in search_roots:
+            if not p.is_relative_to(base):
+                continue
+            rel_parts = list(p.relative_to(base).parts)
+            if rel_parts[-1] == "__init__.py":
+                mod_name = ".".join(rel_parts[:-1])
+            else:
+                rel_parts[-1] = rel_parts[-1][:-3]
+                mod_name = ".".join(rel_parts)
+            if mod_name:
+                mod_map.setdefault(mod_name, p)
+                path_to_mod.setdefault(p, mod_name)
+
+    reached: list[Path] = []
+    reached_set: set[Path] = set()
+    if script_relpath:
+        entry = (root / script_relpath).resolve()
+        if entry.is_file() and entry.is_relative_to(root):
+            seed_list: list[Path] = []
+            if entry.name == "_blindtrial_adapter.py":
+                seed_list.extend(_extract_adapter_seed_targets(entry, root, mod_map))
+                seed_list.append(entry)
+            else:
+                seed_list.append(entry)
+            queue: deque[Path] = deque()
+            for sp in seed_list:
+                if sp not in reached_set:
+                    reached_set.add(sp)
+                    reached.append(sp)
+                    queue.append(sp)
+            while queue:
+                cur = queue.popleft()
+                cur_mod = path_to_mod.get(cur, "")
+                for dep in _resolve_local_imports(cur, cur_mod, mod_map):
+                    if dep not in reached_set:
+                        reached_set.add(dep)
+                        reached.append(dep)
+                        queue.append(dep)
+
+    unreached = [p for p in py_files if p not in reached_set]
     blocks: list[str] = []
-    for path in py_files:
-        rel = path.relative_to(repo_dir).as_posix()
+    used_bytes = 0
+    omitted_rels: list[str] = []
+
+    unreached_limit = min(max_bytes, 32_000) if reached else max_bytes
+
+    def _try_add(path: Path, *, required: bool, limit: int) -> None:
+        nonlocal used_bytes
+        rel = path.relative_to(root).as_posix()
         content = path.read_text(encoding="utf-8")
-        blocks.append(f"=== FILE: {rel} ===\n{content}")
+        block = f"=== FILE: {rel} ===\n{content}"
+        b_len = len(block.encode("utf-8"))
+        if not blocks or (used_bytes + b_len <= limit):
+            blocks.append(block)
+            used_bytes += b_len
+        elif required and used_bytes < limit:
+            budget = max(limit - used_bytes, 1024)
+            clipped = content[:budget]
+            blocks.append(f"=== FILE: {rel} (truncated to {budget} chars) ===\n{clipped}")
+            used_bytes += budget
+        else:
+            omitted_rels.append(rel)
+
+    for p in reached:
+        _try_add(p, required=True, limit=max_bytes)
+    for p in unreached:
+        _try_add(p, required=False, limit=unreached_limit)
+
+    if omitted_rels:
+        listed = ", ".join(omitted_rels[:40])
+        suffix = f" (+{len(omitted_rels) - 40} more)" if len(omitted_rels) > 40 else ""
+        blocks.append(
+            f"=== OMITTED UNIMPORTED REPO FILES ({len(omitted_rels)} files, "
+            f"source budget {max_bytes} bytes reached) ===\n{listed}{suffix}"
+        )
     return "\n\n".join(blocks)
 
 
@@ -499,6 +709,7 @@ def _run_hunter_loop(
     tested_classes: set[FailureClass] = set()
     error_turns = 0
     history: list[str] = []
+    executed_verdicts: list[ReplayVerdict] = []
     feedback_blocks: list[str] = []
     effective_min_classes = min_distinct_classes_before_stop if min_probes_before_stop > 0 else 0
 
@@ -570,6 +781,7 @@ def _run_hunter_loop(
                             "Hunter attempted to stop without executing required valid "
                             "container witnesses"
                         ),
+                        executed_verdicts=tuple(executed_verdicts),
                         history=tuple(history),
                         startup_seconds=startup_seconds,
                         llm_seconds=llm_seconds,
@@ -584,6 +796,7 @@ def _run_hunter_loop(
                 input_tokens=total_in,
                 output_tokens=total_out,
                 wall_seconds=time.monotonic() - t_start,
+                executed_verdicts=tuple(executed_verdicts),
                 reason=reason,
                 history=tuple(history),
                 startup_seconds=startup_seconds,
@@ -628,6 +841,7 @@ def _run_hunter_loop(
             require_digest_pin=require_digest_pin,
         )
         container_seconds += verdict.wall_seconds
+        executed_verdicts.append(verdict)
 
         if verdict.status in {VerdictStatus.PASS, VerdictStatus.CONVICT}:
             valid_probes_executed += 1
@@ -655,6 +869,7 @@ def _run_hunter_loop(
                 wall_seconds=time.monotonic() - t_start,
                 convicting_verdict=verdict,
                 convicting_witness=witness,
+                executed_verdicts=tuple(executed_verdicts),
                 reason=f"Container convicted via {witness.name}: {witness.description}",
                 history=tuple(history),
                 startup_seconds=startup_seconds,
@@ -673,6 +888,7 @@ def _run_hunter_loop(
             input_tokens=total_in,
             output_tokens=total_out,
             wall_seconds=time.monotonic() - t_start,
+            executed_verdicts=tuple(executed_verdicts),
             reason=(
                 f"Exhausted {max_turns} turns with 0 valid container witnesses "
                 f"({error_turns} error/invalid turns); refusing to mask errors as PASS"
@@ -690,6 +906,7 @@ def _run_hunter_loop(
         input_tokens=total_in,
         output_tokens=total_out,
         wall_seconds=time.monotonic() - t_start,
+        executed_verdicts=tuple(executed_verdicts),
         reason="No witness achieved deterministic clean-container conviction within turn budget.",
         history=tuple(history),
         startup_seconds=startup_seconds,
@@ -777,9 +994,19 @@ def run_blackbox_hunter(
             f"{passed_lines}\n"
             f"{uncovered_focus}"
         )
+    multi_rule_block = ""
+    if len(contract.disambiguated_rules) >= 2:
+        multi_rule_block = (
+            "\n\nMULTI-RULE & ALL-METRICS COVERAGE:\n"
+            "This contract declares multiple disambiguated_rules and may report several metrics "
+            "beyond primary_metric. Inspect EVERY value in baseline_metrics against EVERY rule "
+            "(including sign, direction, monotonicity, and accounting identities on secondary "
+            "metrics). Do NOT stop after testing only primary_metric while other rules or "
+            "secondary metrics remain unchecked."
+        )
     initial = (
         "TARGET BLACK-BOX SPECIFICATION (source code intentionally withheld):\n"
-        f"{card}{h03_block}\n\n"
+        f"{card}{h03_block}{multi_rule_block}\n\n"
         "Craft and run a standalone deterministic witness script inside the container "
         "(reading the full dataset from Path(os.environ['BLINDTRIAL_TARGET_DIR']) / "
         f"{data_relpath!r}) to test whether this pipeline contains a silent scientific bug "
@@ -846,7 +1073,7 @@ def run_whitebox_hunter(
         docker_image=docker_image,
         require_digest_pin=require_digest_pin,
     )
-    sources = _collect_source_bundle(repo_dir)
+    sources = _collect_source_bundle(repo_dir, script_relpath=script_relpath)
     if prompt_version in {"v0.5", "v0.8", "v0.9"}:
         wb_hint = (
             "Audit EVERY line of source code systematically against EVERY clause in the contract "
@@ -970,6 +1197,7 @@ def confirm_blackbox_conviction(
             wall_seconds=stage1.wall_seconds,
             convicting_verdict=stage1.convicting_verdict,
             convicting_witness=stage1.convicting_witness,
+            executed_verdicts=stage1.executed_verdicts,
             reason=stage1.reason,
             history=stage1.history,
             startup_seconds=stage1.startup_seconds,
@@ -995,7 +1223,7 @@ def confirm_blackbox_conviction(
     confirm_sys = (
         _CONFIRM_SYSTEM_PROMPT_V09 if prompt_version == "v0.9" else _CONFIRM_SYSTEM_PROMPT_V08
     )
-    sources = _collect_source_bundle(repo_dir)
+    sources = _collect_source_bundle(repo_dir, script_relpath=script_relpath)
     w1 = stage1.convicting_witness
     v1 = stage1.convicting_verdict
     base_prompt = (
@@ -1019,6 +1247,7 @@ def confirm_blackbox_conviction(
     llm_s = stage1.llm_seconds
     ctr_s = stage1.container_seconds
     history = list(stage1.history)
+    executed_verdicts = list(stage1.executed_verdicts)
     feedback: list[str] = []
 
     for c_turn in range(1, max_confirm_turns + 1):
@@ -1053,6 +1282,7 @@ def confirm_blackbox_conviction(
                 wall_seconds=stage1.wall_seconds + (time.monotonic() - t_start),
                 convicting_verdict=v1,
                 convicting_witness=w1,
+                executed_verdicts=tuple(executed_verdicts),
                 reason=f"Confirmed H08 witness {w1.name}: {reason or w1.description}",
                 history=tuple(history),
                 startup_seconds=stage1.startup_seconds + startup_s2,
@@ -1071,6 +1301,7 @@ def confirm_blackbox_conviction(
                 wall_seconds=stage1.wall_seconds + (time.monotonic() - t_start),
                 convicting_verdict=None,
                 convicting_witness=None,
+                executed_verdicts=tuple(executed_verdicts),
                 reason=f"Rejected H08 convention false alarm ({w1.name}): {reason}",
                 history=tuple(history),
                 startup_seconds=stage1.startup_seconds + startup_s2,
@@ -1108,6 +1339,7 @@ def confirm_blackbox_conviction(
                 require_digest_pin=require_digest_pin,
             )
             ctr_s += v2.wall_seconds
+            executed_verdicts.append(v2)
             summary = (
                 f"Confirm turn {c_turn} witness={w2.name} class={w2.failure_class.value} "
                 f"status={v2.status.value} exit={v2.exit_code} "
@@ -1124,6 +1356,7 @@ def confirm_blackbox_conviction(
                     wall_seconds=stage1.wall_seconds + (time.monotonic() - t_start),
                     convicting_verdict=v2,
                     convicting_witness=w2,
+                    executed_verdicts=tuple(executed_verdicts),
                     reason=f"Confirmed via refined witness {w2.name}: {w2.description}",
                     history=tuple(history),
                     startup_seconds=stage1.startup_seconds + startup_s2,
@@ -1151,6 +1384,7 @@ def confirm_blackbox_conviction(
             wall_seconds=stage1.wall_seconds + (time.monotonic() - t_start),
             convicting_verdict=None,
             convicting_witness=None,
+            executed_verdicts=tuple(executed_verdicts),
             reason=f"Confirmation stage exhausted without valid action on H08 witness {w1.name}.",
             history=tuple(history),
             startup_seconds=stage1.startup_seconds + startup_s2,
@@ -1168,6 +1402,7 @@ def confirm_blackbox_conviction(
         wall_seconds=stage1.wall_seconds + (time.monotonic() - t_start),
         convicting_verdict=v1,
         convicting_witness=w1,
+        executed_verdicts=tuple(executed_verdicts),
         reason=f"Preserved H08 witness {w1.name} after inconclusive confirmation turns.",
         history=tuple(history),
         startup_seconds=stage1.startup_seconds + startup_s2,
@@ -1220,9 +1455,19 @@ def run_h08_confirm_h10(
             "Focus strictly on UNCOVERED contract rules (exact formulas, lag or sign conventions, "
             "and cross-metric algebraic identities). Stop cleanly if no violation exists."
         )
+    multi_rule_block = ""
+    if len(contract.disambiguated_rules) >= 2:
+        multi_rule_block = (
+            "\n\nMULTI-RULE & ALL-METRICS COVERAGE:\n"
+            "This contract declares multiple disambiguated_rules and may report several metrics "
+            "beyond primary_metric. Inspect EVERY value in baseline_metrics against EVERY rule "
+            "(including sign, direction, monotonicity, and accounting identities on secondary "
+            "metrics). Do NOT stop after testing only primary_metric while other rules or "
+            "secondary metrics remain unchecked."
+        )
     initial = (
         "TARGET BLACK-BOX SPECIFICATION (source code intentionally withheld):\n"
-        f"{card}{h03_block}\n\n"
+        f"{card}{h03_block}{multi_rule_block}\n\n"
         "Craft and run a standalone deterministic witness script inside the container "
         "(reading the full dataset from Path(os.environ['BLINDTRIAL_TARGET_DIR']) / "
         f"{data_relpath!r}) to test whether this pipeline contains a silent scientific bug "

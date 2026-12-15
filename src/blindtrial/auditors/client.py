@@ -748,6 +748,9 @@ class CliModelClient:
         )
 
 
+DEFAULT_AGY_MODEL = "gemini-4-hydrogen-low"
+
+
 def build_model_client(
     provider: str,
     *,
@@ -759,7 +762,8 @@ def build_model_client(
     p = provider.strip().lower()
     if p.startswith("cli:"):
         tool = p.split(":", 1)[1]
-        return CliModelClient(tool, model=model, timeout_seconds=timeout_seconds)
+        resolved_model = model or (DEFAULT_AGY_MODEL if tool == "agy" else None)
+        return CliModelClient(tool, model=resolved_model, timeout_seconds=timeout_seconds)
     if p == "anthropic":
         return AnthropicClient(
             model=model or "claude-sonnet-4-6",
