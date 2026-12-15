@@ -27,7 +27,7 @@ from blindtrial.spec import (
 
 
 def test_version_and_contract_validation() -> None:
-    assert __version__ == "0.8.0"
+    assert __version__ == "0.9.0"
     with pytest.raises(ValueError, match="name"):
         ExperimentContract("  ", DomainKind.MACHINE_LEARNING, "ridge", "r2")
     with pytest.raises(ValueError, match="methods_summary"):
@@ -175,4 +175,52 @@ def test_seed_stability_tolerance_and_replay_verdict_finiteness_validation() -> 
             repo_hash="h",
             witness_hash="wh",
             metrics={"bad": math.nan},
+        )
+
+
+def test_v09_contract_neutral_invariant_fields_validation() -> None:
+    c_ok = ExperimentContract(
+        "inv_ok",
+        DomainKind.MACHINE_LEARNING,
+        "Bounded causal model.",
+        "ece",
+        is_row_order_invariant=True,
+        prefix_invariant_metrics=("early_y", "step0_x"),
+        metric_bounds=(("ece", 0.0, 1.0), ("min_eig", -1e-6, None)),
+    )
+    assert c_ok.is_row_order_invariant is True
+    assert c_ok.prefix_invariant_metrics == ("early_y", "step0_x")
+    assert len(c_ok.metric_bounds) == 2
+
+    with pytest.raises(ValueError, match="metric_bounds"):
+        ExperimentContract(
+            "bad_nan",
+            DomainKind.MACHINE_LEARNING,
+            "Bad bound.",
+            "ece",
+            metric_bounds=(("ece", math.nan, 1.0),),
+        )
+    with pytest.raises(ValueError, match="metric_bounds"):
+        ExperimentContract(
+            "bad_order",
+            DomainKind.MACHINE_LEARNING,
+            "Inverted bound.",
+            "ece",
+            metric_bounds=(("ece", 1.0, 0.5),),
+        )
+    with pytest.raises(ValueError, match="metric_bounds"):
+        ExperimentContract(
+            "bad_both_none",
+            DomainKind.MACHINE_LEARNING,
+            "No bound.",
+            "ece",
+            metric_bounds=(("ece", None, None),),
+        )
+    with pytest.raises(ValueError, match="prefix_invariant_metrics"):
+        ExperimentContract(
+            "bad_prefix",
+            DomainKind.MACHINE_LEARNING,
+            "Blank prefix.",
+            "ece",
+            prefix_invariant_metrics=("  ",),
         )

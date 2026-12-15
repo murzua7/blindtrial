@@ -28,6 +28,7 @@ from blindtrial.auditors.hunters import (
 from blindtrial.auditors.llm_judge import run_llm_judge
 from blindtrial.benchmark.starter import BenchmarkPair
 from blindtrial.sandbox import (
+    DEFAULT_DOCKER_IMAGE,
     IsolationMode,
     get_backend_version,
     select_backend,
@@ -137,6 +138,9 @@ class BenchmarkComparisonReport:
     require_target_execution: bool = False
     opaque_target: bool = False
     parallel_double_replay: bool = False
+    require_digest_pin: bool = False
+    sandboxed_precheck: bool = False
+    precheck_seconds: float = 0.0
     pass_h03_context_to_h08: bool = False
     calibrated_null_guard: bool = False
     prompt_version: str = "v0.2"
@@ -184,12 +188,13 @@ def _run_h03_probes(
     history: list[str] = []
     container_s = 0.0
     for idx, witness in enumerate(pair.witnesses, start=1):
+        probe_timeout = max(60.0, 2.0 * pair.contract.timeout_seconds)
         verdict = verify_witness(
             repo_dir,
             witness,
             preferred_backend=preferred_backend,
             strict_isolation=strict_isolation,
-            timeout_seconds=pair.contract.timeout_seconds,
+            timeout_seconds=probe_timeout,
             double_replay=True,
             parallel_double_replay=parallel_double_replay,
             require_target_execution=require_target_execution,
@@ -243,6 +248,8 @@ def _run_h03_then_h08(
     opaque_target: bool = False,
     parallel_double_replay: bool = False,
     require_digest_pin: bool = False,
+    sandboxed_precheck: bool = False,
+    docker_image: str = DEFAULT_DOCKER_IMAGE,
     pass_h03_context_to_h08: bool = False,
     fail_loud_on_zero_valid_probes: bool,
     prompt_version: str,
@@ -328,6 +335,8 @@ def _run_single_arm_on_repo(
     opaque_target: bool = False,
     parallel_double_replay: bool = False,
     require_digest_pin: bool = False,
+    sandboxed_precheck: bool = False,
+    docker_image: str = DEFAULT_DOCKER_IMAGE,
     pass_h03_context_to_h08: bool = False,
     h08_min_probes_before_stop: int = 1,
     h08_min_distinct_classes_before_stop: int = 1,
@@ -349,7 +358,7 @@ def _run_single_arm_on_repo(
     if client is None:
         raise ValueError(f"Arm {arm_name!r} requires a ModelClient instance")
     if arm_name == "H02_differential":
-        h02_cap = 3 if prompt_version in {"v0.4", "v0.5", "v0.8"} else 2
+        h02_cap = 3 if prompt_version in {"v0.4", "v0.5", "v0.8", "v0.9"} else 2
         return run_differential_auditor(
             repo_dir,
             pair.contract,
@@ -501,6 +510,8 @@ def compare_auditors(
     opaque_target: bool = False,
     parallel_double_replay: bool = False,
     require_digest_pin: bool = False,
+    sandboxed_precheck: bool = False,
+    docker_image: str = DEFAULT_DOCKER_IMAGE,
     pass_h03_context_to_h08: bool = False,
     h08_min_probes_before_stop: int = 1,
     h08_min_distinct_classes_before_stop: int = 1,
@@ -530,12 +541,42 @@ def compare_auditors(
     mode, _net_iso = select_backend(preferred_backend, strict_isolation=strict_isolation)
     b_ver = get_backend_version(mode)
 
-    # Validate every silent fault ONCE up front (eliminates redundant per-arm runs)
+    # Validate every silent fault ONCE up front (parallel & sandboxed when sandboxed_precheck=True)
+    t_pre = time.monotonic()
     fault_cases = tuple(p.fault_case for p in pairs)
-    for fc in fault_cases:
-        chk = verify_silent_fault(fc)
-        if not chk.is_valid_silent_fault:
-            raise ValueError(f"Invalid benchmark fault case {fc.name!r}: {chk.detail}")
+    if sandboxed_precheck and max_workers > 1 and len(fault_cases) > 1:
+        def _chk_one(p_item: BenchmarkPair) -> tuple[str, bool, str]:
+            chk = verify_silent_fault(
+                p_item.fault_case,
+                sandboxed=True,
+                preferred_backend=preferred_backend,
+                strict_isolation=strict_isolation,
+                timeout_seconds=max(30.0, p_item.contract.timeout_seconds),
+                docker_image=docker_image,
+                require_digest_pin=require_digest_pin,
+            )
+            return p_item.fault_case.name, chk.is_valid_silent_fault, chk.detail
+
+        with ThreadPoolExecutor(max_workers=min(max_workers, len(pairs))) as pre_pool:
+            for fc_name, ok_flag, det in pre_pool.map(_chk_one, pairs):
+                if not ok_flag:
+                    raise ValueError(f"Invalid benchmark fault case {fc_name!r}: {det}")
+    else:
+        for p_item in pairs:
+            chk = verify_silent_fault(
+                p_item.fault_case,
+                sandboxed=sandboxed_precheck,
+                preferred_backend=preferred_backend,
+                strict_isolation=strict_isolation,
+                timeout_seconds=max(30.0, p_item.contract.timeout_seconds),
+                docker_image=docker_image,
+                require_digest_pin=require_digest_pin,
+            )
+            if not chk.is_valid_silent_fault:
+                raise ValueError(
+                    f"Invalid benchmark fault case {p_item.fault_case.name!r}: {chk.detail}"
+                )
+    precheck_s = round(time.monotonic() - t_pre, 4)
 
     # Deduplicate shared clean repositories while preserving deterministic task order
     tasks: list[tuple[BenchmarkPair, Path, bool]] = []
@@ -735,6 +776,9 @@ def compare_auditors(
         require_target_execution=require_target_execution,
         opaque_target=opaque_target,
         parallel_double_replay=parallel_double_replay,
+        require_digest_pin=require_digest_pin,
+        sandboxed_precheck=sandboxed_precheck,
+        precheck_seconds=precheck_s,
         pass_h03_context_to_h08=pass_h03_context_to_h08,
         calibrated_null_guard=calibrated_null_guard,
         prompt_version=prompt_version,

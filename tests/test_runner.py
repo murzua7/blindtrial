@@ -469,3 +469,23 @@ def test_compare_auditors_runs_h08_confirm_h10_end_to_end(tmp_path: Path) -> Non
     assert arm.calibration is not None
     assert arm.calibration.killed == 1
     assert arm.calibration.clean_false_positives == 0
+
+
+def test_compare_auditors_sandboxed_precheck_records_metadata_and_timing(tmp_path: Path) -> None:
+    pairs = materialize_starter_benchmark(tmp_path / "b6")[:2]
+    rep = compare_auditors(
+        pairs,
+        client=None,
+        arms=("H03_probes",),
+        max_workers=2,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        sandboxed_precheck=True,
+        require_digest_pin=False,
+    )
+    assert rep.sandboxed_precheck is True
+    assert rep.precheck_seconds > 0.0
+    assert rep.require_digest_pin is False
+    assert rep.arms[0].calibration is not None
+    assert rep.arms[0].calibration.killed == 2
+    assert rep.arms[0].calibration.clean_false_positives == 0

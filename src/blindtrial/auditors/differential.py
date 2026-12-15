@@ -141,6 +141,20 @@ _DIFFERENTIAL_SYSTEM_PROMPT_V08 = (
 )
 
 
+_DIFFERENTIAL_SYSTEM_PROMPT_V09 = (
+    _DIFFERENTIAL_SYSTEM_PROMPT_V08
+    + """\
+- TAIL-STDERR & NUMERICAL MICRO-CONVENTION DISCIPLINE (v0.9):
+  * On non-zero target exit codes, ALWAYS propagate the TAIL of stderr (`p.stderr.strip()[-400:]`)
+    so the actual Python exception message at the bottom of the traceback is never clipped off.
+  * NEVER convict on tiny float32 representation epsilons (<= 1e-6, such as 0.10000000149 vs 0.1),
+    integer floor/round split counts (int(frac * N) vs frac * N), unstated sample-vs-population
+    variance ddof (N-1 vs N), unstated ascent (+) vs descent (-) optimizer sign, or unstated
+    subset-vs-total denominators unless explicitly fixed by `disambiguated_rules`.
+"""
+)
+
+
 def run_differential_auditor(
     repo_dir: Path,
     contract: ExperimentContract,
@@ -171,7 +185,9 @@ def run_differential_auditor(
         opaque_target=opaque_target,
         require_digest_pin=require_digest_pin,
     )
-    if prompt_version == "v0.8":
+    if prompt_version == "v0.9":
+        sys_prompt = _DIFFERENTIAL_SYSTEM_PROMPT_V09
+    elif prompt_version == "v0.8":
         sys_prompt = _DIFFERENTIAL_SYSTEM_PROMPT_V08
     elif prompt_version == "v0.5":
         sys_prompt = _DIFFERENTIAL_SYSTEM_PROMPT_V05

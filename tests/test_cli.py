@@ -79,7 +79,7 @@ def test_cli_compare_checking_18_h03_emits_full_provenance_and_power(
     assert data["total_pairs"] == 12
     assert data["total_pipelines"] == 18
     assert data["max_workers"] == 4
-    assert data["package_version"] == "0.8.0"
+    assert data["package_version"] == "0.9.0"
     assert data["total_wall_seconds"] > 0.0
     cal = data["arms"][0]["calibration"]
     assert cal["killed"] == 9
@@ -256,3 +256,55 @@ def test_verify_witness_forwards_require_digest_pin(
     )
     assert rc == 0
     assert captured["require_digest_pin"] is True
+
+
+def test_cli_v09_flags_prompt_version_sandboxed_precheck_and_docker_image(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from blindtrial import cli
+
+    captured: dict[str, object] = {}
+
+    def _fake_compare(*args: object, **kwargs: object) -> object:
+        captured.update(kwargs)
+        from blindtrial.auditors.runner import BenchmarkComparisonReport
+
+        return BenchmarkComparisonReport(
+            provider="none",
+            model_name="deterministic",
+            isolation_mode="subprocess_clean",
+            max_turns=3,
+            total_pairs=1,
+            total_pipelines=2,
+            arms=(),
+            sandboxed_precheck=bool(kwargs.get("sandboxed_precheck", False)),
+            require_digest_pin=bool(kwargs.get("require_digest_pin", False)),
+        )
+
+    monkeypatch.setattr(cli, "compare_auditors", _fake_compare)
+    out_p = tmp_path / "v09_cmp.json"
+    pinned = f"python:3.12-slim@sha256:{'b' * 64}"
+    rc = main(
+        [
+            "compare",
+            "--arms",
+            "H03_probes",
+            "--prompt-version",
+            "v0.9",
+            "--sandboxed-precheck",
+            "--docker-image",
+            pinned,
+            "--require-digest-pin",
+            "--allow-subprocess-clean",
+            "--out",
+            str(out_p),
+        ]
+    )
+    assert rc == 0
+    assert captured["prompt_version"] == "v0.9"
+    assert captured["sandboxed_precheck"] is True
+    assert captured["docker_image"] == pinned
+    assert captured["require_digest_pin"] is True
+    payload = json.loads(out_p.read_text(encoding="utf-8"))
+    assert payload["sandboxed_precheck"] is True
+    assert payload["require_digest_pin"] is True

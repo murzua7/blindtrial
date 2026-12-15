@@ -15,7 +15,12 @@ from blindtrial.auditors.client import ModelClient, build_model_client
 from blindtrial.auditors.runner import ALL_ARMS, DEFAULT_ROUND0_ARMS, compare_auditors
 from blindtrial.benchmark.checking import materialize_checking_18
 from blindtrial.benchmark.starter import BenchmarkPair, materialize_starter_benchmark
-from blindtrial.sandbox import CONVICT_EXIT_CODE, IsolationMode, verify_witness
+from blindtrial.sandbox import (
+    CONVICT_EXIT_CODE,
+    DEFAULT_DOCKER_IMAGE,
+    IsolationMode,
+    verify_witness,
+)
 from blindtrial.semantic_faults import calibrate_auditor
 from blindtrial.spec import FailureClass, VerdictStatus, WitnessScript
 
@@ -169,6 +174,7 @@ def _cmd_verify_witness(args: argparse.Namespace) -> int:
         parallel_double_replay=args.parallel_double_replay,
         require_target_execution=args.require_target_execution,
         opaque_target=args.opaque_target,
+        docker_image=args.docker_image,
         require_digest_pin=args.require_digest_pin,
     )
     print(json.dumps(asdict(verdict), indent=2, sort_keys=True, allow_nan=False))
@@ -241,6 +247,8 @@ def _cmd_compare(args: argparse.Namespace) -> int:
             opaque_target=args.opaque_target,
             parallel_double_replay=args.parallel_double_replay,
             require_digest_pin=args.require_digest_pin,
+            sandboxed_precheck=args.sandboxed_precheck,
+            docker_image=args.docker_image,
             pass_h03_context_to_h08=args.pass_h03_context_to_h08,
             h08_min_probes_before_stop=args.h08_min_probes,
             h08_min_distinct_classes_before_stop=args.h08_min_classes,
@@ -292,6 +300,7 @@ def build_parser() -> argparse.ArgumentParser:
     vw.add_argument("--require-target-execution", action="store_true")
     vw.add_argument("--opaque-target", action="store_true")
     vw.add_argument("--parallel-double-replay", action="store_true")
+    vw.add_argument("--docker-image", default=DEFAULT_DOCKER_IMAGE)
     vw.add_argument("--require-digest-pin", action="store_true")
     vw.add_argument("--allow-subprocess-clean", action="store_true")
     vw.set_defaults(func=_cmd_verify_witness)
@@ -328,7 +337,9 @@ def build_parser() -> argparse.ArgumentParser:
     cmp_p.add_argument("--require-target-execution", action="store_true")
     cmp_p.add_argument("--opaque-target", action="store_true")
     cmp_p.add_argument("--parallel-double-replay", action="store_true")
+    cmp_p.add_argument("--docker-image", default=DEFAULT_DOCKER_IMAGE)
     cmp_p.add_argument("--require-digest-pin", action="store_true")
+    cmp_p.add_argument("--sandboxed-precheck", action="store_true")
     cmp_p.add_argument("--pass-h03-context-to-h08", action="store_true")
     cmp_p.add_argument("--h08-min-probes", type=_positive_int, default=1)
     cmp_p.add_argument("--h08-min-classes", type=_positive_int, default=1)
@@ -337,7 +348,7 @@ def build_parser() -> argparse.ArgumentParser:
     cmp_p.add_argument("--calibrated-null-guard", action="store_true")
     cmp_p.add_argument("--check-discriminability", action="store_true")
     cmp_p.add_argument(
-        "--prompt-version", default="v0.2", choices=("v0.2", "v0.3", "v0.4", "v0.5", "v0.8")
+        "--prompt-version", default="v0.2", choices=("v0.2", "v0.3", "v0.4", "v0.5", "v0.8", "v0.9")
     )
     cmp_p.add_argument("--enforce-look-budget", action="store_true")
     cmp_p.add_argument("--allow-post-edit-blind", action="store_true")

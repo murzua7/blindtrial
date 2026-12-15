@@ -257,6 +257,30 @@ _HUNTER_SYSTEM_PROMPT_V08 = (
 """
 )
 
+_HUNTER_SYSTEM_PROMPT_V09 = (
+    _HUNTER_SYSTEM_PROMPT_V08
+    + """\
+- TAIL-STDERR, NO-ASSERT & MICRO-CONVENTION DISCIPLINE (v0.9):
+  * On non-zero target exit codes, ALWAYS raise `RuntimeError(p.stderr.strip()[-400:])` (TAIL of
+    stderr, NEVER `[:300]`) so the actual Python exception message is never clipped off.
+  * NEVER use Python `assert` statements inside witness scripts (`AssertionError` exits 1 instead
+    of 42/0); use an explicit `if` check, print one final JSON object of finite floats, and call
+    `sys.exit(42)` on bug or `sys.exit(0)` on pass.
+  * UNSPECIFIED NUMERICAL MICRO-CONVENTIONS (NEVER FALSE-ALARM ON THESE):
+    1. Float32 representation epsilons: `float32(0.1)` equals `0.10000000149011612` in float64;
+       always allow at least `1e-6` tolerance on float32 bounds and never convict on `1e-9` float32
+       rounding!
+    2. Integer split truncation: `int(frac * N)` can differ from float `frac * N` by up to `1` row
+       (e.g. `95` vs `95.52`); never convict on floor/round split counts unless exact rounding is
+       contracted.
+    3. Unstated sample vs population variance (`ddof=1` vs `ddof=0`), unstated optimizer ascent (+)
+       vs descent (-) sign, or unstated subset-vs-total denominators: ONLY convict when the exact
+       convention is unambiguously fixed in `disambiguated_rules` or violates a clear mathematical
+       identity (such as negative ECE, broken conservation, causal future leakage, or wrong exact
+       derivative/formula).
+"""
+)
+
 _CONFIRM_SYSTEM_PROMPT_V08 = f"""\
 You are Stage 2 (Container-Verified Confirmation Gate) of BlindTrial's two-stage H08_confirm_H10
 auditor. Stage 1 (strictly code-blind H08) found a candidate witness script that exited
@@ -305,6 +329,26 @@ STRICT CONFIRMATION RULES:
   symmetry_violation, >= 1 input for identity_violation/formula_or_lag/positive_control_failure,
   final stdout JSON of finite floats, exit {CONVICT_EXIT_CODE} on bug).
 """
+
+_CONFIRM_SYSTEM_PROMPT_V09 = (
+    _CONFIRM_SYSTEM_PROMPT_V08
+    + """\
+- ANTI-HALLUCINATION EMPIRICAL GROUND-TRUTH GUARD (v0.9 — CRITICAL):
+  * Stage 1's candidate witness ALREADY EXECUTED INSIDE THE ISOLATED CONTAINER TWICE AND PRODUCED
+    THE EXACT MEASURED `metrics` SHOWN ABOVE. You are STRICTLY FORBIDDEN from claiming "the
+    witness's reported error cannot be reproduced from this source" or guessing mentally that the
+    code is correct!
+  * Before returning `reject_false_alarm`, you MUST quote the EXACT file name, line, and legitimate
+    UNSPECIFIED convention (such as float32 1e-7 rounding, `int(frac*N)` truncation, PyTorch
+    `ddof=1` vs `ddof=0`, `zeros` vs `border` padding, ascent vs descent sign, or subset-vs-total
+    denominator) that EXPLAINS THE EXACT MAGNITUDE OF Stage 1's measured discrepancy while every
+    explicit formula in the contract holds!
+  * If Stage 1 measured a large exact closed-form formula error (e.g., derivative, loss, Gini,
+    Huber, ECE, or conservation error >> 1e-4) and no unspecified convention explains that error,
+    re-read EVERY mathematical operator, exponent, multiplier, sign, and divisor line-by-line in
+    the source code and return `confirm` (or a cleaner container `witness`)!
+"""
+)
 
 _PATH_SCRUB_RE = re.compile(r"/(?:tmp|work|home)/[^\s\"',:)]+")
 
@@ -654,9 +698,11 @@ def _select_system_prompt(prompt_version: str) -> str:
         return _HUNTER_SYSTEM_PROMPT_V05
     if prompt_version == "v0.8":
         return _HUNTER_SYSTEM_PROMPT_V08
+    if prompt_version == "v0.9":
+        return _HUNTER_SYSTEM_PROMPT_V09
     raise ValueError(
         f"Unknown prompt_version {prompt_version!r}; "
-        "expected 'v0.2', 'v0.3', 'v0.4', 'v0.5', or 'v0.8'"
+        "expected 'v0.2', 'v0.3', 'v0.4', 'v0.5', 'v0.8', or 'v0.9'"
     )
 
 
@@ -696,7 +742,7 @@ def run_blackbox_hunter(
     h03_block = ""
     if already_passed_probes:
         passed_lines = "\n".join(f"  - {p}" for p in already_passed_probes)
-        if prompt_version in {"v0.5", "v0.8"}:
+        if prompt_version in {"v0.5", "v0.8", "v0.9"}:
             uncovered_focus = (
                 "Focus strictly on UNCOVERED contract rules above (especially exact closed-form "
                 "estimator definitions, lag or sign conventions, and hyperparameter-free "
@@ -785,7 +831,7 @@ def run_whitebox_hunter(
         require_digest_pin=require_digest_pin,
     )
     sources = _collect_source_bundle(repo_dir)
-    if prompt_version in {"v0.5", "v0.8"}:
+    if prompt_version in {"v0.5", "v0.8", "v0.9"}:
         wb_hint = (
             "Audit EVERY line of source code systematically against EVERY clause in the contract "
             "and disambiguated_rules: (a) train/test and pre/post isolation (including scalers, "
@@ -800,9 +846,10 @@ def run_whitebox_hunter(
             "data so a clean implementation is 100% guaranteed to pass. For leakage, poison ONLY "
             "held-out/post-cutoff rows and assert pre-cutoff or training-fitted metrics stay "
             "invariant (NEVER compare held-out test scores). NEVER convict on cross-seed variation "
-            "when seed_stability_tolerance is absent, and NEVER invent empty 0-row edge cases. "
-            "Use identity_violation or formula_or_lag for 1-dataset checks, and check=False with "
-            "explicit stderr propagation on subprocess target calls. If Turn 1 passes despite a "
+            "when seed_stability_tolerance is absent, NEVER use Python `assert` statements inside "
+            "witnesses, and NEVER invent empty 0-row edge cases. Use identity_violation or "
+            "formula_or_lag for 1-dataset checks, and check=False with TAIL stderr propagation "
+            "(`p.stderr.strip()[-400:]`) on subprocess target calls. If Turn 1 passes despite a "
             "real bug in source code, refine your counterexample on Turn 2 instead of quitting."
         )
     elif prompt_version == "v0.4":
@@ -881,6 +928,8 @@ def confirm_blackbox_conviction(
     opaque_target: bool = False,
     parallel_double_replay: bool = False,
     require_digest_pin: bool = False,
+    prompt_version: str = "v0.8",
+    cached_card: str | None = None,
 ) -> AuditorOutcome:
     """Stage 2 gate for H08_confirm_H10: confirm a blind witness or reject convention false alarms.
 
@@ -911,15 +960,21 @@ def confirm_blackbox_conviction(
         )
 
     t_start = time.monotonic()
-    card, startup_s2 = _collect_blackbox_card(
-        repo_dir,
-        contract,
-        script_relpath=script_relpath,
-        data_relpath=data_relpath,
-        preferred_backend=preferred_backend,
-        strict_isolation=strict_isolation,
-        opaque_target=opaque_target,
-        require_digest_pin=require_digest_pin,
+    if cached_card is not None:
+        card, startup_s2 = cached_card, 0.0
+    else:
+        card, startup_s2 = _collect_blackbox_card(
+            repo_dir,
+            contract,
+            script_relpath=script_relpath,
+            data_relpath=data_relpath,
+            preferred_backend=preferred_backend,
+            strict_isolation=strict_isolation,
+            opaque_target=opaque_target,
+            require_digest_pin=require_digest_pin,
+        )
+    confirm_sys = (
+        _CONFIRM_SYSTEM_PROMPT_V09 if prompt_version == "v0.9" else _CONFIRM_SYSTEM_PROMPT_V08
     )
     sources = _collect_source_bundle(repo_dir)
     w1 = stage1.convicting_witness
@@ -952,7 +1007,7 @@ def confirm_blackbox_conviction(
         if feedback:
             prompt += "\n\nPREVIOUS CONFIRMATION FEEDBACK:\n" + "\n\n".join(feedback)
         t_llm = time.monotonic()
-        resp = client.complete(_CONFIRM_SYSTEM_PROMPT_V08, prompt, temperature=0.0, max_tokens=2048)
+        resp = client.complete(confirm_sys, prompt, temperature=0.0, max_tokens=2048)
         llm_s += resp.wall_seconds if resp.wall_seconds > 0.0 else (time.monotonic() - t_llm)
         total_in += resp.input_tokens
         total_out += resp.output_tokens
@@ -1065,7 +1120,24 @@ def confirm_blackbox_conviction(
         history.append(msg)
         feedback.append(msg)
 
-    # Conservative fallback: if confirmation turns failed to produce a valid decision, keep v1
+    if prompt_version == "v0.9":
+        history.append("Confirm stage exhausted without valid JSON action; failing loud as ERROR.")
+        return AuditorOutcome(
+            auditor_name="H08_confirm_H10",
+            status=VerdictStatus.ERROR,
+            turns_used=stage1.turns_used + max_confirm_turns,
+            input_tokens=total_in,
+            output_tokens=total_out,
+            wall_seconds=stage1.wall_seconds + (time.monotonic() - t_start),
+            convicting_verdict=None,
+            convicting_witness=None,
+            reason=f"Confirmation stage exhausted without valid action on H08 witness {w1.name}.",
+            history=tuple(history),
+            startup_seconds=stage1.startup_seconds + startup_s2,
+            llm_seconds=llm_s,
+            container_seconds=ctr_s,
+        )
+    # v0.8 fallback: if confirmation turns failed to produce a valid decision, keep v1
     history.append("Confirm stage exhausted without valid action; preserving verified H08 witness.")
     return AuditorOutcome(
         auditor_name="H08_confirm_H10",
@@ -1104,10 +1176,34 @@ def run_h08_confirm_h10(
     prompt_version: str = "v0.8",
 ) -> AuditorOutcome:
     """Run two-stage H08_confirm_H10: strictly code-blind discovery + container-verified confirm."""
-    stage1 = run_blackbox_hunter(
+    _validate_max_turns(max_turns)
+    t_start = time.monotonic()
+    card, startup_s = _collect_blackbox_card(
+        repo_dir,
+        contract,
+        script_relpath=script_relpath,
+        data_relpath=data_relpath,
+        preferred_backend=preferred_backend,
+        strict_isolation=strict_isolation,
+        opaque_target=opaque_target,
+        require_digest_pin=require_digest_pin,
+    )
+    initial = (
+        "TARGET BLACK-BOX SPECIFICATION (source code intentionally withheld):\n"
+        f"{card}\n\n"
+        "Craft and run a standalone deterministic witness script inside the container "
+        "(reading the full dataset from Path(os.environ['BLINDTRIAL_TARGET_DIR']) / "
+        f"{data_relpath!r}) to test whether this pipeline contains a silent scientific bug "
+        "violating the contract (leakage, null survival, conservation/scale, or formula/lag). "
+        "Do NOT stop before executing the required container witness(es)."
+    )
+    stage1 = _run_hunter_loop(
+        "H08_blackbox_hunter",
         repo_dir,
         contract,
         client,
+        system_prompt=_select_system_prompt(prompt_version),
+        initial_context=initial,
         script_relpath=script_relpath,
         data_relpath=data_relpath,
         max_turns=max_turns,
@@ -1120,7 +1216,9 @@ def run_h08_confirm_h10(
         parallel_double_replay=parallel_double_replay,
         require_digest_pin=require_digest_pin,
         fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
-        prompt_version=prompt_version,
+        sanitize_feedback=True,
+        startup_seconds=startup_s,
+        t_start=t_start,
     )
     return confirm_blackbox_conviction(
         repo_dir,
@@ -1135,4 +1233,6 @@ def run_h08_confirm_h10(
         opaque_target=opaque_target,
         parallel_double_replay=parallel_double_replay,
         require_digest_pin=require_digest_pin,
+        prompt_version=prompt_version,
+        cached_card=card,
     )

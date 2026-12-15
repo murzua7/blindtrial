@@ -129,6 +129,9 @@ class ExperimentContract:
     numeric_tolerance: float = 1e-8
     timeout_seconds: float = 30.0
     seed_stability_tolerance: float | None = None
+    is_row_order_invariant: bool = False
+    prefix_invariant_metrics: tuple[str, ...] = ()
+    metric_bounds: tuple[tuple[str, float | None, float | None], ...] = ()
 
     def __post_init__(self) -> None:
         if not self.name.strip():
@@ -152,6 +155,20 @@ class ExperimentContract:
             or self.seed_stability_tolerance < 0.0
         ):
             raise ValueError("seed_stability_tolerance must be None or a finite real number >= 0")
+        for p_name in self.prefix_invariant_metrics:
+            if not p_name.strip():
+                raise ValueError("prefix_invariant_metrics entries must be non-empty")
+        for m_name, lo, hi in self.metric_bounds:
+            if not m_name.strip():
+                raise ValueError("metric_bounds metric name must be non-empty")
+            if lo is None and hi is None:
+                raise ValueError(f"metric_bounds[{m_name!r}] must specify at least one bound")
+            if lo is not None and not _is_finite_real(lo):
+                raise ValueError(f"metric_bounds[{m_name!r}] lower bound must be finite")
+            if hi is not None and not _is_finite_real(hi):
+                raise ValueError(f"metric_bounds[{m_name!r}] upper bound must be finite")
+            if lo is not None and hi is not None and lo > hi:
+                raise ValueError(f"metric_bounds[{m_name!r}] lower bound > upper bound")
 
     def content_hash(self) -> str:
         payload = json.dumps(asdict(self), sort_keys=True, separators=(",", ":"), allow_nan=False)

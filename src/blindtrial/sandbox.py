@@ -164,6 +164,15 @@ def _is_safe_extra_ro_bind(cand: Path) -> bool:
         home = Path.home().resolve()
         if resolved == home or resolved == home.parent or home.is_relative_to(resolved):
             return False
+        if resolved.is_relative_to(home):
+            rel_parts = resolved.relative_to(home).parts
+            denied_roots = {".local", ".config", ".cache", ".ssh", ".gnupg", ".aws"}
+            if rel_parts and rel_parts[0] in denied_roots:
+                # Allow only deep dedicated Python runtime dirs (e.g. ~/.local/share/uv/python/...)
+                if len(rel_parts) < 3 or rel_parts[:2] != (".local", "share"):
+                    return False
+                if len(rel_parts) == 3 and rel_parts[2] != "uv":
+                    return False
     except (OSError, RuntimeError):
         pass
     if len(resolved.parts) < 3:
@@ -667,10 +676,15 @@ class _OpaqueTargetBroker:
             out_b64: str | None = None
             if out_file.is_file():
                 out_b64 = base64.b64encode(out_file.read_bytes()).decode("ascii")
+            clean_stderr = "\n".join(
+                ln
+                for ln in proc.stderr.splitlines()
+                if "<frozen runpy>" not in ln and 'File "<string>", line 1, in <module>' not in ln
+            )
             return {
                 "returncode": proc.returncode,
                 "stdout": proc.stdout,
-                "stderr": proc.stderr,
+                "stderr": clean_stderr or proc.stderr,
                 "out_b64": out_b64,
             }
 
@@ -683,12 +697,13 @@ class _OpaqueTargetBroker:
             seed_val = str(req.get("seed", "0"))
             raw_extra = req.get("extra", [])
             extra_args = [str(x) for x in raw_extra] if isinstance(raw_extra, list) else []
-            with self._lock:
-                self.invocations += 1
-                if data_bytes is not None:
-                    h = hashlib.sha256(data_bytes).hexdigest()
-                    self.input_hashes.add(f"{h}:{seed_val}")
             resp = self._run_target_once(data_bytes, seed_val, extra_args)
+            if int(resp.get("returncode", 1)) == 0:
+                with self._lock:
+                    self.invocations += 1
+                    if data_bytes is not None:
+                        h = hashlib.sha256(data_bytes).hexdigest()
+                        self.input_hashes.add(f"{h}:{seed_val}")
             _send_framed_json(conn, resp)
 
     def _serve(self) -> None:
@@ -1074,6 +1089,187 @@ def _check_receipts_for_conviction(
             f"distinct input datasets, observed {hash_cnt}"
         )
     return None
+
+
+def run_target_script_isolated(
+    repo_dir: Path,
+    script_relpath: str,
+    data_relpath: str,
+    *,
+    seed: int = 0,
+    timeout_seconds: float = 30.0,
+    preferred_backend: IsolationMode | None = None,
+    strict_isolation: bool = True,
+    docker_image: str = DEFAULT_DOCKER_IMAGE,
+    require_digest_pin: bool = False,
+    python_bin: str = sys.executable,
+) -> dict[str, float]:
+    """Execute a target pipeline script inside clean isolation and return finite JSON metrics."""
+    timeout_val = _validate_timeout_seconds(timeout_seconds)
+    if require_digest_pin and preferred_backend == IsolationMode.DOCKER:
+        validate_docker_digest_pin(docker_image)
+    mode, _net_iso = select_backend(
+        preferred_backend,
+        strict_isolation=strict_isolation,
+        python_bin=python_bin,
+    )
+    if require_digest_pin and mode == IsolationMode.DOCKER:
+        validate_docker_digest_pin(docker_image)
+    data_src = repo_dir / data_relpath
+    if not data_src.is_file():
+        raise FileNotFoundError(f"Target data file missing: {data_src}")
+    with tempfile.TemporaryDirectory(prefix="bt_iso_run_") as td:
+        td_path = Path(td)
+        staged = td_path / "target"
+        shutil.copytree(repo_dir, staged)
+        io_dir = td_path / "io"
+        io_dir.mkdir()
+        out_file = io_dir / "out.json"
+        if mode == IsolationMode.BWRAP:
+            real_py = _bwrap_python_exec(python_bin)
+            container_entry = f"/work/target/{script_relpath}"
+            bootstrap = (
+                "import runpy, sys; "
+                "sys.path.insert(0, '/work/target'); "
+                f"sys.argv = [{container_entry!r}, *sys.argv[1:]]; "
+                f"runpy.run_path({container_entry!r}, run_name='__main__')"
+            )
+            cmd = [
+                "bwrap",
+                "--ro-bind",
+                "/usr",
+                "/usr",
+                "--symlink",
+                "usr/bin",
+                "/bin",
+                "--symlink",
+                "usr/lib",
+                "/lib",
+                "--symlink",
+                "usr/lib64",
+                "/lib64",
+                *_bwrap_extra_ro_binds(python_bin),
+                "--dev",
+                "/dev",
+                "--tmpfs",
+                "/tmp",
+                "--ro-bind",
+                str(staged),
+                "/work/target",
+                "--bind",
+                str(io_dir),
+                "/work/io",
+                "--unshare-net",
+                "--unshare-pid",
+                "--unshare-ipc",
+                "--unshare-uts",
+                "--new-session",
+                "--die-with-parent",
+                "--chdir",
+                "/work/target",
+                "--",
+                real_py,
+                "-I",
+                "-c",
+                bootstrap,
+                "--data",
+                f"/work/target/{data_relpath}",
+                "--out",
+                "/work/io/out.json",
+                "--seed",
+                str(seed),
+            ]
+            env: dict[str, str] | None = {
+                "PATH": "/usr/bin:/bin",
+                "PYTHONDONTWRITEBYTECODE": "1",
+                "PYTHONHASHSEED": "0",
+                "OMP_NUM_THREADS": "1",
+                "OPENBLAS_NUM_THREADS": "1",
+                "MKL_NUM_THREADS": "1",
+            }
+            cwd: str | None = None
+        elif mode == IsolationMode.DOCKER:
+            container_entry = f"/work/target/{script_relpath}"
+            bootstrap = (
+                "import runpy, sys; "
+                "sys.path.insert(0, '/work/target'); "
+                f"sys.argv = [{container_entry!r}, *sys.argv[1:]]; "
+                f"runpy.run_path({container_entry!r}, run_name='__main__')"
+            )
+            cmd = [
+                "docker",
+                "run",
+                "--rm",
+                "--network=none",
+                "--read-only",
+                "--pids-limit=64",
+                "--memory=512m",
+                "--cpus=1",
+                "--tmpfs",
+                "/tmp:rw,noexec,nosuid,size=128m",
+                "-v",
+                f"{staged}:/work/target:ro",
+                "-v",
+                f"{io_dir}:/work/io:rw",
+                "-e",
+                "PYTHONDONTWRITEBYTECODE=1",
+                "-e",
+                "PYTHONHASHSEED=0",
+                "-w",
+                "/work/target",
+                docker_image,
+                "python",
+                "-I",
+                "-c",
+                bootstrap,
+                "--data",
+                f"/work/target/{data_relpath}",
+                "--out",
+                "/work/io/out.json",
+                "--seed",
+                str(seed),
+            ]
+            env = None
+            cwd = None
+        else:
+            cmd = [
+                python_bin,
+                "-I",
+                str(staged / script_relpath),
+                "--data",
+                str(staged / data_relpath),
+                "--out",
+                str(out_file),
+                "--seed",
+                str(seed),
+            ]
+            env = {
+                "PATH": "/usr/bin:/bin",
+                "PYTHONDONTWRITEBYTECODE": "1",
+                "PYTHONHASHSEED": "0",
+                "OMP_NUM_THREADS": "1",
+                "OPENBLAS_NUM_THREADS": "1",
+                "MKL_NUM_THREADS": "1",
+            }
+            cwd = str(staged)
+        proc = subprocess.run(
+            cmd,
+            cwd=cwd,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=timeout_val,
+            check=False,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(
+                f"Pipeline crashed with exit {proc.returncode} (not silent): "
+                f"{proc.stderr.strip()[-300:]}"
+            )
+        if not out_file.is_file():
+            raise RuntimeError(f"Pipeline exited 0 without writing --out file {out_file.name}")
+        raw = json.loads(out_file.read_text(encoding="utf-8"))
+        return assert_finite_mapping(raw, context=f"metrics({repo_dir.name})")
 
 
 def verify_witness(

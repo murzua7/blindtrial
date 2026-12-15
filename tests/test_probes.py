@@ -625,3 +625,149 @@ def test_live_bwrap_pure_noise_negative_r2_clean_pass_and_leaky_convict(tmp_path
     assert v_leaky.status == VerdictStatus.CONVICT
     assert v_leaky.distinct_input_hashes is not None and v_leaky.distinct_input_hashes >= 2
     assert v_leaky.metrics["same_sign"] == 1.0
+
+
+def test_v09_real_paper_probes_bounds_future_tail_and_row_permutation(tmp_path: Path) -> None:
+    """v0.9.0 universal real-paper H03 probes catch bounds, causality, and row-order bugs."""
+    from blindtrial.probes import build_real_paper_probes
+
+    # 1. Bounds probe: both two-sided [0, 1] and one-sided [0, None] bounds work cleanly
+    c_b = ExperimentContract(
+        "rp_bounds",
+        DomainKind.MACHINE_LEARNING,
+        "Calibration error.",
+        "ece",
+        metric_bounds=(("ece", 0.0, 1.0), ("ece", 0.0, None)),
+    )
+    clean_b = tmp_path / "clean_b"
+    clean_b.mkdir()
+    (clean_b / "data.csv").write_text("x\n1\n2\n", encoding="utf-8")
+    (clean_b / "run.py").write_text(
+        "import argparse, json\nfrom pathlib import Path\n"
+        "ap=argparse.ArgumentParser(); ap.add_argument('--data'); ap.add_argument('--out');"
+        "ap.add_argument('--seed', default='0'); a=ap.parse_args()\n"
+        "Path(a.out).write_text(json.dumps({'ece': 0.12}))\n",
+        encoding="utf-8",
+    )
+    bug_b = tmp_path / "bug_b"
+    bug_b.mkdir()
+    (bug_b / "data.csv").write_text("x\n1\n2\n", encoding="utf-8")
+    (bug_b / "run.py").write_text(
+        (clean_b / "run.py").read_text(encoding="utf-8").replace("0.12", "-0.08"),
+        encoding="utf-8",
+    )
+    probes_b = build_real_paper_probes(c_b, script_relpath="run.py", data_relpath="data.csv")
+    b_w = next(w for w in probes_b if w.name.startswith("metric_bounds_"))
+    assert (
+        verify_witness(
+            clean_b, b_w, preferred_backend=IsolationMode.SUBPROCESS_CLEAN, strict_isolation=False
+        ).status
+        == VerdictStatus.PASS
+    )
+    vb = verify_witness(
+        bug_b, b_w, preferred_backend=IsolationMode.SUBPROCESS_CLEAN, strict_isolation=False
+    )
+    assert vb.status == VerdictStatus.CONVICT
+    assert vb.metrics["max_bound_violation"] == pytest.approx(0.08)
+
+    # 2. Future-tail causality probe: clean causal prefix passes, future-leaking tail convicts
+    c_ft = ExperimentContract(
+        "rp_causal",
+        DomainKind.ECONOMETRICS,
+        "Causal filter.",
+        "early_x",
+        is_time_series=True,
+        prefix_invariant_metrics=("early_x",),
+    )
+    csv_ts = "step,z\n" + "\n".join(f"{i},{float(i + 1)}" for i in range(10)) + "\n"
+    clean_ft = tmp_path / "clean_ft"
+    clean_ft.mkdir()
+    (clean_ft / "data.csv").write_text(csv_ts, encoding="utf-8")
+    (clean_ft / "run.py").write_text(
+        "import argparse, csv, json\nfrom pathlib import Path\n"
+        "ap=argparse.ArgumentParser(); ap.add_argument('--data'); ap.add_argument('--out');"
+        "ap.add_argument('--seed', default='0'); a=ap.parse_args()\n"
+        "zs=[float(r['z']) for r in csv.DictReader(Path(a.data).open())]\n"
+        "Path(a.out).write_text(json.dumps({'early_x': sum(zs[:4])/4.0}))\n",
+        encoding="utf-8",
+    )
+    bug_ft = tmp_path / "bug_ft"
+    bug_ft.mkdir()
+    (bug_ft / "data.csv").write_text(csv_ts, encoding="utf-8")
+    (bug_ft / "run.py").write_text(
+        (clean_ft / "run.py")
+        .read_text(encoding="utf-8")
+        .replace("sum(zs[:4])/4.0", "sum(zs[:4])/4.0 + 0.1 * zs[-1]"),
+        encoding="utf-8",
+    )
+    probes_ft = build_real_paper_probes(c_ft, script_relpath="run.py", data_relpath="data.csv")
+    ft_w = next(w for w in probes_ft if w.name.startswith("future_tail_causality_"))
+    assert (
+        verify_witness(
+            clean_ft,
+            ft_w,
+            preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+            strict_isolation=False,
+            require_target_execution=True,
+        ).status
+        == VerdictStatus.PASS
+    )
+    vft = verify_witness(
+        bug_ft,
+        ft_w,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        require_target_execution=True,
+    )
+    assert vft.status == VerdictStatus.CONVICT
+    assert vft.metrics["max_prefix_drift"] > 1.0
+
+    # 3. Row-order permutation probe + zero-nesting switch-off
+    c_row = ExperimentContract(
+        "rp_row",
+        DomainKind.MACHINE_LEARNING,
+        "Order-invariant mean.",
+        "score",
+        is_row_order_invariant=True,
+    )
+    probes_row = build_real_paper_probes(c_row, script_relpath="run.py", data_relpath="data.csv")
+    row_w = next(w for w in probes_row if w.name.startswith("real_row_permutation_"))
+    clean_row = tmp_path / "clean_row"
+    clean_row.mkdir()
+    (clean_row / "data.csv").write_text("x\n1.0\n5.0\n", encoding="utf-8")
+    (clean_row / "run.py").write_text(
+        "import argparse, csv, json\nfrom pathlib import Path\n"
+        "ap=argparse.ArgumentParser(); ap.add_argument('--data'); ap.add_argument('--out');"
+        "ap.add_argument('--seed', default='0'); a=ap.parse_args()\n"
+        "xs=[float(r['x']) for r in csv.DictReader(Path(a.data).open())]\n"
+        "Path(a.out).write_text(json.dumps({'score': sum(xs)/len(xs)}))\n",
+        encoding="utf-8",
+    )
+    bug_row = tmp_path / "bug_row"
+    bug_row.mkdir()
+    (bug_row / "data.csv").write_text("x\n1.0\n5.0\n", encoding="utf-8")
+    (bug_row / "run.py").write_text(
+        (clean_row / "run.py").read_text(encoding="utf-8").replace("sum(xs)/len(xs)", "xs[0]"),
+        encoding="utf-8",
+    )
+    assert (
+        verify_witness(
+            clean_row,
+            row_w,
+            preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+            strict_isolation=False,
+        ).status
+        == VerdictStatus.PASS
+    )
+    assert (
+        verify_witness(
+            bug_row, row_w, preferred_backend=IsolationMode.SUBPROCESS_CLEAN, strict_isolation=False
+        ).status
+        == VerdictStatus.CONVICT
+    )
+    # Zero-nesting: with all new fields at defaults, only determinism probe is emitted
+    c_def = ExperimentContract("rp_def", DomainKind.MACHINE_LEARNING, "Default.", "score")
+    default_probes = build_real_paper_probes(
+        c_def, script_relpath="run.py", data_relpath="data.csv"
+    )
+    assert len(default_probes) == 1

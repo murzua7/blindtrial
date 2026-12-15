@@ -457,3 +457,83 @@ def test_h08_confirm_h10_short_circuit_reject_confirm_and_replace(tmp_path: Path
     assert out_rep.convicting_witness.name == "clean_refined_witness"
     assert out_rep.convicting_verdict is not None
     assert out_rep.convicting_verdict.metrics["diff"] == pytest.approx(2.5)
+
+
+def test_v09_hunters_prompts_cached_card_reuse_and_fail_loud_confirm(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """v0.9.0: tail stderr, micro-convention guard, cached card, fail-loud confirm."""
+    from blindtrial.auditors import hunters
+    from blindtrial.auditors.hunters import _select_system_prompt, run_h08_confirm_h10
+
+    p_v09 = _select_system_prompt("v0.9")
+    assert "p.stderr.strip()[-400:]" in p_v09
+    assert "UNSPECIFIED NUMERICAL MICRO-CONVENTIONS" in p_v09
+    assert "NEVER use Python `assert`" in p_v09
+    assert "EMPIRICAL GROUND-TRUTH GUARD" in hunters._CONFIRM_SYSTEM_PROMPT_V09
+
+    pairs = materialize_starter_benchmark(tmp_path / "b6")
+    buggy_repo = pairs[0].buggy_repo
+    contract = pairs[0].contract
+
+    # Spy on _collect_blackbox_card to prove Stage 2 reuses Stage 1's cached card (1 call, not 2!)
+    card_calls = 0
+    orig_collect = hunters._collect_blackbox_card
+
+    def _spy_collect(*args: object, **kwargs: object) -> tuple[str, float]:
+        nonlocal card_calls
+        card_calls += 1
+        return orig_collect(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(hunters, "_collect_blackbox_card", _spy_collect)
+    convict_w = json.dumps(
+        {
+            "action": "witness",
+            "name": "cand_v09",
+            "failure_class": "identity_violation",
+            "description": "Candidate conviction.",
+            "code": 'import json, sys\nprint(json.dumps({"gap": 1.0}))\nsys.exit(42)\n',
+        }
+    )
+    c_ok = ScriptedModelClient(
+        [convict_w, json.dumps({"action": "confirm", "reason": "real bug"})]
+    )
+    out_ok = run_h08_confirm_h10(
+        buggy_repo,
+        contract,
+        c_ok,
+        max_turns=2,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        prompt_version="v0.9",
+    )
+    assert out_ok.status == VerdictStatus.CONVICT
+    assert card_calls == 1, f"Expected 1 cached card call across Stages 1+2, got {card_calls}"
+    assert "EMPIRICAL GROUND-TRUTH GUARD" in c_ok.prompts[1][0]
+
+    # Fail-loud under v0.9 when Stage-2 confirmation turns exhaust with malformed JSON
+    c_bad_v09 = ScriptedModelClient([convict_w, "not-json", "still-not-json"])
+    out_err = run_h08_confirm_h10(
+        buggy_repo,
+        contract,
+        c_bad_v09,
+        max_turns=2,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        prompt_version="v0.9",
+    )
+    assert out_err.status == VerdictStatus.ERROR
+    assert "Confirmation stage exhausted without valid action" in out_err.reason
+
+    # Zero-nesting: v0.8 preserves prior fallback to Stage-1 CONVICT on exhausted confirm
+    c_bad_v08 = ScriptedModelClient([convict_w, "not-json", "still-not-json"])
+    out_v08 = run_h08_confirm_h10(
+        buggy_repo,
+        contract,
+        c_bad_v08,
+        max_turns=2,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        prompt_version="v0.8",
+    )
+    assert out_v08.status == VerdictStatus.CONVICT

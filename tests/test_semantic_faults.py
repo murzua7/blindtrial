@@ -224,3 +224,43 @@ def test_hypothesis_clopper_pearson_invariants(n: int, frac: float, alpha: float
         lo_wide, hi_wide = clopper_pearson_ci(k, n, alpha=0.01)
         assert lo_wide <= lo + 1e-9
         assert hi_wide >= hi - 1e-9
+
+
+def test_verify_silent_fault_sandboxed_mode_and_live_bwrap(tmp_path: Path) -> None:
+    from blindtrial.sandbox import probe_backend
+
+    clean = _make_stub_repo(
+        tmp_path / "clean_sb",
+        "import argparse, json\nfrom pathlib import Path\n"
+        "p=argparse.ArgumentParser(); p.add_argument('--data'); p.add_argument('--out');"
+        "p.add_argument('--seed'); a=p.parse_args()\n"
+        "Path(a.out).write_text(json.dumps({'est': 1.0}))\n",
+    )
+    buggy = _make_stub_repo(
+        tmp_path / "buggy_sb",
+        "import argparse, json\nfrom pathlib import Path\n"
+        "p=argparse.ArgumentParser(); p.add_argument('--data'); p.add_argument('--out');"
+        "p.add_argument('--seed'); a=p.parse_args()\n"
+        "Path(a.out).write_text(json.dumps({'est': 1.75}))\n",
+    )
+    case = SilentFaultCase(
+        "sb", FaultFamily.FORMULA_OR_LAG, clean, buggy, "run.py", "data.csv", "est"
+    )
+    res_sub = verify_silent_fault(
+        case,
+        sandboxed=True,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+    )
+    assert res_sub.is_valid_silent_fault is True
+    assert res_sub.abs_shift == pytest.approx(0.75)
+
+    if probe_backend(IsolationMode.BWRAP):
+        res_bw = verify_silent_fault(
+            case,
+            sandboxed=True,
+            preferred_backend=IsolationMode.BWRAP,
+            strict_isolation=True,
+        )
+        assert res_bw.is_valid_silent_fault is True
+        assert res_bw.abs_shift == pytest.approx(0.75)

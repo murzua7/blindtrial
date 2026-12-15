@@ -58,6 +58,8 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="ece",
             is_time_series=False,
             is_scale_invariant=False,
+            is_row_order_invariant=True,
+            metric_bounds=(("ece", 0.0, 1.0), ("accuracy", 0.0, 1.0), ("mean_confidence", 0.0, 1.0)),
             disambiguated_rules=(
                 "Input CSV has columns logit0, logit1, logit2, label (integer in {0, 1, 2}). "
                 "Outputs: ece, accuracy, mean_confidence, n_samples.",
@@ -80,6 +82,7 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="iqm",
             is_time_series=False,
             is_scale_invariant=False,
+            is_row_order_invariant=True,
             disambiguated_rules=(
                 "Input CSV has columns run_id, task0, task1, task2, task3 giving a (num_runs x 4) "
                 "score matrix. Outputs: iqm, mean, median, optimality_gap.",
@@ -104,6 +107,8 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="gini",
             is_time_series=False,
             is_scale_invariant=True,
+            is_row_order_invariant=True,
+            metric_bounds=(("gini", 0.0, 1.0), ("lorenz_start", 0.0, 0.0), ("lorenz_end", 1.0, 1.0)),
             disambiguated_rules=(
                 "Input CSV has positive column income. Outputs: gini, lorenz_start, lorenz_mid, "
                 "lorenz_end.",
@@ -127,6 +132,7 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="early_x_mean",
             is_time_series=True,
             is_scale_invariant=False,
+            prefix_invariant_metrics=("early_x_mean", "step0_x"),
             disambiguated_rules=(
                 "Input CSV has sequential columns step, z. Runs 1D Kalman filter with x0=0, P0=1, "
                 "F=1, Q=0.2, H=1, R=0.5 (predict then update at each step). Outputs: early_x_mean "
@@ -149,6 +155,7 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="mean_dx",
             is_time_series=False,
             is_scale_invariant=False,
+            is_row_order_invariant=True,
             disambiguated_rules=(
                 "Input CSV has columns x, w. For each row evaluates f(x, w) = x^3 + 2 * x * w "
                 "and runs reverse-mode backward(). Outputs: mean_val, first_val, mean_dx, first_dx, mean_dw.",
@@ -169,6 +176,12 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="mean_huber_d2",
             is_time_series=False,
             is_scale_invariant=False,
+            is_row_order_invariant=True,
+            metric_bounds=(
+                ("mean_huber_d1", 0.0, None),
+                ("mean_huber_d2", 0.0, None),
+                ("mean_sq_error", 0.0, None),
+            ),
             disambiguated_rules=(
                 "Input CSV has columns pred, target. Outputs: mean_huber_d1, mean_huber_d2, "
                 "first_huber_d2, last_huber_d2, mean_sq_error.",
@@ -191,6 +204,8 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="min_proj_eigval",
             is_time_series=False,
             is_scale_invariant=False,
+            is_row_order_invariant=True,
+            metric_bounds=(("min_proj_eigval", -1e-6, None), ("mean_frob_dist", 0.0, None)),
             disambiguated_rules=(
                 "Input CSV has columns a00, a01, a02, a11, a12, a22 specifying symmetric 3x3 matrices A. "
                 "Outputs: min_proj_eigval, mean_proj_trace, mean_frob_dist, first_x00.",
@@ -212,6 +227,7 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="y0",
             is_time_series=True,
             is_scale_invariant=False,
+            prefix_invariant_metrics=("y0", "y1", "prefix_sum"),
             disambiguated_rules=(
                 "Input CSV has columns t, x, h forming two length-N signals. Computes exact full linear "
                 "convolution y[k] = sum_{j=0}^k x[j] * h[k - j] of length 2*N - 1. "
@@ -234,6 +250,8 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="sum_radii",
             is_time_series=False,
             is_scale_invariant=False,
+            is_row_order_invariant=True,
+            metric_bounds=(("sum_radii", 0.0, None), ("min_radius", 0.0, None)),
             disambiguated_rules=(
                 "Input CSV has columns x, y in (0, 1) giving N circle centers. Solves max sum_i r_i "
                 "subject to r_i >= 0, r_i <= min(x_i, 1-x_i, y_i, 1-y_i), and r_i + r_j <= ||c_i - c_j|| "
@@ -255,6 +273,7 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="c1",
             is_time_series=False,
             is_scale_invariant=True,
+            metric_bounds=(("c1", 0.0, None),),
             disambiguated_rules=(
                 "Input CSV has positive column a (values clipped to [0, 1000] with sum >= 0.01). "
                 "Outputs: c1, seq_length, density, conv_concentration.",
@@ -276,6 +295,7 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="first_bin_first_item",
             is_time_series=True,
             is_scale_invariant=False,
+            prefix_invariant_metrics=("first_bin_first_item",),
             disambiguated_rules=(
                 "Input CSV has sequential columns step, item_size (positive integers <= 100). "
                 "Processes items strictly online in arrival order into bins of capacity 100. "
@@ -299,6 +319,7 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="grad_conv_0",
             is_time_series=False,
             is_scale_invariant=False,
+            metric_bounds=(("l2_sq", 0.0, None), ("c2", 0.0, None)),
             disambiguated_rules=(
                 "Input CSV has positive column f. Computes b = convolve(f, f, mode='full') of length M, "
                 "pads y = [0, b, 0] with dx = 1/(M+1), evaluates l2_sq = (dx/3)*sum(y_i^2 + y_i*y_{i+1} + "
@@ -417,8 +438,13 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--timeout", type=float, default=180.0)
     ap.add_argument("--arms", default=",".join(DEFAULT_REAL12_ARMS))
-    ap.add_argument("--prompt-version", default="v0.8", choices=("v0.5", "v0.8"))
+    ap.add_argument("--prompt-version", default="v0.9", choices=("v0.5", "v0.8", "v0.9"))
     ap.add_argument("--tag", default="sighted", choices=("blind", "sighted"))
+    ap.add_argument(
+        "--sandboxed-precheck",
+        action="store_true",
+        help="Run silent-fault pre-check inside isolated containers (zero host repo execution).",
+    )
     args = ap.parse_args()
 
     pairs = load_real12_pairs(ROOT)
@@ -449,6 +475,7 @@ def main() -> int:
         calibrated_null_guard=True,
         check_witness_discriminability=True,
         prompt_version=args.prompt_version,
+        sandboxed_precheck=bool(args.sandboxed_precheck),
         provider_label=str(args.provider),
         model_label=model_label,
         bank_name="real_papers_12_blind",

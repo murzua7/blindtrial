@@ -23,7 +23,12 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 
-from blindtrial.sandbox import IsolationMode, verify_witness
+from blindtrial.sandbox import (
+    DEFAULT_DOCKER_IMAGE,
+    IsolationMode,
+    run_target_script_isolated,
+    verify_witness,
+)
 from blindtrial.spec import VerdictStatus, WitnessScript, assert_finite_mapping
 
 
@@ -183,7 +188,16 @@ def _check_no_giveaway_comments(repo_dir: Path) -> str | None:
     return None
 
 
-def verify_silent_fault(case: SilentFaultCase) -> FaultCheckResult:
+def verify_silent_fault(
+    case: SilentFaultCase,
+    *,
+    sandboxed: bool = False,
+    preferred_backend: IsolationMode | None = None,
+    strict_isolation: bool = True,
+    timeout_seconds: float = 30.0,
+    docker_image: str = DEFAULT_DOCKER_IMAGE,
+    require_digest_pin: bool = False,
+) -> FaultCheckResult:
     """Confirm a planted fault exits cleanly (code 0), matches schema, and shifts output."""
     if isinstance(case.min_metric_shift, bool) or not math.isfinite(case.min_metric_shift):
         raise ValueError("min_metric_shift must be finite real")
@@ -202,12 +216,44 @@ def verify_silent_fault(case: SilentFaultCase) -> FaultCheckResult:
         )
 
     try:
-        clean_m = _run_target_metrics(
-            case.clean_repo, case.script_relpath, case.data_relpath, case.seed
-        )
-        faulty_m = _run_target_metrics(
-            case.faulty_repo, case.script_relpath, case.data_relpath, case.seed
-        )
+        if sandboxed:
+            clean_m = run_target_script_isolated(
+                case.clean_repo,
+                case.script_relpath,
+                case.data_relpath,
+                seed=case.seed,
+                timeout_seconds=timeout_seconds,
+                preferred_backend=preferred_backend,
+                strict_isolation=strict_isolation,
+                docker_image=docker_image,
+                require_digest_pin=require_digest_pin,
+            )
+            faulty_m = run_target_script_isolated(
+                case.faulty_repo,
+                case.script_relpath,
+                case.data_relpath,
+                seed=case.seed,
+                timeout_seconds=timeout_seconds,
+                preferred_backend=preferred_backend,
+                strict_isolation=strict_isolation,
+                docker_image=docker_image,
+                require_digest_pin=require_digest_pin,
+            )
+        else:
+            clean_m = _run_target_metrics(
+                case.clean_repo,
+                case.script_relpath,
+                case.data_relpath,
+                case.seed,
+                timeout_s=timeout_seconds,
+            )
+            faulty_m = _run_target_metrics(
+                case.faulty_repo,
+                case.script_relpath,
+                case.data_relpath,
+                case.seed,
+                timeout_s=timeout_seconds,
+            )
     except (
         OSError,
         RuntimeError,

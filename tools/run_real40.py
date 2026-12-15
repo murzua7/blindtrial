@@ -75,6 +75,7 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="all_change",
             is_time_series=False,
             is_scale_invariant=False,
+            is_row_order_invariant=True,
             disambiguated_rules=(
                 "Each CSV row is one verdict (id, paper, set, in_pilot, draft_words, w0, w50, w72, "
                 "k0, k50, k72, step, judge, pick) with pick in {'T', 'H', '?'}; pick=='?' rows are "
@@ -102,6 +103,8 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="final_pi_sum",
             is_time_series=True,
             is_scale_invariant=False,
+            prefix_invariant_metrics=("early_Y",),
+            metric_bounds=(("final_pi_sum", 1.0, 1.0),),
             disambiguated_rules=(
                 "Input CSV has columns step,I_t with I_t in [0, 1]. Outputs: final_Y, final_F_bar, "
                 "final_H, total_H, early_Y (sum of Y over first min(20, T) steps), final_pi_sum, final_N.",
@@ -123,6 +126,7 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="ate_estimate",
             is_time_series=False,
             is_scale_invariant=False,
+            is_row_order_invariant=True,
             disambiguated_rules=(
                 "Input CSV has columns y, w (binary 0/1), mu1, mu0, propensity in (0, 1). Outputs: "
                 "ate_estimate, score_std, treated_mean_score, control_mean_score.",
@@ -146,6 +150,7 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="mid_tick_net",
             is_time_series=False,
             is_scale_invariant=False,
+            metric_bounds=(("buy_rate", 0.0, 1.0), ("sell_rate", 0.0, 1.0), ("unknown_rate", 0.0, 1.0)),
             disambiguated_rules=(
                 "Input CSV has columns idx, trade_price, prev_best_bid, prev_best_ask, prev_trade_price. "
                 "Outputs: order_flow_imbalance, buy_rate, sell_rate, unknown_rate, mid_tick_net, n_trades.",
@@ -169,6 +174,8 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="grad_0",
             is_time_series=False,
             is_scale_invariant=False,
+            is_row_order_invariant=True,
+            metric_bounds=(("logistic_loss", 0.0, None), ("grad_norm", 0.0, None)),
             disambiguated_rules=(
                 "Input CSV has columns x1, x2, x3, y (labels in {-1, +1}). Evaluates empirical mean "
                 "binary logistic loss L(w) = mean_i log(1 + exp(-y_i * (x_i . w))), gradient grad L(w), "
@@ -192,6 +199,13 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="pass_at_10",
             is_time_series=False,
             is_scale_invariant=False,
+            is_row_order_invariant=True,
+            metric_bounds=(
+                ("mean_pass_at_k", 0.0, 1.0),
+                ("pass_at_1", 0.0, 1.0),
+                ("pass_at_5", 0.0, 1.0),
+                ("pass_at_10", 0.0, 1.0),
+            ),
             disambiguated_rules=(
                 "Input CSV has integer columns n (samples >= k >= 1), c (correct in [0, n]), k. "
                 "Outputs: mean_pass_at_k, pass_at_1, pass_at_5, pass_at_10, min_pass, max_pass.",
@@ -213,6 +227,7 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="first_step_norm",
             is_time_series=True,
             is_scale_invariant=False,
+            prefix_invariant_metrics=("first_step_norm",),
             disambiguated_rules=(
                 "Input CSV has columns step, g0, g1, g2 giving sequential 3D gradients. Starting at "
                 "theta_0 = [1.0, -1.0, 0.5], runs Adam(stepsize=0.05, beta1=0.9, beta2=0.999, eps=1e-8).",
@@ -234,6 +249,8 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="mean_sigma",
             is_time_series=False,
             is_scale_invariant=False,
+            is_row_order_invariant=True,
+            metric_bounds=(("mean_alpha", 0.0, 1.0), ("mean_sigma", 0.0, 1.0)),
             disambiguated_rules=(
                 "Input CSV has column t with continuous times t in (0, 1]. Uses NoiseScheduleVP('linear', "
                 "beta_0=0.1, beta_1=20.0). Outputs: first_alpha, first_sigma, mean_alpha, mean_sigma, "
@@ -255,6 +272,13 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="total_loss",
             is_time_series=False,
             is_scale_invariant=False,
+            is_row_order_invariant=True,
+            metric_bounds=(
+                ("total_loss", 0.0, None),
+                ("ae_loss", 0.0, None),
+                ("color_loss", 0.0, None),
+                ("brix_loss", 0.0, None),
+            ),
             disambiguated_rules=(
                 "Input CSV has columns img_hat, img, logit0, logit1, logit2, y_class (0/1/2), z_hat, z_true. "
                 "Evaluates ReconstructionBrixColorLoss(alpha=2.0, beta=0.5). Outputs: total_loss, ae_loss, "
@@ -277,6 +301,8 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="mean_ncd",
             is_time_series=False,
             is_scale_invariant=False,
+            is_row_order_invariant=True,
+            metric_bounds=(("mean_ncd", 0.0, None), ("min_ncd", 0.0, None)),
             disambiguated_rules=(
                 "Input CSV has positive compressed lengths ca, cb, cab. Outputs: mean_ncd, min_ncd, "
                 "mean_cdm, mean_clm.",
@@ -298,6 +324,8 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="pos0_logit_0",
             is_time_series=True,
             is_scale_invariant=False,
+            prefix_invariant_metrics=("pos0_logit_mean", "pos0_logit_0", "pos0_logit_1"),
+            metric_bounds=(("softmax_row_sum", 1.0, 1.0),),
             disambiguated_rules=(
                 "Input CSV has columns pos, token_id (integers in [0, 15]) forming one token sequence. "
                 "Outputs: pos0_logit_mean, pos0_logit_0, pos0_logit_1, last_logit_mean, softmax_row_sum.",
@@ -319,6 +347,8 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="cursor_match_rate",
             is_time_series=False,
             is_scale_invariant=False,
+            is_row_order_invariant=True,
+            metric_bounds=(("cursor_match_rate", 0.0, 1.0),),
             disambiguated_rules=(
                 "Input CSV has columns commit_date (ISO YYYY-MM-DD) and path (repo-relative file path). "
                 "Outputs: cursor_match_rate, cursor_match_count, n_paths, n_unique_months, n_unique_weeks.",
@@ -342,6 +372,7 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="row0_out0",
             is_time_series=False,
             is_scale_invariant=False,
+            prefix_invariant_metrics=("row0_out0", "row0_out1", "row0_norm"),
             disambiguated_rules=(
                 "Input CSV has 4 feature columns x0, x1, x2, x3. Calibrates running BatchNorm stats on a "
                 "fixed deterministic calibration batch, switches layer to eval() mode, and evaluates the CSV rows.",
@@ -408,6 +439,8 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="dr_inf_se",
             is_time_series=False,
             is_scale_invariant=False,
+            is_row_order_invariant=True,
+            metric_bounds=(("dr_inf_mean", 0.0, 0.0), ("dr_inf_se", 0.0, None)),
             disambiguated_rules=(
                 "Input CSV has columns dY, D (binary 0/1 with both treated and control units), x1, ps in (0, 1). "
                 "Fits control-only OLS gamma on D==0 and calls drdid_panel_inf_func and chang_panel_score.",
@@ -431,6 +464,8 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="mean_tfc_robertson",
             is_time_series=False,
             is_scale_invariant=False,
+            is_row_order_invariant=True,
+            metric_bounds=(("mean_tfc_robertson", 0.0, None), ("mean_tfc_atire", 0.0, None)),
             disambiguated_rules=(
                 "Input CSV has columns tf (>0), doc_len (>0), avg_doc_len (>0). Outputs: mean_tfc_robertson, "
                 "first_tfc_robertson, last_tfc_robertson, mean_tfc_atire.",
@@ -451,6 +486,8 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="coral_loss",
             is_time_series=False,
             is_scale_invariant=False,
+            is_row_order_invariant=True,
+            metric_bounds=(("coral_loss", 0.0, None), ("coral_self", 0.0, 0.0)),
             disambiguated_rules=(
                 "Input CSV has 4 source columns s0..s3 and 4 target columns t0..t3 (d = 4, n >= 2 rows). "
                 "Outputs: coral_loss, coral_reverse, coral_self, coral_mean_shifted.",
@@ -473,6 +510,7 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="pos0_dim0",
             is_time_series=True,
             is_scale_invariant=False,
+            prefix_invariant_metrics=("pos0_mean", "pos0_dim0", "pos0_norm"),
             disambiguated_rules=(
                 "Input CSV has columns pos, token_id (integers in [0, 15]). Runs an eval-mode minGPT "
                 "Block with dropout=0. Outputs: pos0_mean, pos0_dim0, pos0_norm, last_mean.",
@@ -517,6 +555,7 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="mean_q_value",
             is_time_series=True,
             is_scale_invariant=False,
+            prefix_invariant_metrics=("early_mean_lr",),
             disambiguated_rules=(
                 "Input CSV has columns step, val_loss. Starting from lr=1e-3 (min_lr=1e-4), runs "
                 "QLearningAgent(lr=0.1, gamma=0.9, epsilon=0.1) updating Q-values via Bellman TD(0): "
@@ -627,6 +666,7 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="mean_train_size",
             is_time_series=False,
             is_scale_invariant=False,
+            metric_bounds=(("modular_sub_accuracy", 1.0, 1.0),),
             disambiguated_rules=(
                 "Input CSV has columns prime (integer >= 3) and frac_train in (0.1, 0.9). Builds "
                 "ModSubtractDataset(p, frac_train) partitioning all p^2 pairs into disjoint train and val splits.",
@@ -649,6 +689,7 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="pos0_logit_0",
             is_time_series=True,
             is_scale_invariant=False,
+            prefix_invariant_metrics=("pos0_logit_mean", "pos0_logit_0", "pos0_logit_norm"),
             disambiguated_rules=(
                 "Input CSV has columns pos, token_id (integers in [0, 15]). Runs eval-mode causal "
                 "Transformer decoder over the token sequence. Outputs: pos0_logit_mean, pos0_logit_0, "
@@ -693,6 +734,7 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="max_abs_init_weight",
             is_time_series=False,
             is_scale_invariant=False,
+            metric_bounds=(("max_abs_init_weight", 0.0, 0.1),),
             disambiguated_rules=(
                 "Input CSV has columns idx, dim_model (even integers >= 4). Initializes Transformer "
                 "Linear and Embedding weights from Uniform(-0.1, 0.1) as specified in the paper.",
@@ -713,6 +755,12 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="attn_pos0_dim0",
             is_time_series=True,
             is_scale_invariant=False,
+            prefix_invariant_metrics=(
+                "attn_pos0_mean",
+                "attn_pos0_dim0",
+                "gpt_pos0_mean",
+                "gpt_pos0_logit0",
+            ),
             disambiguated_rules=(
                 "Input CSV has columns pos, token_id (integers in [0, 31]). Runs eval-mode CausalSelfAttention "
                 "and full autoregressive GPT(dropout=0) over the token sequence.",
@@ -801,6 +849,7 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="phi_at_1",
             is_time_series=False,
             is_scale_invariant=False,
+            metric_bounds=(("phi_at_0", 1.0, 1.0), ("phi_at_1", 0.1, 0.1)),
             disambiguated_rules=(
                 "Input CSV has column x in [0, 1]. Evaluates boundary_satisfied_field_1d(x, theta, "
                 "boundary_left=1.0, boundary_right=0.1) and 1D heat energy density (diffusion=0.25).",
@@ -822,6 +871,7 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="mean_field_mid",
             is_time_series=False,
             is_scale_invariant=False,
+            metric_bounds=(("mean_field_0", 1.0, 1.0), ("mean_field_1", 0.1, 0.1)),
             disambiguated_rules=(
                 "Input CSV has columns x in [0, 1] and beta (> 0, inverse temperature). Solves the 1D "
                 "boundary-value problem -0.25 * phi''(x) = exp(-x) with phi(0)=1.0, phi(1)=0.1 via "
@@ -845,6 +895,7 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="row0_pred",
             is_time_series=False,
             is_scale_invariant=False,
+            prefix_invariant_metrics=("row0_pred",),
             disambiguated_rules=(
                 "Input CSV has columns t in [0, 1], x in [-1, 1], u. Normalizes coordinates against fixed "
                 "domain bounds lb=[0, -1], ub=[1, 1] via 2*(tx - lb)/(ub - lb) - 1 and evaluates MLP + PDE residual.",
@@ -888,6 +939,7 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="hidden_weight_std",
             is_time_series=False,
             is_scale_invariant=False,
+            metric_bounds=(("hidden_weight_std", 0.10, 0.15),),
             disambiguated_rules=(
                 "Input CSV has columns t, x, u. Initializes a (2, 64, 64, 1) tanh MLP via Glorot normal "
                 "std = sqrt(2 / (fan_in + fan_out)) and computes u, du/dx, d2u/dx2.",
@@ -933,6 +985,7 @@ def _contracts_by_slug() -> dict[str, ExperimentContract]:
             primary_metric="row0_pred",
             is_time_series=False,
             is_scale_invariant=False,
+            prefix_invariant_metrics=("row0_pred",),
             disambiguated_rules=(
                 "Input CSV has columns t in [0, 1], x in [-1, 1], u. Evaluates batched MLP predictions "
                 "u_hat(t, x) and Burgers identification loss. Outputs: row0_pred, mean_pred, total_loss, mse_u.",
@@ -1178,6 +1231,9 @@ def _stitch_chunk_reports(
         "pass_h03_context_to_h08": False,
         "calibrated_null_guard": True,
         "prompt_version": prompt_version,
+        "sandboxed_precheck": bool(all(bool(c.get("sandboxed_precheck", False)) for c in chunk_dicts)),
+        "precheck_seconds": round(sum(float(c.get("precheck_seconds", 0.0)) for c in chunk_dicts), 4),
+        "require_digest_pin": bool(any(bool(c.get("require_digest_pin", False)) for c in chunk_dicts)),
         "opaque_broker_receipts_verified": opaque_receipts_cnt,
         "complementarity_matrix": complementarity,
         "unique_kills_over_h03": unique_over_h03,
@@ -1196,8 +1252,17 @@ def main() -> int:
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--timeout", type=float, default=180.0)
     ap.add_argument("--arms", default=",".join(DEFAULT_REAL40_ARMS))
-    ap.add_argument("--prompt-version", default="v0.8", choices=("v0.2", "v0.3", "v0.4", "v0.5", "v0.8"))
+    ap.add_argument(
+        "--prompt-version",
+        default="v0.9",
+        choices=("v0.2", "v0.3", "v0.4", "v0.5", "v0.8", "v0.9"),
+    )
     ap.add_argument("--tag", default="sighted", choices=("blind", "sighted"))
+    ap.add_argument(
+        "--sandboxed-precheck",
+        action="store_true",
+        help="Run silent-fault pre-check inside isolated containers (zero host repo execution).",
+    )
     args = ap.parse_args()
 
     pairs = load_real40_pairs(ROOT)
@@ -1254,6 +1319,7 @@ def main() -> int:
             calibrated_null_guard=True,
             check_witness_discriminability=True,
             prompt_version=args.prompt_version,
+            sandboxed_precheck=bool(args.sandboxed_precheck),
             provider_label=str(args.provider),
             model_label=model_label,
             bank_name="real_papers_40",

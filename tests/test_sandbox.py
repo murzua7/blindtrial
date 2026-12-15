@@ -697,3 +697,125 @@ def test_bwrap_extra_ro_binds_rejects_broad_roots_and_preserves_venv_symlink(
     mounted_venv = [binds_venv[i + 1] for i in range(0, len(binds_venv), 3)]
     assert str(venv_root) in mounted_venv
     assert "/" not in mounted_venv
+
+
+def test_v09_bwrap_blocks_home_local_root_allows_deep_uv_and_broker_receipt_zero_rc_only(
+    tmp_path: Path,
+) -> None:
+    """v0.9.0 Seat 1 hardening: ~/.local blocked as mount root, broker strips <frozen runpy>
+    and refuses to count failed target runs as valid execution receipts."""
+    from blindtrial.sandbox import _is_safe_extra_ro_bind, run_target_script_isolated
+
+    home = Path.home().resolve()
+    assert _is_safe_extra_ro_bind(home / ".local") is False
+    assert _is_safe_extra_ro_bind(home / ".config") is False
+    assert _is_safe_extra_ro_bind(home / ".cache") is False
+    assert _is_safe_extra_ro_bind(home / ".ssh") is False
+    assert _is_safe_extra_ro_bind(home / ".local" / "share" / "uv" / "python") is True
+
+    # Broker receipt only increments on rc==0, and strips <frozen runpy> boilerplate from stderr
+    fail_repo = tmp_path / "fail_repo"
+    fail_repo.mkdir()
+    (fail_repo / "data.csv").write_text("x\n1.0\n", encoding="utf-8")
+    (fail_repo / "run.py").write_text(
+        "import sys\nraise ValueError('REAL_TARGET_EXCEPTION_MESSAGE')\n",
+        encoding="utf-8",
+    )
+    probe_fail = WitnessScript(
+        name="probe_fail_target",
+        failure_class=FailureClass.FORMULA_OR_LAG,
+        description="Invokes crashing target and captures stderr.",
+        code=(
+            "import json, os, subprocess, sys, tempfile\nfrom pathlib import Path\n"
+            "td = Path(os.environ['BLINDTRIAL_TARGET_DIR'])\n"
+            "with tempfile.TemporaryDirectory() as od:\n"
+            "    p = subprocess.run([sys.executable, '-I', str(td / 'run.py'), '--data', "
+            "str(td / 'data.csv'), '--out', str(Path(od)/'o.json'), '--seed', '0'], "
+            "capture_output=True, text=True, check=False)\n"
+            "    has_frozen = 1.0 if '<frozen runpy>' in p.stderr else 0.0\n"
+            "    has_real = 1.0 if 'REAL_TARGET_EXCEPTION_MESSAGE' in p.stderr else 0.0\n"
+            "print(json.dumps({'has_frozen': has_frozen, 'has_real': has_real, "
+            "'rc': float(p.returncode)}))\n"
+            "sys.exit(42)\n"
+        ),
+    )
+    v_fail = verify_witness(
+        fail_repo,
+        probe_fail,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        opaque_target=True,
+        require_target_execution=True,
+    )
+    # Because target failed (rc != 0), broker receipt stays 0 -> bluff_detected!
+    assert v_fail.status == VerdictStatus.ERROR
+    assert v_fail.target_invocations == 0
+
+    # When witness exits 0 (PASS), verify stderr stripped <frozen runpy> and kept real message
+    probe_inspect = WitnessScript(
+        name="probe_inspect_stderr",
+        failure_class=FailureClass.FORMULA_OR_LAG,
+        description="Inspects broker stderr cleanliness.",
+        code=probe_fail.code.replace("sys.exit(42)", "sys.exit(0)"),
+    )
+    v_insp = verify_witness(
+        fail_repo,
+        probe_inspect,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        opaque_target=True,
+        require_target_execution=False,
+    )
+    assert v_insp.status == VerdictStatus.PASS
+    assert v_insp.metrics["has_frozen"] == 0.0
+    assert v_insp.metrics["has_real"] == 1.0
+    assert v_insp.target_invocations == 0
+
+    # run_target_script_isolated executes target cleanly inside isolated workspace
+    ok_repo = tmp_path / "ok_iso"
+    ok_repo.mkdir()
+    (ok_repo / "data.csv").write_text("x\n2.5\n", encoding="utf-8")
+    (ok_repo / "run.py").write_text(
+        "import argparse, csv, json\nfrom pathlib import Path\n"
+        "ap = argparse.ArgumentParser(); ap.add_argument('--data'); ap.add_argument('--out');"
+        "ap.add_argument('--seed', default='0'); a = ap.parse_args()\n"
+        "s = sum(float(r['x']) for r in csv.DictReader(Path(a.data).open()))\n"
+        "Path(a.out).write_text(json.dumps({'score': s * 2.0}), encoding='utf-8')\n",
+        encoding="utf-8",
+    )
+    m_sub = run_target_script_isolated(
+        ok_repo,
+        "run.py",
+        "data.csv",
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+    )
+    assert m_sub == {"score": 5.0}
+
+
+@pytest.mark.skipif(
+    not probe_backend(IsolationMode.BWRAP),
+    reason="bwrap --unshare-net unavailable inside nested sandbox",
+)
+def test_live_bwrap_run_target_script_isolated_blocks_network(tmp_path: Path) -> None:
+    from blindtrial.sandbox import run_target_script_isolated
+
+    repo = tmp_path / "iso_net"
+    repo.mkdir()
+    (repo / "data.csv").write_text("x\n3.0\n", encoding="utf-8")
+    (repo / "run.py").write_text(
+        "import argparse, json, socket\nfrom pathlib import Path\n"
+        "ap = argparse.ArgumentParser(); ap.add_argument('--data'); ap.add_argument('--out');"
+        "ap.add_argument('--seed', default='0'); a = ap.parse_args()\n"
+        "blocked = 0.0\n"
+        "try:\n"
+        "    socket.create_connection(('1.1.1.1', 80), timeout=0.5)\n"
+        "except OSError:\n"
+        "    blocked = 1.0\n"
+        "Path(a.out).write_text(json.dumps({'net_blocked': blocked}), encoding='utf-8')\n",
+        encoding="utf-8",
+    )
+    m = run_target_script_isolated(
+        repo, "run.py", "data.csv", preferred_backend=IsolationMode.BWRAP, strict_isolation=True
+    )
+    assert m == {"net_blocked": 1.0}

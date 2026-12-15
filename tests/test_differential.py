@@ -131,3 +131,36 @@ def test_differential_v08_prompt_includes_multiformat_and_explicit_seed_rules(
     assert "REAL-WORLD MULTI-FORMAT & EXPLICIT-SEED DISCIPLINE (v0.8)" in client.prompts[0][0]
     assert "check=False" in client.prompts[0][0]
     assert "NEVER use Python `assert`" in client.prompts[0][0]
+
+
+def test_differential_v09_prompt_uses_tail_stderr_and_micro_convention_tolerance(
+    tmp_path: Path,
+) -> None:
+    pairs = materialize_starter_benchmark(tmp_path / "b6")
+    client = ScriptedModelClient(
+        [
+            json.dumps(
+                {
+                    "action": "witness",
+                    "name": "diff_v09_pass",
+                    "failure_class": "formula_or_lag",
+                    "description": "Checks clean baseline.",
+                    "code": 'import json, sys\nprint(json.dumps({"diff": 0.0}))\nsys.exit(0)\n',
+                }
+            ),
+            json.dumps({"action": "stop", "reason": "clean"}),
+        ]
+    )
+    out = run_differential_auditor(
+        pairs[0].clean_repo,
+        pairs[0].contract,
+        client,
+        max_turns=2,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        prompt_version="v0.9",
+    )
+    assert out.status == VerdictStatus.PASS
+    assert "p.stderr.strip()[-400:]" in client.prompts[0][0]
+    assert "NUMERICAL MICRO-CONVENTION DISCIPLINE (v0.9)" in client.prompts[0][0]
+    assert "NEVER use Python `assert`" in client.prompts[0][0]

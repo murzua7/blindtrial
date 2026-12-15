@@ -743,6 +743,174 @@ sys.exit({CONVICT_EXIT_CODE} if max_diff > tol else {PASS_EXIT_CODE})
     )
 
 
+def build_real_paper_bounds_witness(
+    contract: ExperimentContract,
+    *,
+    script_relpath: str,
+    data_relpath: str,
+    seed: int = 0,
+) -> WitnessScript:
+    """Verify explicitly contracted mathematical bounds (e.g. ECE in [0,1], PSD min eig >= 0)."""
+    bounds_literal = [
+        [name, lo, hi] for name, lo, hi in contract.metric_bounds
+    ]
+    body = f"""{_HARNESS_PREAMBLE}
+base_data = TARGET_DIR / {json.dumps(data_relpath)}
+m = run_pipeline({json.dumps(script_relpath)}, base_data, {seed})
+tol = max({contract.numeric_tolerance!r}, 1e-9)
+bounds = {bounds_literal!r}
+max_violation = 0.0
+out = {{}}
+for key, lo, hi in bounds:
+    if key not in m:
+        raise KeyError(f"Contracted bounded metric {{key!r}} missing from target output")
+    val = float(m[key])
+    out[f"val_{{key}}"] = val
+    if lo is not None and val < float(lo) - tol:
+        max_violation = max(max_violation, float(lo) - val)
+    if hi is not None and val > float(hi) + tol:
+        max_violation = max(max_violation, val - float(hi))
+out["max_bound_violation"] = max_violation
+print(json.dumps(out))
+sys.exit({CONVICT_EXIT_CODE} if max_violation > 0.0 else {PASS_EXIT_CODE})
+"""
+    return WitnessScript(
+        name=f"metric_bounds_{contract.name}",
+        failure_class=FailureClass.IDENTITY_VIOLATION,
+        description="Checks explicitly contracted mathematical range bounds on baseline metrics.",
+        code=body,
+    )
+
+
+def build_real_paper_future_tail_witness(
+    contract: ExperimentContract,
+    *,
+    script_relpath: str,
+    data_relpath: str,
+    seed: int = 0,
+) -> WitnessScript:
+    """Perturb only late rows t >= max(n//2, 4) in CSV and check prefix metric invariance."""
+    prefix_metrics = list(contract.prefix_invariant_metrics)
+    body = f"""{_HARNESS_PREAMBLE}
+base_data = TARGET_DIR / {json.dumps(data_relpath)}
+with base_data.open("r", encoding="utf-8", newline="") as fh:
+    reader = csv.reader(fh)
+    header = next(reader)
+    rows = list(reader)
+if len(rows) < 6:
+    print(json.dumps({{"too_short": float(len(rows))}}))
+    sys.exit({PASS_EXIT_CODE})
+base_m = run_pipeline({json.dumps(script_relpath)}, base_data, {seed})
+cut = max(len(rows) // 2, 4)
+if cut >= len(rows):
+    cut = len(rows) - 1
+skip_cols = {{"t", "step", "time", "date", "idx", "index", "id", "run_id", "pos"}}
+col_stats = {{}}
+for j, cname in enumerate(header):
+    if cname.strip().lower() in skip_cols:
+        continue
+    raws = [r[j].strip() for r in rows]
+    try:
+        vals = [float(x) for x in raws]
+    except ValueError:
+        continue
+    all_int = all(x.lstrip("+-").isdigit() for x in raws)
+    col_stats[j] = (all_int, min(vals), max(vals))
+pert_rows = [list(r) for r in rows]
+for idx in range(cut, len(pert_rows)):
+    for j, (all_int, lo_v, hi_v) in col_stats.items():
+        v = float(pert_rows[idx][j])
+        if all_int:
+            lo_i, hi_i = int(round(lo_v)), int(round(hi_v))
+            if hi_i > lo_i:
+                nv = lo_i + (hi_i - int(round(v)))
+                if nv == int(round(v)):
+                    nv = lo_i if nv != lo_i else hi_i
+                pert_rows[idx][j] = str(nv)
+            else:
+                pert_rows[idx][j] = str(int(round(v)) + 1)
+        elif 0.0 <= lo_v and hi_v <= 1.0 and hi_v > lo_v:
+            nv_f = 1.0 - v if abs(v - 0.5) >= 0.05 else 0.95
+            pert_rows[idx][j] = f"{{max(0.0, min(1.0, nv_f)):.6f}}"
+        elif -1.0 <= lo_v and hi_v <= 1.0 and hi_v > lo_v:
+            nv_f = -v if abs(v) >= 0.1 else 0.9
+            pert_rows[idx][j] = f"{{max(-1.0, min(1.0, nv_f)):.6f}}"
+        else:
+            pert_rows[idx][j] = f"{{v * 3.5 + 17.25:.6f}}"
+with tempfile.TemporaryDirectory(prefix="bt_rp_tail_") as td:
+    p_csv = Path(td) / "tail_pert.csv"
+    with p_csv.open("w", encoding="utf-8", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(header)
+        w.writerows(pert_rows)
+    pert_m = run_pipeline({json.dumps(script_relpath)}, p_csv, {seed})
+tol = max({contract.numeric_tolerance!r}, 1e-6)
+checked = {json.dumps(prefix_metrics)}
+max_drift = 0.0
+out = {{}}
+for k in checked:
+    if k not in base_m or k not in pert_m:
+        raise KeyError(f"Prefix metric {{k!r}} missing from target metrics")
+    d = abs(float(pert_m[k]) - float(base_m[k]))
+    out[f"drift_{{k}}"] = d
+    if d > max_drift:
+        max_drift = d
+out["max_prefix_drift"] = max_drift
+print(json.dumps(out))
+sys.exit({CONVICT_EXIT_CODE} if max_drift > tol else {PASS_EXIT_CODE})
+"""
+    return WitnessScript(
+        name=f"future_tail_causality_{contract.name}",
+        failure_class=FailureClass.HOLDOUT_LEAKAGE,
+        description=(
+            "Perturbs only future tail rows and verifies causal prefix metrics stay invariant."
+        ),
+        code=body,
+    )
+
+
+def build_real_paper_row_permutation_witness(
+    contract: ExperimentContract,
+    *,
+    script_relpath: str,
+    data_relpath: str,
+    seed: int = 0,
+) -> WitnessScript:
+    """Reverse CSV rows on a non-time-series row-order-invariant contract and verify invariance."""
+    body = f"""{_HARNESS_PREAMBLE}
+base_data = TARGET_DIR / {json.dumps(data_relpath)}
+with base_data.open("r", encoding="utf-8", newline="") as fh:
+    reader = csv.reader(fh)
+    header = next(reader)
+    rows = list(reader)
+if len(rows) < 2:
+    print(json.dumps({{"too_short": float(len(rows))}}))
+    sys.exit({PASS_EXIT_CODE})
+base_m = run_pipeline({json.dumps(script_relpath)}, base_data, {seed})
+rev_rows = list(reversed(rows))
+with tempfile.TemporaryDirectory(prefix="bt_rp_perm_") as td:
+    p_csv = Path(td) / "perm.csv"
+    with p_csv.open("w", encoding="utf-8", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(header)
+        w.writerows(rev_rows)
+    perm_m = run_pipeline({json.dumps(script_relpath)}, p_csv, {seed})
+metric_key = {json.dumps(contract.primary_metric)}
+diff = abs(float(perm_m[metric_key]) - float(base_m[metric_key]))
+tol = max({contract.numeric_tolerance!r}, 1e-6)
+print(json.dumps({{"row_perm_diff": diff, "base_metric": float(base_m[metric_key])}}))
+sys.exit({CONVICT_EXIT_CODE} if diff > tol else {PASS_EXIT_CODE})
+"""
+    return WitnessScript(
+        name=f"real_row_permutation_{contract.name}",
+        failure_class=FailureClass.SYMMETRY_VIOLATION,
+        description=(
+            "Reverses CSV row order on a row-order-invariant contract and verifies primary metric."
+        ),
+        code=body,
+    )
+
+
 def build_real_paper_probes(
     contract: ExperimentContract,
     *,
@@ -753,11 +921,16 @@ def build_real_paper_probes(
 ) -> tuple[WitnessScript, ...]:
     """Build domain-generic 0-LLM deterministic probes safe for CSV, JSONL, TSV, or custom papers.
 
-    Auto-gates strictly on universal or explicitly contracted invariants:
+    Auto-gates strictly on universal or explicitly contracted mathematical invariants:
       1. Fixed-seed determinism & primary-metric finiteness (always applicable, 1 dataset).
-      2. Seed stability ONLY when `contract.seed_stability_tolerance` is explicitly set.
-      3. CSV feature scale invariance ONLY when `contract.is_scale_invariant` is True and
+      2. Mathematical metric bounds ONLY when `contract.metric_bounds` is explicitly declared.
+      3. Causal future-tail perturbation ONLY when `contract.is_time_series` is True and
+         `contract.prefix_invariant_metrics` is declared on a `.csv` input file.
+      4. Seed stability ONLY when `contract.seed_stability_tolerance` is explicitly set.
+      5. CSV feature scale invariance ONLY when `contract.is_scale_invariant` is True and
          `csv_scale_cols` are supplied on a `.csv` input file.
+      6. CSV row-order permutation invariance ONLY when `contract.is_row_order_invariant` is
+         True and `contract.is_time_series` is False on a `.csv` input file.
     """
     probes: list[WitnessScript] = [
         build_fixed_seed_determinism_witness(
@@ -767,6 +940,24 @@ def build_real_paper_probes(
             seed=seed,
         )
     ]
+    if contract.metric_bounds:
+        probes.append(
+            build_real_paper_bounds_witness(
+                contract,
+                script_relpath=script_relpath,
+                data_relpath=data_relpath,
+                seed=seed,
+            )
+        )
+    if contract.prefix_invariant_metrics and data_relpath.lower().endswith(".csv"):
+        probes.append(
+            build_real_paper_future_tail_witness(
+                contract,
+                script_relpath=script_relpath,
+                data_relpath=data_relpath,
+                seed=seed,
+            )
+        )
     if contract.seed_stability_tolerance is not None:
         probes.append(
             build_seed_stability_witness(
@@ -785,4 +976,17 @@ def build_real_paper_probes(
             seed=seed,
         )
         probes.append(build_scale_invariance_witness(contract, target))
+    if (
+        contract.is_row_order_invariant
+        and not contract.is_time_series
+        and data_relpath.lower().endswith(".csv")
+    ):
+        probes.append(
+            build_real_paper_row_permutation_witness(
+                contract,
+                script_relpath=script_relpath,
+                data_relpath=data_relpath,
+                seed=seed,
+            )
+        )
     return tuple(probes)
