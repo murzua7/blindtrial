@@ -15,7 +15,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from blindtrial.auditors.client import ModelClient, extract_json_object
-from blindtrial.sandbox import CONVICT_EXIT_CODE, IsolationMode, verify_witness
+from blindtrial.sandbox import (
+    CONVICT_EXIT_CODE,
+    DEFAULT_DOCKER_IMAGE,
+    IsolationMode,
+    verify_witness,
+)
 from blindtrial.spec import (
     ExperimentContract,
     FailureClass,
@@ -258,7 +263,10 @@ _HUNTER_SYSTEM_PROMPT_V08 = (
 )
 
 _HUNTER_SYSTEM_PROMPT_V09 = (
-    _HUNTER_SYSTEM_PROMPT_V08
+    _HUNTER_SYSTEM_PROMPT_V08.replace(
+        "RuntimeError(p.stderr.strip()[:300])",
+        "RuntimeError(p.stderr.strip()[-400:])",
+    )
     + """\
 - TAIL-STDERR, NO-ASSERT & MICRO-CONVENTION DISCIPLINE (v0.9):
   * On non-zero target exit codes, ALWAYS raise `RuntimeError(p.stderr.strip()[-400:])` (TAIL of
@@ -270,14 +278,13 @@ _HUNTER_SYSTEM_PROMPT_V09 = (
     1. Float32 representation epsilons: `float32(0.1)` equals `0.10000000149011612` in float64;
        always allow at least `1e-6` tolerance on float32 bounds and never convict on `1e-9` float32
        rounding!
-    2. Integer split truncation: `int(frac * N)` can differ from float `frac * N` by up to `1` row
-       (e.g. `95` vs `95.52`); never convict on floor/round split counts unless exact rounding is
-       contracted.
+    2. Integer split truncation: `int(frac * N)` can differ from float `frac * N` by up to `1` row;
+       never convict on floor/round split counts unless exact rounding is contracted.
     3. Unstated sample vs population variance (`ddof=1` vs `ddof=0`), unstated optimizer ascent (+)
        vs descent (-) sign, or unstated subset-vs-total denominators: ONLY convict when the exact
        convention is unambiguously fixed in `disambiguated_rules` or violates a clear mathematical
-       identity (such as negative ECE, broken conservation, causal future leakage, or wrong exact
-       derivative/formula).
+       identity (such as negative bounded error metrics, broken conservation, causal future leakage,
+       or wrong exact derivative/formula).
 """
 )
 
@@ -343,8 +350,8 @@ _CONFIRM_SYSTEM_PROMPT_V09 = (
     `ddof=1` vs `ddof=0`, `zeros` vs `border` padding, ascent vs descent sign, or subset-vs-total
     denominator) that EXPLAINS THE EXACT MAGNITUDE OF Stage 1's measured discrepancy while every
     explicit formula in the contract holds!
-  * If Stage 1 measured a large exact closed-form formula error (e.g., derivative, loss, Gini,
-    Huber, ECE, or conservation error >> 1e-4) and no unspecified convention explains that error,
+  * If Stage 1 measured a large exact closed-form formula error (e.g., derivative, loss, dispersion,
+    calibration, or conservation error >> 1e-4) and no unspecified convention explains that error,
     re-read EVERY mathematical operator, exponent, multiplier, sign, and divisor line-by-line in
     the source code and return `confirm` (or a cleaner container `witness`)!
 """
@@ -375,6 +382,7 @@ def _collect_blackbox_card(
     preferred_backend: IsolationMode | None,
     strict_isolation: bool,
     opaque_target: bool = False,
+    docker_image: str = DEFAULT_DOCKER_IMAGE,
     require_digest_pin: bool = False,
 ) -> tuple[str, float]:
     """Build a strictly source-code-free black-box interface description and return startup time."""
@@ -412,6 +420,7 @@ def _collect_blackbox_card(
         double_replay=False,
         opaque_target=opaque_target,
         target_script_relpath=script_relpath,
+        docker_image=docker_image,
         require_digest_pin=require_digest_pin,
     )
     if base_v.status != VerdictStatus.PASS:
@@ -474,6 +483,7 @@ def _run_hunter_loop(
     require_target_execution: bool,
     opaque_target: bool = False,
     parallel_double_replay: bool = False,
+    docker_image: str = DEFAULT_DOCKER_IMAGE,
     require_digest_pin: bool = False,
     fail_loud_on_zero_valid_probes: bool,
     sanitize_feedback: bool,
@@ -614,6 +624,7 @@ def _run_hunter_loop(
             require_target_execution=require_target_execution,
             opaque_target=opaque_target,
             target_script_relpath=script_relpath,
+            docker_image=docker_image,
             require_digest_pin=require_digest_pin,
         )
         container_seconds += verdict.wall_seconds
@@ -721,6 +732,7 @@ def run_blackbox_hunter(
     require_target_execution: bool = False,
     opaque_target: bool = False,
     parallel_double_replay: bool = False,
+    docker_image: str = DEFAULT_DOCKER_IMAGE,
     require_digest_pin: bool = False,
     fail_loud_on_zero_valid_probes: bool = False,
     prompt_version: str = "v0.2",
@@ -737,6 +749,7 @@ def run_blackbox_hunter(
         preferred_backend=preferred_backend,
         strict_isolation=strict_isolation,
         opaque_target=opaque_target,
+        docker_image=docker_image,
         require_digest_pin=require_digest_pin,
     )
     h03_block = ""
@@ -790,6 +803,7 @@ def run_blackbox_hunter(
         require_target_execution=require_target_execution,
         opaque_target=opaque_target,
         parallel_double_replay=parallel_double_replay,
+        docker_image=docker_image,
         require_digest_pin=require_digest_pin,
         fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
         sanitize_feedback=True,
@@ -813,6 +827,7 @@ def run_whitebox_hunter(
     require_target_execution: bool = False,
     opaque_target: bool = False,
     parallel_double_replay: bool = False,
+    docker_image: str = DEFAULT_DOCKER_IMAGE,
     require_digest_pin: bool = False,
     fail_loud_on_zero_valid_probes: bool = False,
     prompt_version: str = "v0.2",
@@ -828,6 +843,7 @@ def run_whitebox_hunter(
         preferred_backend=preferred_backend,
         strict_isolation=strict_isolation,
         opaque_target=opaque_target,
+        docker_image=docker_image,
         require_digest_pin=require_digest_pin,
     )
     sources = _collect_source_bundle(repo_dir)
@@ -905,6 +921,7 @@ def run_whitebox_hunter(
         require_target_execution=require_target_execution,
         opaque_target=opaque_target,
         parallel_double_replay=parallel_double_replay,
+        docker_image=docker_image,
         require_digest_pin=require_digest_pin,
         fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
         sanitize_feedback=False,
@@ -927,6 +944,7 @@ def confirm_blackbox_conviction(
     require_target_execution: bool = False,
     opaque_target: bool = False,
     parallel_double_replay: bool = False,
+    docker_image: str = DEFAULT_DOCKER_IMAGE,
     require_digest_pin: bool = False,
     prompt_version: str = "v0.8",
     cached_card: str | None = None,
@@ -971,6 +989,7 @@ def confirm_blackbox_conviction(
             preferred_backend=preferred_backend,
             strict_isolation=strict_isolation,
             opaque_target=opaque_target,
+            docker_image=docker_image,
             require_digest_pin=require_digest_pin,
         )
     confirm_sys = (
@@ -1085,6 +1104,7 @@ def confirm_blackbox_conviction(
                 require_target_execution=require_target_execution,
                 opaque_target=opaque_target,
                 target_script_relpath=script_relpath,
+                docker_image=docker_image,
                 require_digest_pin=require_digest_pin,
             )
             ctr_s += v2.wall_seconds
@@ -1171,6 +1191,7 @@ def run_h08_confirm_h10(
     require_target_execution: bool = False,
     opaque_target: bool = False,
     parallel_double_replay: bool = False,
+    docker_image: str = DEFAULT_DOCKER_IMAGE,
     require_digest_pin: bool = False,
     fail_loud_on_zero_valid_probes: bool = False,
     prompt_version: str = "v0.8",
@@ -1186,6 +1207,7 @@ def run_h08_confirm_h10(
         preferred_backend=preferred_backend,
         strict_isolation=strict_isolation,
         opaque_target=opaque_target,
+        docker_image=docker_image,
         require_digest_pin=require_digest_pin,
     )
     initial = (
@@ -1214,6 +1236,7 @@ def run_h08_confirm_h10(
         require_target_execution=require_target_execution,
         opaque_target=opaque_target,
         parallel_double_replay=parallel_double_replay,
+        docker_image=docker_image,
         require_digest_pin=require_digest_pin,
         fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
         sanitize_feedback=True,
@@ -1232,6 +1255,7 @@ def run_h08_confirm_h10(
         require_target_execution=require_target_execution,
         opaque_target=opaque_target,
         parallel_double_replay=parallel_double_replay,
+        docker_image=docker_image,
         require_digest_pin=require_digest_pin,
         prompt_version=prompt_version,
         cached_card=card,

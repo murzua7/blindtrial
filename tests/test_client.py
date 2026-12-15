@@ -362,6 +362,7 @@ def test_parse_agy_stream_json_valid_and_zero_tool_enforcement(
 
     def _fake_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
         captured["cmd"] = cmd
+        captured["input"] = kwargs.get("input", "")
         return subprocess.CompletedProcess(cmd, 0, stdout=good_stream, stderr="")
 
     monkeypatch.setattr("blindtrial.auditors.client.shutil.which", lambda _: "/usr/bin/agy")
@@ -371,6 +372,19 @@ def test_parse_agy_stream_json_valid_and_zero_tool_enforcement(
     resp = cli.complete("sys", "usr")
     assert resp.provider == "cli:agy"
     assert resp.input_tokens == 1200 and resp.output_tokens == 45
-    assert "--output-format" in captured["cmd"] and "stream-json" in captured["cmd"]
+    assert "--input-format" in captured["cmd"] and "stream-json" in captured["cmd"]
+    assert "--output-format" in captured["cmd"]
+    assert "-p" not in captured["cmd"]
     assert "--mode" in captured["cmd"] and "plan" in captured["cmd"]
     assert "--sandbox" in captured["cmd"]
+    sent_payload = json.loads(str(captured["input"]).strip())
+    assert sent_payload["event"] == "user"
+    assert "USER PROMPT:\nusr" in sent_payload["message"]["content"]
+
+    # >200 KiB prompt must flow cleanly via stdin (never argv MAX_ARG_STRLEN)
+    huge_user = "x" * 210_000
+    resp_huge = cli.complete("sys", huge_user)
+    assert resp_huge.provider == "cli:agy"
+    assert all(len(arg) < 1024 for arg in captured["cmd"])
+    huge_payload = json.loads(str(captured["input"]).strip())
+    assert len(huge_payload["message"]["content"]) > 210_000

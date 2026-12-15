@@ -662,8 +662,8 @@ class CliModelClient:
                 )
                 cmd = [
                     binary,
-                    "-p",
-                    prompt_text,
+                    "--input-format",
+                    "stream-json",
                     "--output-format",
                     "stream-json",
                     "--disable-slash-commands",
@@ -675,7 +675,9 @@ class CliModelClient:
                 ]
                 if self.model:
                     cmd.extend(["--model", self.model])
-                stdin_text = ""
+                stdin_text = (
+                    json.dumps({"event": "user", "message": {"content": prompt_text}}) + "\n"
+                )
             else:
                 cmd = [
                     binary,

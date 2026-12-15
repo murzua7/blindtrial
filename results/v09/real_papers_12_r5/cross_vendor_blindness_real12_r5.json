@@ -1,0 +1,136 @@
+{
+  "arms": {
+    "H02_differential": {
+      "cohens_kappa": 0.0,
+      "cohens_kappa_valid_only": 0.0,
+      "joint_kills": 9,
+      "observed_agreement": 0.75,
+      "only_vendor_a": [],
+      "only_vendor_b": [
+        "r5a02_llamea_erads",
+        "r5a03_mctsahd_bocaf",
+        "r5h02_statsmodels_hp"
+      ],
+      "shared_misses": [],
+      "total_faults": 12,
+      "union_kills": 12,
+      "valid_fault_count": 12,
+      "vendor_a_error_count": 0,
+      "vendor_a_error_faults": [],
+      "vendor_a_kills": 9,
+      "vendor_b_error_count": 0,
+      "vendor_b_error_faults": [],
+      "vendor_b_kills": 12
+    },
+    "H03_probes": {
+      "cohens_kappa": 1.0,
+      "cohens_kappa_valid_only": 1.0,
+      "joint_kills": 7,
+      "observed_agreement": 1.0,
+      "only_vendor_a": [],
+      "only_vendor_b": [],
+      "shared_misses": [
+        "r5a01_alphaevolve_matmul333",
+        "r5a03_mctsahd_bocaf",
+        "r5a04_funsearch_capset",
+        "r5h05_agentpy_wealth",
+        "r5h06_torchmetrics_mcc"
+      ],
+      "total_faults": 12,
+      "union_kills": 7,
+      "valid_fault_count": 12,
+      "vendor_a_error_count": 0,
+      "vendor_a_error_faults": [],
+      "vendor_a_kills": 7,
+      "vendor_b_error_count": 0,
+      "vendor_b_error_faults": [],
+      "vendor_b_kills": 7
+    },
+    "H08_blackbox_hunter": {
+      "cohens_kappa": 1.0,
+      "cohens_kappa_valid_only": 1.0,
+      "joint_kills": 12,
+      "observed_agreement": 1.0,
+      "only_vendor_a": [],
+      "only_vendor_b": [],
+      "shared_misses": [],
+      "total_faults": 12,
+      "union_kills": 12,
+      "valid_fault_count": 12,
+      "vendor_a_error_count": 0,
+      "vendor_a_error_faults": [],
+      "vendor_a_kills": 12,
+      "vendor_b_error_count": 0,
+      "vendor_b_error_faults": [],
+      "vendor_b_kills": 12
+    },
+    "H08_confirm_H10": {
+      "cohens_kappa": 0.0,
+      "cohens_kappa_valid_only": 0.0,
+      "joint_kills": 10,
+      "observed_agreement": 0.8333,
+      "only_vendor_a": [
+        "r5h03_sktime_mase",
+        "r5h05_agentpy_wealth"
+      ],
+      "only_vendor_b": [],
+      "shared_misses": [],
+      "total_faults": 12,
+      "union_kills": 12,
+      "valid_fault_count": 11,
+      "vendor_a_error_count": 0,
+      "vendor_a_error_faults": [],
+      "vendor_a_kills": 12,
+      "vendor_b_error_count": 2,
+      "vendor_b_error_faults": [
+        "r5h03_sktime_mase"
+      ],
+      "vendor_b_kills": 10
+    },
+    "H10_whitebox_hunter": {
+      "cohens_kappa": 0.0,
+      "cohens_kappa_valid_only": 1.0,
+      "joint_kills": 10,
+      "observed_agreement": 0.8333,
+      "only_vendor_a": [
+        "r5h03_sktime_mase",
+        "r5h05_agentpy_wealth"
+      ],
+      "only_vendor_b": [],
+      "shared_misses": [],
+      "total_faults": 12,
+      "union_kills": 12,
+      "valid_fault_count": 10,
+      "vendor_a_error_count": 0,
+      "vendor_a_error_faults": [],
+      "vendor_a_kills": 12,
+      "vendor_b_error_count": 4,
+      "vendor_b_error_faults": [
+        "r5h03_sktime_mase",
+        "r5h05_agentpy_wealth"
+      ],
+      "vendor_b_kills": 10
+    },
+    "baseline_llm_judge": {
+      "cohens_kappa": 1.0,
+      "cohens_kappa_valid_only": 1.0,
+      "joint_kills": 12,
+      "observed_agreement": 1.0,
+      "only_vendor_a": [],
+      "only_vendor_b": [],
+      "shared_misses": [],
+      "total_faults": 12,
+      "union_kills": 12,
+      "valid_fault_count": 12,
+      "vendor_a_error_count": 0,
+      "vendor_a_error_faults": [],
+      "vendor_a_kills": 12,
+      "vendor_b_error_count": 0,
+      "vendor_b_error_faults": [],
+      "vendor_b_kills": 12
+    }
+  },
+  "bank_name": "real_papers_12_r5",
+  "vendor_a": "cli:codex:cli:codex-default",
+  "vendor_b": "cli:agy:gemini-4-hydrogen-low"
+}

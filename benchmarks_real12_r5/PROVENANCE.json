@@ -1,0 +1,356 @@
+[
+  {
+    "authorship": "human",
+    "commit_sha": "40f61b4f229df10898d46d08f7b1bdc543c0f99c",
+    "domain": "econometrics",
+    "fault_family": "conservation_or_scale",
+    "files": [
+      {
+        "bytes": 66882,
+        "git_blob_sha": "c66dffae0f07795ab0be08fc4a5a8fced6c46137",
+        "local_relpath": "upstream/empyrical/stats.py",
+        "upstream_path": "empyrical/stats.py"
+      },
+      {
+        "bytes": 378,
+        "git_blob_sha": "43ffa69c5022187b5940bf13338744492301c290",
+        "local_relpath": "upstream/empyrical/periods.py",
+        "upstream_path": "empyrical/periods.py"
+      },
+      {
+        "bytes": 16676,
+        "git_blob_sha": "395d5b074429f2d2b49d8c38d8d1146b269fe995",
+        "local_relpath": "upstream/empyrical/utils.py",
+        "upstream_path": "empyrical/utils.py"
+      },
+      {
+        "bytes": 1499,
+        "git_blob_sha": "1778e16cda57a75c1ab6421c3ee5b32faa8e4246",
+        "local_relpath": "upstream/empyrical/deprecate.py",
+        "upstream_path": "empyrical/deprecate.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "Empyrical financial risk and performance metrics (Quantopian, Apache-2.0)",
+    "repo": "quantopian/empyrical",
+    "slug": "r5h01_empyrical_sharpe",
+    "url": "https://github.com/quantopian/empyrical"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "fcf7f93bde78d9871dcbe1c8b9119e37becd6368",
+    "domain": "econometrics",
+    "fault_family": "data_leakage",
+    "files": [
+      {
+        "bytes": 6986,
+        "git_blob_sha": "7f9201e081eb0b647a7a2526bca4e918d38a9f83",
+        "local_relpath": "upstream/hp_filter.py",
+        "upstream_path": "statsmodels/tsa/filters/hp_filter.py"
+      }
+    ],
+    "license": "BSD-3-Clause",
+    "paper_title": "One-sided causal Hodrick-Prescott macroeconomic filter (Statsmodels, BSD-3-Clause)",
+    "repo": "statsmodels/statsmodels",
+    "slug": "r5h02_statsmodels_hp",
+    "url": "https://github.com/statsmodels/statsmodels"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "f377ce28042bf30271d1e6137782ec269a28a071",
+    "domain": "econometrics",
+    "fault_family": "evaluation_shortcut",
+    "files": [
+      {
+        "bytes": 113076,
+        "git_blob_sha": "a305b5d0930c20386b824e12e7e6ea97de504c29",
+        "local_relpath": "upstream/sktime/performance_metrics/forecasting/_functions.py",
+        "upstream_path": "sktime/performance_metrics/forecasting/_functions.py"
+      },
+      {
+        "bytes": 1283,
+        "git_blob_sha": "6ff63fc65aa33cd5f21f99c91914d264f5d66902",
+        "local_relpath": "upstream/sktime/performance_metrics/forecasting/_coerce.py",
+        "upstream_path": "sktime/performance_metrics/forecasting/_coerce.py"
+      },
+      {
+        "bytes": 4284,
+        "git_blob_sha": "5cf38a75b9bf78bb2e7bf134042aee731f2ae900",
+        "local_relpath": "upstream/sktime/performance_metrics/forecasting/_common.py",
+        "upstream_path": "sktime/performance_metrics/forecasting/_common.py"
+      },
+      {
+        "bytes": 6096,
+        "git_blob_sha": "df026937446994b7585b4d26c3d8679e59a8a91d",
+        "local_relpath": "upstream/sktime/utils/stats.py",
+        "upstream_path": "sktime/utils/stats.py"
+      }
+    ],
+    "license": "BSD-3-Clause",
+    "paper_title": "Mean Absolute Scaled Error (MASE) forecasting metric (sktime, BSD-3-Clause)",
+    "repo": "sktime/sktime",
+    "slug": "r5h03_sktime_mase",
+    "url": "https://github.com/sktime/sktime"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "6300e8f30def996f99a00663d679fab14f6d0ba9",
+    "domain": "econometrics",
+    "fault_family": "formula_or_lag",
+    "files": [
+      {
+        "bytes": 3228,
+        "git_blob_sha": "1a75923bae0f83f4447c57a97f395736860d0666",
+        "local_relpath": "upstream/alphagen/utils/correlation.py",
+        "upstream_path": "AlphaForge/alphagen/utils/correlation.py"
+      },
+      {
+        "bytes": 1026,
+        "git_blob_sha": "d5a255fe97a51e0bfbd48c891237762a3d20e902",
+        "local_relpath": "upstream/alphagen/utils/pytorch_utils.py",
+        "upstream_path": "AlphaForge/alphagen/utils/pytorch_utils.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "Cross-sectional Pearson IC and Spearman Rank IC (AlphaEval, arXiv:2508.13174, MIT)",
+    "repo": "dhj74/AlphaEval",
+    "slug": "r5h04_alphaeval_rankic",
+    "url": "https://github.com/dhj74/AlphaEval"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "42f5d498677ceca311d56bcd0a65e37dafa5ddf6",
+    "domain": "agent_based_model",
+    "fault_family": "conservation_or_scale",
+    "files": [
+      {
+        "bytes": 1080,
+        "git_blob_sha": "4b63c846b4b22d1aae800fb6ea9d853dce6ab384",
+        "local_relpath": "upstream/agentpy/__init__.py",
+        "upstream_path": "agentpy/__init__.py"
+      },
+      {
+        "bytes": 785,
+        "git_blob_sha": "207f75b16d15245fca659f14a7be86a78750bbed",
+        "local_relpath": "upstream/agentpy/agent.py",
+        "upstream_path": "agentpy/agent.py"
+      },
+      {
+        "bytes": 20983,
+        "git_blob_sha": "8e3473971df55e9cc15723d1048fb6cd4e09aec8",
+        "local_relpath": "upstream/agentpy/datadict.py",
+        "upstream_path": "agentpy/datadict.py"
+      },
+      {
+        "bytes": 3699,
+        "git_blob_sha": "583367d98cf20d9032cfe24a93a55ab908fa6746",
+        "local_relpath": "upstream/agentpy/examples.py",
+        "upstream_path": "agentpy/examples.py"
+      },
+      {
+        "bytes": 11771,
+        "git_blob_sha": "c77c256f55ddeafb1e34a4cab97472100792233d",
+        "local_relpath": "upstream/agentpy/experiment.py",
+        "upstream_path": "agentpy/experiment.py"
+      },
+      {
+        "bytes": 15816,
+        "git_blob_sha": "0089e2167357cb6946ad9c60e07653059ab7d8ea",
+        "local_relpath": "upstream/agentpy/grid.py",
+        "upstream_path": "agentpy/grid.py"
+      },
+      {
+        "bytes": 16900,
+        "git_blob_sha": "b3643ce00063453c39a778c4431214730130b4aa",
+        "local_relpath": "upstream/agentpy/model.py",
+        "upstream_path": "agentpy/model.py"
+      },
+      {
+        "bytes": 5351,
+        "git_blob_sha": "2d5f27de233df02079ed8a81981f2d94a78492cd",
+        "local_relpath": "upstream/agentpy/network.py",
+        "upstream_path": "agentpy/network.py"
+      },
+      {
+        "bytes": 4923,
+        "git_blob_sha": "b0d13c93de69e1e5511fea5045739db509c0a4f6",
+        "local_relpath": "upstream/agentpy/objects.py",
+        "upstream_path": "agentpy/objects.py"
+      },
+      {
+        "bytes": 8536,
+        "git_blob_sha": "c913dc3b3ed97a9662575d2f52701a13e53f61e9",
+        "local_relpath": "upstream/agentpy/sample.py",
+        "upstream_path": "agentpy/sample.py"
+      },
+      {
+        "bytes": 18262,
+        "git_blob_sha": "5381f1844d014ad33d0971fc417ecda57f921168",
+        "local_relpath": "upstream/agentpy/sequences.py",
+        "upstream_path": "agentpy/sequences.py"
+      },
+      {
+        "bytes": 7575,
+        "git_blob_sha": "1d0dc6a71cfcda294a7afa476691264050167f10",
+        "local_relpath": "upstream/agentpy/space.py",
+        "upstream_path": "agentpy/space.py"
+      },
+      {
+        "bytes": 3846,
+        "git_blob_sha": "3dca7e2a093248ec6e2bd46e27615a827c5fc334",
+        "local_relpath": "upstream/agentpy/tools.py",
+        "upstream_path": "agentpy/tools.py"
+      },
+      {
+        "bytes": 185,
+        "git_blob_sha": "6d88ffab575a0b0ef7bfdfafcb56f3290f404ff5",
+        "local_relpath": "upstream/agentpy/version.py",
+        "upstream_path": "agentpy/version.py"
+      },
+      {
+        "bytes": 5295,
+        "git_blob_sha": "c864eebcaedca60c1ade446ccb9f2c45ee88dfac",
+        "local_relpath": "upstream/agentpy/visualization.py",
+        "upstream_path": "agentpy/visualization.py"
+      }
+    ],
+    "license": "BSD-3-Clause",
+    "paper_title": "AgentPy Boltzmann Wealth Transfer Agent-Based Model (Foramitti, JOSS 2021, BSD-3-Clause)",
+    "repo": "jofmi/agentpy",
+    "slug": "r5h05_agentpy_wealth",
+    "url": "https://github.com/jofmi/agentpy"
+  },
+  {
+    "authorship": "human",
+    "commit_sha": "1802f1d2798181cb3deca1fb9c406e0c1dcd4b52",
+    "domain": "machine_learning",
+    "fault_family": "formula_or_lag",
+    "files": [
+      {
+        "bytes": 12683,
+        "git_blob_sha": "4b412b0d7fd6b3e5aef85a453135a332e2b850d1",
+        "local_relpath": "upstream/matthews_corrcoef.py",
+        "upstream_path": "src/torchmetrics/functional/classification/matthews_corrcoef.py"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "Matthews Correlation Coefficient (TorchMetrics, Lightning AI, Apache-2.0)",
+    "repo": "Lightning-AI/torchmetrics",
+    "slug": "r5h06_torchmetrics_mcc",
+    "url": "https://github.com/Lightning-AI/torchmetrics"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "4226acbf237ff9ad10ba7673a2af127a2d8a5971",
+    "domain": "machine_learning",
+    "fault_family": "formula_or_lag",
+    "files": [
+      {
+        "bytes": 1311048,
+        "git_blob_sha": "1a33a2510b43f87366d564c72b89b02ea989b276",
+        "local_relpath": "upstream/mathematical_results.ipynb",
+        "upstream_path": "mathematical_results.ipynb"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "AlphaEvolve AI-discovered Rank-23 <3,3,3> fast matrix multiplication decomposition (DeepMind, Apache-2.0)",
+    "repo": "google-deepmind/alphaevolve_results",
+    "slug": "r5a01_alphaevolve_matmul333",
+    "url": "https://github.com/google-deepmind/alphaevolve_results"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "bfbd0e11e5f7d4919ca0449835fb6d18dd09db54",
+    "domain": "machine_learning",
+    "fault_family": "conservation_or_scale",
+    "files": [
+      {
+        "bytes": 3454,
+        "git_blob_sha": "18497a0d2069280a8fe63f022bc5feda5a972030",
+        "local_relpath": "upstream/ERADS_QuantumFluxUltraRefined.py",
+        "upstream_path": "llamea/bbobalgs/ERADS_QuantumFluxUltraRefined.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "LLaMEA AI-evolved ERADS_QuantumFluxUltraRefined continuous optimizer (van Stein & Back, IEEE TEVC, MIT)",
+    "repo": "XAI-liacs/LLaMEA",
+    "slug": "r5a02_llamea_erads",
+    "url": "https://github.com/XAI-liacs/LLaMEA"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "ee9c4f424503c65a5fd2b899e6620ce86079fedb",
+    "domain": "machine_learning",
+    "fault_family": "evaluation_shortcut",
+    "files": [
+      {
+        "bytes": 6050801,
+        "git_blob_sha": "c61c004c5883b497d28455a2f85d507fb24be2ac",
+        "local_relpath": "upstream/bo_caf-gpt-4o-mini.zip",
+        "upstream_path": "outputs/bo_caf-gpt-4o-mini.zip"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "MCTS-AHD GPT-4o-mini AI-evolved cost-aware Bayesian optimization utility (ICML 2025, MIT)",
+    "repo": "zz1358m/MCTS-AHD-master",
+    "slug": "r5a03_mctsahd_bocaf",
+    "url": "https://github.com/zz1358m/MCTS-AHD-master"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "cc53f274237d7ab05c19df939edbc1f9616a7c19",
+    "domain": "agent_based_model",
+    "fault_family": "evaluation_shortcut",
+    "files": [
+      {
+        "bytes": 17080,
+        "git_blob_sha": "51b093ffda84bf0664d3c08af7605213e0e05c13",
+        "local_relpath": "upstream/cap_set.ipynb",
+        "upstream_path": "cap_set/cap_set.ipynb"
+      }
+    ],
+    "license": "Apache-2.0",
+    "paper_title": "FunSearch AI-discovered Cap Set priority heuristic (Romera-Paredes et al., Nature 2024, Apache-2.0)",
+    "repo": "google-deepmind/funsearch",
+    "slug": "r5a04_funsearch_capset",
+    "url": "https://github.com/google-deepmind/funsearch"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "ee9c4f424503c65a5fd2b899e6620ce86079fedb",
+    "domain": "agent_based_model",
+    "fault_family": "data_leakage",
+    "files": [
+      {
+        "bytes": 6427735,
+        "git_blob_sha": "cb7c85844910ec980dbb128551a3999beb53e2d0",
+        "local_relpath": "upstream/tsp_gls-gpt-4o-mini.zip",
+        "upstream_path": "outputs/tsp_gls-gpt-4o-mini.zip"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "MCTS-AHD GPT-4o-mini AI-evolved TSP Guided Local Search edge heuristic (ICML 2025, MIT)",
+    "repo": "zz1358m/MCTS-AHD-master",
+    "slug": "r5a05_mctsahd_tspgls",
+    "url": "https://github.com/zz1358m/MCTS-AHD-master"
+  },
+  {
+    "authorship": "ai",
+    "commit_sha": "472545785c936dcfc863d2bc0d6109cf23c7ce62",
+    "domain": "agent_based_model",
+    "fault_family": "data_leakage",
+    "files": [
+      {
+        "bytes": 615,
+        "git_blob_sha": "5a7970a80551d5e124234348d449d15ddf369a0e",
+        "local_relpath": "upstream/heuristic_original_EoH_paper.py",
+        "upstream_path": "examples/bp_online/evaluation/heuristic_original_EoH_paper.py"
+      }
+    ],
+    "license": "MIT",
+    "paper_title": "EoH AI-evolved Online Bin Packing priority solver (Liu et al., ICML 2024, MIT)",
+    "repo": "FeiLiu36/EoH",
+    "slug": "r5a06_eoh_bponline",
+    "url": "https://github.com/FeiLiu36/EoH"
+  }
+]

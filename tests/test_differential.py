@@ -162,5 +162,35 @@ def test_differential_v09_prompt_uses_tail_stderr_and_micro_convention_tolerance
     )
     assert out.status == VerdictStatus.PASS
     assert "p.stderr.strip()[-400:]" in client.prompts[0][0]
+    assert "p.stderr.strip()[:300]" not in client.prompts[0][0]
     assert "NUMERICAL MICRO-CONVENTION DISCIPLINE (v0.9)" in client.prompts[0][0]
     assert "NEVER use Python `assert`" in client.prompts[0][0]
+
+    # v0.9 must enforce min_probes_before_stop=1 (refuse premature Turn-1 stop!)
+    c_stop = ScriptedModelClient(
+        [
+            json.dumps({"action": "stop", "reason": "premature"}),
+            json.dumps(
+                {
+                    "action": "witness",
+                    "name": "diff_v09_probe",
+                    "failure_class": "formula_or_lag",
+                    "description": "Runs one valid probe.",
+                    "code": 'import json, sys\nprint(json.dumps({"diff": 0.0}))\nsys.exit(0)\n',
+                }
+            ),
+            json.dumps({"action": "stop", "reason": "verified"}),
+        ]
+    )
+    out_min = run_differential_auditor(
+        pairs[0].clean_repo,
+        pairs[0].contract,
+        c_stop,
+        max_turns=3,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        prompt_version="v0.9",
+    )
+    assert out_min.status == VerdictStatus.PASS
+    assert out_min.turns_used == 3
+    assert any("refused premature stop" in h for h in out_min.history)

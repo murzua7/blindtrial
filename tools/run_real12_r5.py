@@ -22,6 +22,7 @@ from blindtrial.auditors.client import build_model_client  # noqa: E402
 from blindtrial.auditors.hunters import _collect_blackbox_card  # noqa: E402
 from blindtrial.auditors.runner import compare_auditors  # noqa: E402
 from blindtrial.benchmark.starter import BenchmarkPair  # noqa: E402
+from blindtrial.cli import check_look_budget  # noqa: E402
 from blindtrial.probes import build_real_paper_probes  # noqa: E402
 from blindtrial.semantic_faults import FaultFamily, SilentFaultCase  # noqa: E402
 from blindtrial.spec import DomainKind, ExperimentContract  # noqa: E402
@@ -443,6 +444,8 @@ def main() -> int:
     ap.add_argument("--prompt-version", default="v0.9", choices=("v0.5", "v0.8", "v0.9"))
     ap.add_argument("--tag", default="sighted", choices=("blind", "sighted"))
     ap.add_argument("--sandboxed-precheck", action="store_true")
+    ap.add_argument("--ledger-path", default=str(ROOT / "protocol/look_ledger.tsv"))
+    ap.add_argument("--allow-post-edit-blind", action="store_true")
     args = ap.parse_args()
 
     pairs = load_real12_r5_pairs(ROOT)
@@ -450,6 +453,17 @@ def main() -> int:
         return run_smoke_bwrap(pairs, workers=args.workers)
     if not args.provider or not args.out:
         ap.error("--provider and --out are required unless --smoke-bwrap is set.")
+    try:
+        check_look_budget(
+            Path(args.ledger_path),
+            bank_name="real_papers_12_r5",
+            round_name="",
+            look_id=args.look_id,
+            tag=args.tag,
+            allow_post_edit_blind=bool(args.allow_post_edit_blind),
+        )
+    except ValueError as exc:
+        raise SystemExit(f"Look-budget custody gate blocked run: {exc}") from exc
 
     arms = tuple(a.strip() for a in str(args.arms).split(",") if a.strip())
     client = build_model_client(args.provider, model=args.model, timeout_seconds=args.timeout)

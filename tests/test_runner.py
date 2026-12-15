@@ -489,3 +489,157 @@ def test_compare_auditors_sandboxed_precheck_records_metadata_and_timing(tmp_pat
     assert rep.arms[0].calibration is not None
     assert rep.arms[0].calibration.killed == 2
     assert rep.arms[0].calibration.clean_false_positives == 0
+
+
+def test_v09_post_audit_runner_pair_names_h03_inconclusive_and_docker_image(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify pair.name unique_kills, H03 continue-past-INCONCLUSIVE, and docker_image threading."""
+    from dataclasses import replace
+
+    from blindtrial.auditors import hunters, runner
+    from blindtrial.spec import FailureClass, VerdictStatus, WitnessScript
+
+    # 1. H03 continues past INCONCLUSIVE Probe 1 to catch CONVICT on Probe 2
+    pairs = materialize_starter_benchmark(tmp_path / "b6")[:1]
+    base_pair = pairs[0]
+    inconc_w = WitnessScript(
+        name="nondet_probe",
+        failure_class=FailureClass.IDENTITY_VIOLATION,
+        description="Emits different timestamp on each replay -> INCONCLUSIVE.",
+        code="import json, sys, time\nprint(json.dumps({'t': time.perf_counter()}))\nsys.exit(0)\n",
+    )
+    conv_w = WitnessScript(
+        name="det_bounds_probe",
+        failure_class=FailureClass.IDENTITY_VIOLATION,
+        description="Deterministic conviction.",
+        code="import json, sys\nprint(json.dumps({'gap': 5.0}))\nsys.exit(42)\n",
+    )
+    pair_inconc = replace(base_pair, witnesses=(inconc_w, conv_w))
+    out_h03 = runner._run_h03_probes(
+        base_pair.buggy_repo,
+        pair_inconc,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        require_target_execution=False,
+    )
+    assert out_h03.status == VerdictStatus.CONVICT
+    assert out_h03.turns_used == 2
+    assert out_h03.convicting_witness is not None
+    assert out_h03.convicting_witness.name == "det_bounds_probe"
+
+    # 2. unique_kills_over_h03 uses pair.name even on shared `planted_fault` basenames
+    import shutil
+
+    p1_root = tmp_path / "p1"
+    p2_root = tmp_path / "p2"
+    shutil.copytree(base_pair.clean_repo, p1_root / "wild")
+    shutil.copytree(base_pair.buggy_repo, p1_root / "planted_fault")
+    shutil.copytree(base_pair.clean_repo, p2_root / "wild")
+    shutil.copytree(base_pair.buggy_repo, p2_root / "planted_fault")
+    pass_probe = WitnessScript(
+        name="always_pass",
+        failure_class=FailureClass.IDENTITY_VIOLATION,
+        description="Passes.",
+        code="import json, sys\nprint(json.dumps({'ok': 1.0}))\nsys.exit(0)\n",
+    )
+    shared_pairs = (
+        replace(
+            base_pair,
+            name="pair_alpha",
+            clean_repo=p1_root / "wild",
+            buggy_repo=p1_root / "planted_fault",
+            fault_case=replace(
+                base_pair.fault_case,
+                clean_repo=p1_root / "wild",
+                faulty_repo=p1_root / "planted_fault",
+            ),
+            witnesses=(pass_probe,),
+        ),
+        replace(
+            base_pair,
+            name="pair_beta",
+            clean_repo=p2_root / "wild",
+            buggy_repo=p2_root / "planted_fault",
+            fault_case=replace(
+                base_pair.fault_case,
+                clean_repo=p2_root / "wild",
+                faulty_repo=p2_root / "planted_fault",
+            ),
+            witnesses=(pass_probe,),
+        ),
+    )
+    h10_client = ScriptedModelClient(
+        [
+            json.dumps(
+                {
+                    "action": "witness",
+                    "name": "w_alpha",
+                    "failure_class": "identity_violation",
+                    "description": "Kills alpha.",
+                    "code": conv_w.code,
+                }
+            ),
+            json.dumps({"action": "stop", "reason": "clean"}),
+            json.dumps(
+                {
+                    "action": "witness",
+                    "name": "w_beta",
+                    "failure_class": "identity_violation",
+                    "description": "Kills beta.",
+                    "code": conv_w.code,
+                }
+            ),
+            json.dumps({"action": "stop", "reason": "clean"}),
+        ]
+    )
+    rep_shared = compare_auditors(
+        shared_pairs,
+        client=h10_client,
+        arms=("H03_probes", "H10_whitebox_hunter"),
+        max_turns=2,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+    )
+    assert rep_shared.unique_kills_over_h03["H10_whitebox_hunter"] == ["pair_alpha", "pair_beta"]
+
+    # 3. docker_image threads cleanly into verify_witness for H03, H02, H08, H08_confirm_H10, H10
+    from blindtrial.sandbox import verify_witness as orig_verify
+
+    seen_images: list[str] = []
+
+    def _spy_verify(*args: object, **kwargs: object) -> object:
+        seen_images.append(str(kwargs.get("docker_image", "")))
+        return orig_verify(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(runner, "verify_witness", _spy_verify)
+    monkeypatch.setattr(hunters, "verify_witness", _spy_verify)
+    custom_img = "python:3.12-slim@sha256:" + "b" * 64
+    pass_reply = json.dumps(
+        {
+            "action": "witness",
+            "name": "noop",
+            "failure_class": "identity_violation",
+            "description": "Pass.",
+            "code": pass_probe.code,
+        }
+    )
+    stop_reply = json.dumps({"action": "stop", "reason": "ok"})
+    c_img = ScriptedModelClient([pass_reply, stop_reply] * 8)
+    compare_auditors(
+        (shared_pairs[0],),
+        client=c_img,
+        arms=(
+            "H03_probes",
+            "H02_differential",
+            "H08_blackbox_hunter",
+            "H08_confirm_H10",
+            "H10_whitebox_hunter",
+        ),
+        max_turns=2,
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+        docker_image=custom_img,
+    )
+    assert len(seen_images) >= 10
+    assert all(img == custom_img for img in seen_images)

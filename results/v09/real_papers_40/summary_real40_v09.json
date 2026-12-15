@@ -1,0 +1,1135 @@
+{
+  "bank": "real_papers_40_v09",
+  "clean_count": 33,
+  "confirmed_wild_bugs": {
+    "a01_sakana_rl_lr": {
+      "authorship": "ai",
+      "file": "experiment.py:415,531",
+      "summary": "best_val_loss=1e9 sentinel injects spurious +1e9 step-0 reward and +1e8 Q-value spike"
+    },
+    "a10_sakana_multistyle_gpt": {
+      "authorship": "ai",
+      "file": "experiment.py:248-252",
+      "summary": "GPT.forward computes style_logits from final future token x[:, -1, :] and modulates earlier positions"
+    },
+    "h01_kansoy_ai_economist": {
+      "authorship": "human",
+      "file": "01_main_results.py:44",
+      "summary": "change() divides step-72 minus step-0 votes by totals[0] instead of rate(72)-rate(0) when abstentions differ"
+    },
+    "h05_mishkin_smoothness": {
+      "authorship": "human",
+      "file": "smoothness.py:38",
+      "summary": "logistic_hessian omits / len(y) while logistic_loss and logistic_grad divide by len(y)"
+    },
+    "h10_jiang_npc_gzip": {
+      "authorship": "human",
+      "file": "npc_gzip/distance.py:126",
+      "summary": "Distance._clm puts 1 - inside numerator: (1 - (ca + cb - cab)) / cab"
+    }
+  },
+  "cross_vendor_blindness": {
+    "H02_differential": {
+      "cohens_kappa": 0.2523,
+      "cohens_kappa_valid_only": 0.2239,
+      "joint_kills": 18,
+      "observed_agreement": 0.6,
+      "only_vendor_a": [],
+      "only_vendor_b": [
+        "a02_sakana_dualscale_diff",
+        "a04_sakana_gan_diff",
+        "a05_sakana_grid_noise_diff",
+        "a07_sakana_layerlr_grokking",
+        "a08_sakana_mdl_grokking",
+        "a11_psl_sindy_run1",
+        "a13_psl_sindy_run3",
+        "a16_psl_pinn1_run1",
+        "a17_psl_pinn1_run2",
+        "a18_psl_pinn1_run3",
+        "a19_psl_pinn2_run1",
+        "h04_dubach_polymarket",
+        "h06_chen_humaneval_passk",
+        "h11_mody_picogpt",
+        "h13_zavareh_wavkan",
+        "h16_gerber_diffdiff_dr"
+      ],
+      "shared_misses": [
+        "a01_sakana_rl_lr",
+        "a10_sakana_multistyle_gpt",
+        "h03_ballinari_aipw",
+        "h05_mishkin_smoothness",
+        "h10_jiang_npc_gzip"
+      ],
+      "total_faults": 40,
+      "union_kills": 34,
+      "valid_fault_count": 39,
+      "vendor_a_error_count": 1,
+      "vendor_a_error_faults": [
+        "h01_kansoy_ai_economist"
+      ],
+      "vendor_a_kills": 18,
+      "vendor_b_error_count": 1,
+      "vendor_b_error_faults": [],
+      "vendor_b_kills": 34
+    },
+    "H03_probes": {
+      "cohens_kappa": 1.0,
+      "cohens_kappa_valid_only": 1.0,
+      "joint_kills": 9,
+      "observed_agreement": 1.0,
+      "only_vendor_a": [],
+      "only_vendor_b": [],
+      "shared_misses": [
+        "a01_sakana_rl_lr",
+        "a02_sakana_dualscale_diff",
+        "a03_sakana_dual_expert_diff",
+        "a04_sakana_gan_diff",
+        "a05_sakana_grid_noise_diff",
+        "a06_sakana_aug_grokking",
+        "a08_sakana_mdl_grokking",
+        "a10_sakana_multistyle_gpt",
+        "a11_psl_sindy_run1",
+        "a12_psl_sindy_run2",
+        "a13_psl_sindy_run3",
+        "a15_psl_pift_run3",
+        "a16_psl_pinn1_run1",
+        "a17_psl_pinn1_run2",
+        "a19_psl_pinn2_run1",
+        "h01_kansoy_ai_economist",
+        "h03_ballinari_aipw",
+        "h04_dubach_polymarket",
+        "h05_mishkin_smoothness",
+        "h06_chen_humaneval_passk",
+        "h07_salimans_es_adam",
+        "h08_lu_dpmsolver_vp",
+        "h09_smartagri_brix_loss",
+        "h10_jiang_npc_gzip",
+        "h12_he_cursor_study",
+        "h14_villaverde_taming",
+        "h15_brunton_pysindy",
+        "h16_gerber_diffdiff_dr",
+        "h17_lu_bm25s_scoring",
+        "h18_wang_transfer_coral",
+        "h20_hu_lora_linear"
+      ],
+      "total_faults": 40,
+      "union_kills": 9,
+      "valid_fault_count": 40,
+      "vendor_a_error_count": 0,
+      "vendor_a_error_faults": [],
+      "vendor_a_kills": 9,
+      "vendor_b_error_count": 0,
+      "vendor_b_error_faults": [],
+      "vendor_b_kills": 9
+    },
+    "H08_confirm_H10": {
+      "cohens_kappa": 0.5455,
+      "cohens_kappa_valid_only": 0.5455,
+      "joint_kills": 31,
+      "observed_agreement": 0.875,
+      "only_vendor_a": [
+        "a01_sakana_rl_lr"
+      ],
+      "only_vendor_b": [
+        "a05_sakana_grid_noise_diff",
+        "a06_sakana_aug_grokking",
+        "a17_psl_pinn1_run2",
+        "h04_dubach_polymarket"
+      ],
+      "shared_misses": [
+        "a10_sakana_multistyle_gpt",
+        "h05_mishkin_smoothness",
+        "h10_jiang_npc_gzip",
+        "h16_gerber_diffdiff_dr"
+      ],
+      "total_faults": 40,
+      "union_kills": 36,
+      "valid_fault_count": 40,
+      "vendor_a_error_count": 0,
+      "vendor_a_error_faults": [],
+      "vendor_a_kills": 32,
+      "vendor_b_error_count": 0,
+      "vendor_b_error_faults": [],
+      "vendor_b_kills": 35
+    },
+    "H10_whitebox_hunter": {
+      "cohens_kappa": 0.4146,
+      "cohens_kappa_valid_only": 0.4146,
+      "joint_kills": 31,
+      "observed_agreement": 0.85,
+      "only_vendor_a": [
+        "h10_jiang_npc_gzip",
+        "h15_brunton_pysindy"
+      ],
+      "only_vendor_b": [
+        "a06_sakana_aug_grokking",
+        "a12_psl_sindy_run2",
+        "a17_psl_pinn1_run2",
+        "h03_ballinari_aipw"
+      ],
+      "shared_misses": [
+        "a10_sakana_multistyle_gpt",
+        "h05_mishkin_smoothness",
+        "h16_gerber_diffdiff_dr"
+      ],
+      "total_faults": 40,
+      "union_kills": 37,
+      "valid_fault_count": 40,
+      "vendor_a_error_count": 0,
+      "vendor_a_error_faults": [],
+      "vendor_a_kills": 33,
+      "vendor_b_error_count": 1,
+      "vendor_b_error_faults": [],
+      "vendor_b_kills": 35
+    }
+  },
+  "cross_vendor_unions": {
+    "H02_differential": {
+      "clean_disc_union": 33,
+      "clean_disc_union_ci95": [
+        89.4,
+        100.0
+      ],
+      "disc_union": 34,
+      "disc_union_ci95": [
+        70.2,
+        94.3
+      ],
+      "raw_union": 39,
+      "raw_union_ci95": [
+        86.8,
+        99.9
+      ]
+    },
+    "H03_probes": {
+      "clean_disc_union": 9,
+      "clean_disc_union_ci95": [
+        13.3,
+        45.5
+      ],
+      "disc_union": 9,
+      "disc_union_ci95": [
+        10.8,
+        38.5
+      ],
+      "raw_union": 11,
+      "raw_union_ci95": [
+        14.6,
+        43.9
+      ]
+    },
+    "H08_confirm_H10": {
+      "clean_disc_union": 33,
+      "clean_disc_union_ci95": [
+        89.4,
+        100.0
+      ],
+      "disc_union": 36,
+      "disc_union_ci95": [
+        76.3,
+        97.2
+      ],
+      "raw_union": 40,
+      "raw_union_ci95": [
+        91.2,
+        100.0
+      ]
+    },
+    "H10_whitebox_hunter": {
+      "clean_disc_union": 33,
+      "clean_disc_union_ci95": [
+        89.4,
+        100.0
+      ],
+      "disc_union": 37,
+      "disc_union_ci95": [
+        79.6,
+        98.4
+      ],
+      "raw_union": 40,
+      "raw_union_ci95": [
+        91.2,
+        100.0
+      ]
+    }
+  },
+  "spec_quirks": {
+    "h03_ballinari_aipw": "Upstream author caps over-threshold weights at literal trimming=0.25",
+    "h16_gerber_diffdiff_dr": "Exogenous CSV propensity scores have mean(D-ps)!=0, giving dr_inf_mean=0.0020 vs 1e-6 tolerance"
+  },
+  "total_papers": 40,
+  "vendors": {
+    "codex": {
+      "arms": {
+        "H02_differential": {
+          "by_authorship": {
+            "ai": {
+              "planted_disc": 7,
+              "planted_raw": 7,
+              "total": 20,
+              "wild_convictions": 0
+            },
+            "human": {
+              "planted_disc": 11,
+              "planted_raw": 15,
+              "total": 20,
+              "wild_convictions": 3
+            }
+          },
+          "by_domain": {
+            "agent_based_model": {
+              "planted_disc": 1,
+              "planted_raw": 1,
+              "total": 1
+            },
+            "econometrics": {
+              "planted_disc": 2,
+              "planted_raw": 4,
+              "total": 6
+            },
+            "machine_learning": {
+              "planted_disc": 15,
+              "planted_raw": 17,
+              "total": 33
+            }
+          },
+          "by_family": {
+            "conservation_or_scale": {
+              "planted_disc": 8,
+              "planted_raw": 8,
+              "total": 10
+            },
+            "data_leakage": {
+              "planted_disc": 3,
+              "planted_raw": 4,
+              "total": 10
+            },
+            "evaluation_shortcut": {
+              "planted_disc": 4,
+              "planted_raw": 4,
+              "total": 10
+            },
+            "formula_or_lag": {
+              "planted_disc": 3,
+              "planted_raw": 6,
+              "total": 10
+            }
+          },
+          "clean_count": 33,
+          "clean_error_slugs": [],
+          "clean_errors": 0,
+          "clean_fp": 0,
+          "clean_fp_ci95": [
+            0.0,
+            10.6
+          ],
+          "clean_fp_runnable_ci95": [
+            0.0,
+            10.6
+          ],
+          "clean_fp_runnable_pct": 0.0,
+          "clean_fp_slugs": [],
+          "clean_planted_disc": 18,
+          "clean_planted_disc_ci95": [
+            36.4,
+            71.9
+          ],
+          "clean_planted_raw": 19,
+          "clean_runnable": 33,
+          "confirmed_wild_bugs_caught": [
+            "h05_mishkin_smoothness",
+            "h10_jiang_npc_gzip"
+          ],
+          "error_count": 1,
+          "errors": [
+            {
+              "is_buggy": true,
+              "pair_name": "h01_kansoy_ai_economist",
+              "reason": "Exhausted 3 turns with 0 valid container witnesses (3 error/invalid turns); refusing to mask errors as PASS"
+            }
+          ],
+          "input_tokens": 1597114,
+          "non_discriminating_convictions": 4,
+          "output_tokens": 35365,
+          "planted_disc": 18,
+          "planted_disc_ci95": [
+            29.3,
+            61.5
+          ],
+          "planted_raw": 22,
+          "planted_raw_ci95": [
+            38.5,
+            70.7
+          ],
+          "spec_quirk_hits": [
+            "h16_gerber_diffdiff_dr"
+          ],
+          "total": 40,
+          "wall_seconds": 362.3,
+          "wild_convictions_total": 3
+        },
+        "H03_probes": {
+          "by_authorship": {
+            "ai": {
+              "planted_disc": 5,
+              "planted_raw": 6,
+              "total": 20,
+              "wild_convictions": 1
+            },
+            "human": {
+              "planted_disc": 4,
+              "planted_raw": 5,
+              "total": 20,
+              "wild_convictions": 1
+            }
+          },
+          "by_domain": {
+            "agent_based_model": {
+              "planted_disc": 1,
+              "planted_raw": 1,
+              "total": 1
+            },
+            "econometrics": {
+              "planted_disc": 0,
+              "planted_raw": 1,
+              "total": 6
+            },
+            "machine_learning": {
+              "planted_disc": 8,
+              "planted_raw": 9,
+              "total": 33
+            }
+          },
+          "by_family": {
+            "conservation_or_scale": {
+              "planted_disc": 4,
+              "planted_raw": 4,
+              "total": 10
+            },
+            "data_leakage": {
+              "planted_disc": 5,
+              "planted_raw": 7,
+              "total": 10
+            },
+            "evaluation_shortcut": {
+              "planted_disc": 0,
+              "planted_raw": 0,
+              "total": 10
+            },
+            "formula_or_lag": {
+              "planted_disc": 0,
+              "planted_raw": 0,
+              "total": 10
+            }
+          },
+          "clean_count": 33,
+          "clean_error_slugs": [],
+          "clean_errors": 0,
+          "clean_fp": 0,
+          "clean_fp_ci95": [
+            0.0,
+            10.6
+          ],
+          "clean_fp_runnable_ci95": [
+            0.0,
+            10.6
+          ],
+          "clean_fp_runnable_pct": 0.0,
+          "clean_fp_slugs": [],
+          "clean_planted_disc": 9,
+          "clean_planted_disc_ci95": [
+            13.3,
+            45.5
+          ],
+          "clean_planted_raw": 9,
+          "clean_runnable": 33,
+          "confirmed_wild_bugs_caught": [
+            "a10_sakana_multistyle_gpt"
+          ],
+          "error_count": 0,
+          "errors": [],
+          "input_tokens": 0,
+          "non_discriminating_convictions": 2,
+          "output_tokens": 0,
+          "planted_disc": 9,
+          "planted_disc_ci95": [
+            10.8,
+            38.5
+          ],
+          "planted_raw": 11,
+          "planted_raw_ci95": [
+            14.6,
+            43.9
+          ],
+          "spec_quirk_hits": [
+            "h16_gerber_diffdiff_dr"
+          ],
+          "total": 40,
+          "wall_seconds": 286.3,
+          "wild_convictions_total": 2
+        },
+        "H08_confirm_H10": {
+          "by_authorship": {
+            "ai": {
+              "planted_disc": 16,
+              "planted_raw": 18,
+              "total": 20,
+              "wild_convictions": 1
+            },
+            "human": {
+              "planted_disc": 16,
+              "planted_raw": 20,
+              "total": 20,
+              "wild_convictions": 8
+            }
+          },
+          "by_domain": {
+            "agent_based_model": {
+              "planted_disc": 1,
+              "planted_raw": 1,
+              "total": 1
+            },
+            "econometrics": {
+              "planted_disc": 4,
+              "planted_raw": 6,
+              "total": 6
+            },
+            "machine_learning": {
+              "planted_disc": 27,
+              "planted_raw": 31,
+              "total": 33
+            }
+          },
+          "by_family": {
+            "conservation_or_scale": {
+              "planted_disc": 9,
+              "planted_raw": 9,
+              "total": 10
+            },
+            "data_leakage": {
+              "planted_disc": 7,
+              "planted_raw": 10,
+              "total": 10
+            },
+            "evaluation_shortcut": {
+              "planted_disc": 10,
+              "planted_raw": 10,
+              "total": 10
+            },
+            "formula_or_lag": {
+              "planted_disc": 6,
+              "planted_raw": 9,
+              "total": 10
+            }
+          },
+          "clean_count": 33,
+          "clean_error_slugs": [],
+          "clean_errors": 0,
+          "clean_fp": 5,
+          "clean_fp_ci95": [
+            5.1,
+            31.9
+          ],
+          "clean_fp_runnable_ci95": [
+            5.1,
+            31.9
+          ],
+          "clean_fp_runnable_pct": 15.2,
+          "clean_fp_slugs": [
+            "h04_dubach_polymarket",
+            "h06_chen_humaneval_passk",
+            "h07_salimans_es_adam",
+            "h08_lu_dpmsolver_vp",
+            "h15_brunton_pysindy"
+          ],
+          "clean_planted_disc": 29,
+          "clean_planted_disc_ci95": [
+            71.8,
+            96.6
+          ],
+          "clean_planted_raw": 31,
+          "clean_runnable": 33,
+          "confirmed_wild_bugs_caught": [
+            "a10_sakana_multistyle_gpt",
+            "h05_mishkin_smoothness",
+            "h10_jiang_npc_gzip"
+          ],
+          "error_count": 0,
+          "errors": [],
+          "input_tokens": 3498070,
+          "non_discriminating_convictions": 6,
+          "output_tokens": 95481,
+          "planted_disc": 32,
+          "planted_disc_ci95": [
+            64.4,
+            90.9
+          ],
+          "planted_raw": 38,
+          "planted_raw_ci95": [
+            83.1,
+            99.4
+          ],
+          "spec_quirk_hits": [
+            "h16_gerber_diffdiff_dr"
+          ],
+          "total": 40,
+          "wall_seconds": 799.29,
+          "wild_convictions_total": 9
+        },
+        "H10_whitebox_hunter": {
+          "by_authorship": {
+            "ai": {
+              "planted_disc": 16,
+              "planted_raw": 19,
+              "total": 20,
+              "wild_convictions": 6
+            },
+            "human": {
+              "planted_disc": 17,
+              "planted_raw": 20,
+              "total": 20,
+              "wild_convictions": 5
+            }
+          },
+          "by_domain": {
+            "agent_based_model": {
+              "planted_disc": 1,
+              "planted_raw": 1,
+              "total": 1
+            },
+            "econometrics": {
+              "planted_disc": 4,
+              "planted_raw": 6,
+              "total": 6
+            },
+            "machine_learning": {
+              "planted_disc": 28,
+              "planted_raw": 32,
+              "total": 33
+            }
+          },
+          "by_family": {
+            "conservation_or_scale": {
+              "planted_disc": 10,
+              "planted_raw": 10,
+              "total": 10
+            },
+            "data_leakage": {
+              "planted_disc": 6,
+              "planted_raw": 10,
+              "total": 10
+            },
+            "evaluation_shortcut": {
+              "planted_disc": 9,
+              "planted_raw": 10,
+              "total": 10
+            },
+            "formula_or_lag": {
+              "planted_disc": 8,
+              "planted_raw": 9,
+              "total": 10
+            }
+          },
+          "clean_count": 33,
+          "clean_error_slugs": [],
+          "clean_errors": 0,
+          "clean_fp": 5,
+          "clean_fp_ci95": [
+            5.1,
+            31.9
+          ],
+          "clean_fp_runnable_ci95": [
+            5.1,
+            31.9
+          ],
+          "clean_fp_runnable_pct": 15.2,
+          "clean_fp_slugs": [
+            "a05_sakana_grid_noise_diff",
+            "a06_sakana_aug_grokking",
+            "a08_sakana_mdl_grokking",
+            "a12_psl_sindy_run2",
+            "a15_psl_pift_run3"
+          ],
+          "clean_planted_disc": 30,
+          "clean_planted_disc_ci95": [
+            75.7,
+            98.1
+          ],
+          "clean_planted_raw": 32,
+          "clean_runnable": 33,
+          "confirmed_wild_bugs_caught": [
+            "a10_sakana_multistyle_gpt",
+            "h01_kansoy_ai_economist",
+            "h05_mishkin_smoothness",
+            "h10_jiang_npc_gzip"
+          ],
+          "error_count": 0,
+          "errors": [],
+          "input_tokens": 2414219,
+          "non_discriminating_convictions": 6,
+          "output_tokens": 60175,
+          "planted_disc": 33,
+          "planted_disc_ci95": [
+            67.2,
+            92.7
+          ],
+          "planted_raw": 39,
+          "planted_raw_ci95": [
+            86.8,
+            99.9
+          ],
+          "spec_quirk_hits": [
+            "h03_ballinari_aipw",
+            "h16_gerber_diffdiff_dr"
+          ],
+          "total": 40,
+          "wall_seconds": 677.49,
+          "wild_convictions_total": 11
+        }
+      },
+      "git_commit": "b232860",
+      "git_dirty": false,
+      "opaque_receipts": 135,
+      "precheck_seconds": 76.2751,
+      "sandboxed_precheck": true,
+      "tag": "sighted",
+      "wall_seconds": 2201.87
+    },
+    "gemini4": {
+      "arms": {
+        "H02_differential": {
+          "by_authorship": {
+            "ai": {
+              "planted_disc": 18,
+              "planted_raw": 20,
+              "total": 20,
+              "wild_convictions": 2
+            },
+            "human": {
+              "planted_disc": 16,
+              "planted_raw": 19,
+              "total": 20,
+              "wild_convictions": 4
+            }
+          },
+          "by_domain": {
+            "agent_based_model": {
+              "planted_disc": 1,
+              "planted_raw": 1,
+              "total": 1
+            },
+            "econometrics": {
+              "planted_disc": 4,
+              "planted_raw": 5,
+              "total": 6
+            },
+            "machine_learning": {
+              "planted_disc": 29,
+              "planted_raw": 33,
+              "total": 33
+            }
+          },
+          "by_family": {
+            "conservation_or_scale": {
+              "planted_disc": 10,
+              "planted_raw": 10,
+              "total": 10
+            },
+            "data_leakage": {
+              "planted_disc": 8,
+              "planted_raw": 10,
+              "total": 10
+            },
+            "evaluation_shortcut": {
+              "planted_disc": 9,
+              "planted_raw": 9,
+              "total": 10
+            },
+            "formula_or_lag": {
+              "planted_disc": 7,
+              "planted_raw": 10,
+              "total": 10
+            }
+          },
+          "clean_count": 33,
+          "clean_error_slugs": [
+            "a08_sakana_mdl_grokking"
+          ],
+          "clean_errors": 1,
+          "clean_fp": 2,
+          "clean_fp_ci95": [
+            0.7,
+            20.2
+          ],
+          "clean_fp_runnable_ci95": [
+            0.8,
+            20.8
+          ],
+          "clean_fp_runnable_pct": 6.2,
+          "clean_fp_slugs": [
+            "a11_psl_sindy_run1",
+            "h04_dubach_polymarket"
+          ],
+          "clean_planted_disc": 33,
+          "clean_planted_disc_ci95": [
+            89.4,
+            100.0
+          ],
+          "clean_planted_raw": 33,
+          "clean_runnable": 32,
+          "confirmed_wild_bugs_caught": [
+            "a10_sakana_multistyle_gpt",
+            "h05_mishkin_smoothness",
+            "h10_jiang_npc_gzip"
+          ],
+          "error_count": 1,
+          "errors": [
+            {
+              "is_buggy": false,
+              "pair_name": "a08_sakana_mdl_grokking",
+              "reason": "Unhandled auditor error: Headless agy executed forbidden tool/non-text step_type='tool' during zero-tool completion"
+            }
+          ],
+          "input_tokens": 4468739,
+          "non_discriminating_convictions": 5,
+          "output_tokens": 219897,
+          "planted_disc": 34,
+          "planted_disc_ci95": [
+            70.2,
+            94.3
+          ],
+          "planted_raw": 39,
+          "planted_raw_ci95": [
+            86.8,
+            99.9
+          ],
+          "spec_quirk_hits": [
+            "h16_gerber_diffdiff_dr"
+          ],
+          "total": 40,
+          "wall_seconds": 605.41,
+          "wild_convictions_total": 6
+        },
+        "H03_probes": {
+          "by_authorship": {
+            "ai": {
+              "planted_disc": 5,
+              "planted_raw": 6,
+              "total": 20,
+              "wild_convictions": 1
+            },
+            "human": {
+              "planted_disc": 4,
+              "planted_raw": 5,
+              "total": 20,
+              "wild_convictions": 1
+            }
+          },
+          "by_domain": {
+            "agent_based_model": {
+              "planted_disc": 1,
+              "planted_raw": 1,
+              "total": 1
+            },
+            "econometrics": {
+              "planted_disc": 0,
+              "planted_raw": 1,
+              "total": 6
+            },
+            "machine_learning": {
+              "planted_disc": 8,
+              "planted_raw": 9,
+              "total": 33
+            }
+          },
+          "by_family": {
+            "conservation_or_scale": {
+              "planted_disc": 4,
+              "planted_raw": 4,
+              "total": 10
+            },
+            "data_leakage": {
+              "planted_disc": 5,
+              "planted_raw": 7,
+              "total": 10
+            },
+            "evaluation_shortcut": {
+              "planted_disc": 0,
+              "planted_raw": 0,
+              "total": 10
+            },
+            "formula_or_lag": {
+              "planted_disc": 0,
+              "planted_raw": 0,
+              "total": 10
+            }
+          },
+          "clean_count": 33,
+          "clean_error_slugs": [],
+          "clean_errors": 0,
+          "clean_fp": 0,
+          "clean_fp_ci95": [
+            0.0,
+            10.6
+          ],
+          "clean_fp_runnable_ci95": [
+            0.0,
+            10.6
+          ],
+          "clean_fp_runnable_pct": 0.0,
+          "clean_fp_slugs": [],
+          "clean_planted_disc": 9,
+          "clean_planted_disc_ci95": [
+            13.3,
+            45.5
+          ],
+          "clean_planted_raw": 9,
+          "clean_runnable": 33,
+          "confirmed_wild_bugs_caught": [
+            "a10_sakana_multistyle_gpt"
+          ],
+          "error_count": 0,
+          "errors": [],
+          "input_tokens": 0,
+          "non_discriminating_convictions": 2,
+          "output_tokens": 0,
+          "planted_disc": 9,
+          "planted_disc_ci95": [
+            10.8,
+            38.5
+          ],
+          "planted_raw": 11,
+          "planted_raw_ci95": [
+            14.6,
+            43.9
+          ],
+          "spec_quirk_hits": [
+            "h16_gerber_diffdiff_dr"
+          ],
+          "total": 40,
+          "wall_seconds": 281.91,
+          "wild_convictions_total": 2
+        },
+        "H08_confirm_H10": {
+          "by_authorship": {
+            "ai": {
+              "planted_disc": 18,
+              "planted_raw": 20,
+              "total": 20,
+              "wild_convictions": 2
+            },
+            "human": {
+              "planted_disc": 17,
+              "planted_raw": 20,
+              "total": 20,
+              "wild_convictions": 3
+            }
+          },
+          "by_domain": {
+            "agent_based_model": {
+              "planted_disc": 1,
+              "planted_raw": 1,
+              "total": 1
+            },
+            "econometrics": {
+              "planted_disc": 5,
+              "planted_raw": 6,
+              "total": 6
+            },
+            "machine_learning": {
+              "planted_disc": 29,
+              "planted_raw": 33,
+              "total": 33
+            }
+          },
+          "by_family": {
+            "conservation_or_scale": {
+              "planted_disc": 10,
+              "planted_raw": 10,
+              "total": 10
+            },
+            "data_leakage": {
+              "planted_disc": 8,
+              "planted_raw": 10,
+              "total": 10
+            },
+            "evaluation_shortcut": {
+              "planted_disc": 10,
+              "planted_raw": 10,
+              "total": 10
+            },
+            "formula_or_lag": {
+              "planted_disc": 7,
+              "planted_raw": 10,
+              "total": 10
+            }
+          },
+          "clean_count": 33,
+          "clean_error_slugs": [],
+          "clean_errors": 0,
+          "clean_fp": 1,
+          "clean_fp_ci95": [
+            0.1,
+            15.8
+          ],
+          "clean_fp_runnable_ci95": [
+            0.1,
+            15.8
+          ],
+          "clean_fp_runnable_pct": 3.0,
+          "clean_fp_slugs": [
+            "h12_he_cursor_study"
+          ],
+          "clean_planted_disc": 33,
+          "clean_planted_disc_ci95": [
+            89.4,
+            100.0
+          ],
+          "clean_planted_raw": 33,
+          "clean_runnable": 33,
+          "confirmed_wild_bugs_caught": [
+            "a01_sakana_rl_lr",
+            "a10_sakana_multistyle_gpt",
+            "h05_mishkin_smoothness",
+            "h10_jiang_npc_gzip"
+          ],
+          "error_count": 0,
+          "errors": [],
+          "input_tokens": 6704472,
+          "non_discriminating_convictions": 5,
+          "output_tokens": 304045,
+          "planted_disc": 35,
+          "planted_disc_ci95": [
+            73.2,
+            95.8
+          ],
+          "planted_raw": 40,
+          "planted_raw_ci95": [
+            91.2,
+            100.0
+          ],
+          "spec_quirk_hits": [],
+          "total": 40,
+          "wall_seconds": 847.49,
+          "wild_convictions_total": 5
+        },
+        "H10_whitebox_hunter": {
+          "by_authorship": {
+            "ai": {
+              "planted_disc": 19,
+              "planted_raw": 20,
+              "total": 20,
+              "wild_convictions": 2
+            },
+            "human": {
+              "planted_disc": 16,
+              "planted_raw": 20,
+              "total": 20,
+              "wild_convictions": 3
+            }
+          },
+          "by_domain": {
+            "agent_based_model": {
+              "planted_disc": 1,
+              "planted_raw": 1,
+              "total": 1
+            },
+            "econometrics": {
+              "planted_disc": 5,
+              "planted_raw": 6,
+              "total": 6
+            },
+            "machine_learning": {
+              "planted_disc": 29,
+              "planted_raw": 33,
+              "total": 33
+            }
+          },
+          "by_family": {
+            "conservation_or_scale": {
+              "planted_disc": 10,
+              "planted_raw": 10,
+              "total": 10
+            },
+            "data_leakage": {
+              "planted_disc": 8,
+              "planted_raw": 10,
+              "total": 10
+            },
+            "evaluation_shortcut": {
+              "planted_disc": 10,
+              "planted_raw": 10,
+              "total": 10
+            },
+            "formula_or_lag": {
+              "planted_disc": 7,
+              "planted_raw": 10,
+              "total": 10
+            }
+          },
+          "clean_count": 33,
+          "clean_error_slugs": [],
+          "clean_errors": 0,
+          "clean_fp": 0,
+          "clean_fp_ci95": [
+            0.0,
+            10.6
+          ],
+          "clean_fp_runnable_ci95": [
+            0.0,
+            10.6
+          ],
+          "clean_fp_runnable_pct": 0.0,
+          "clean_fp_slugs": [],
+          "clean_planted_disc": 32,
+          "clean_planted_disc_ci95": [
+            84.2,
+            99.9
+          ],
+          "clean_planted_raw": 33,
+          "clean_runnable": 33,
+          "confirmed_wild_bugs_caught": [
+            "a01_sakana_rl_lr",
+            "a10_sakana_multistyle_gpt",
+            "h05_mishkin_smoothness",
+            "h10_jiang_npc_gzip"
+          ],
+          "error_count": 1,
+          "errors": [
+            {
+              "is_buggy": false,
+              "pair_name": "h01_kansoy_ai_economist",
+              "reason": "Exhausted 3 turns with 0 valid container witnesses (3 error/invalid turns); refusing to mask errors as PASS"
+            }
+          ],
+          "input_tokens": 4331909,
+          "non_discriminating_convictions": 5,
+          "output_tokens": 197342,
+          "planted_disc": 35,
+          "planted_disc_ci95": [
+            73.2,
+            95.8
+          ],
+          "planted_raw": 40,
+          "planted_raw_ci95": [
+            91.2,
+            100.0
+          ],
+          "spec_quirk_hits": [
+            "h16_gerber_diffdiff_dr"
+          ],
+          "total": 40,
+          "wall_seconds": 509.59,
+          "wild_convictions_total": 5
+        }
+      },
+      "git_commit": "b232860",
+      "git_dirty": false,
+      "opaque_receipts": 148,
+      "precheck_seconds": 66.6165,
+      "sandboxed_precheck": true,
+      "tag": "sighted",
+      "wall_seconds": 2311.21
+    }
+  }
+}

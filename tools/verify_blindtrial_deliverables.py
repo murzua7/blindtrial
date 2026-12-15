@@ -16,7 +16,7 @@ Enforces mechanical anti-regression invariants across four mandatory check famil
      Playbook, and Scorecard HTML).
 
 Exits 0 ONLY when every check passes with 0 findings; exits 1 with exact mismatches otherwise.
-Includes `--self-test` proving the clean fixture passes and 56/56 planted fabrications fail.
+Includes `--self-test` proving the clean fixture passes and 66/66 planted fabrications fail.
 """
 
 from __future__ import annotations
@@ -70,11 +70,32 @@ EXPECTED_RIVALS: frozenset[str] = frozenset(
 )
 EXPECTED_RIVAL_DIM_COUNT = 7
 ALLOWED_BANKS: frozenset[str] = frozenset(
-    {"building_6", "checking_18", "real_papers_8", "real_papers_40", "real_papers_12_blind"}
+    {
+        "building_6",
+        "checking_18",
+        "real_papers_8",
+        "real_papers_40",
+        "real_papers_12_blind",
+        "real_papers_12_r5",
+    }
 )
 ALLOWED_TAGS: frozenset[str] = frozenset({"blind", "sighted"})
 REAL40_FAMILIES: frozenset[str] = frozenset(
     {"evaluation_shortcut", "conservation_or_scale", "data_leakage", "formula_or_lag"}
+)
+REAL12_R5_DOMAINS: frozenset[str] = frozenset(
+    {"machine_learning", "econometrics", "agent_based_model"}
+)
+GIVEAWAY_TOKENS_V09: tuple[str, ...] = (
+    "silent bug",
+    "planted bug",
+    "injected fault",
+    "# box clipping omitted",
+    "# leaked tail bin",
+    "if false and",
+)
+FROZEN_REAL12_R5_WHITEBOX_CAVEAT_SLUGS: frozenset[str] = frozenset(
+    {"r5a02_llamea_erads", "r5a06_eoh_bponline", "r5h02_statsmodels_hp"}
 )
 HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
 SKIP_DIRS: frozenset[str] = frozenset(
@@ -210,7 +231,13 @@ def _iter_repo_files(root: Path, suffixes: frozenset[str]) -> list[Path]:
             continue
         if (
             len(rel_parts) >= 3
-            and rel_parts[0] in {"benchmarks_real", "benchmarks_real40", "benchmarks_real12_blind"}
+            and rel_parts[0]
+            in {
+                "benchmarks_real",
+                "benchmarks_real40",
+                "benchmarks_real12_blind",
+                "benchmarks_real12_r5",
+            }
             and rel_parts[2] in {"upstream", "wild", "planted_fault"}
         ):
             continue
@@ -251,6 +278,7 @@ def _check_html_balance(root: Path, required_htmls: list[Path], findings: list[F
 def _check_version_sync(
     root: Path,
     scorecard_path: Path,
+    catalogue_path: Path,
     playbook_path: Path,
     report_path: Path | None,
     findings: list[Finding],
@@ -307,6 +335,15 @@ def _check_version_sync(
                 scorecard_path.relative_to(root).as_posix(),
                 0,
                 f"Scorecard HTML missing active version {tag}",
+            )
+        )
+    if catalogue_path.is_file() and tag and tag not in catalogue_path.read_text(encoding="utf-8"):
+        findings.append(
+            Finding(
+                "version_sync",
+                catalogue_path.relative_to(root).as_posix(),
+                0,
+                f"Expansion Catalogue HTML missing active version {tag}",
             )
         )
     if playbook_path.is_file() and tag and tag not in playbook_path.read_text(encoding="utf-8"):
@@ -621,6 +658,8 @@ def _check_custody(
     findings: list[Finding],
     *,
     freeze_dir: Path | None = None,
+    scorecard_path: Path | None = None,
+    report_path: Path | None = None,
 ) -> dict[str, dict[str, str]]:
     manifest = root / "protocol" / "sealed_holdout_manifest.tsv"
     manifest_status_mode = "SEALED"
@@ -712,15 +751,34 @@ def _check_custody(
                 findings.append(
                     Finding("look_budget", "protocol/look_ledger.tsv", idx, f"Invalid tag {tag!r}")
                 )
-            if bank in {"real_papers_8", "real_papers_12_blind"} and tag != "blind":
+            if bank in {"real_papers_8", "real_papers_12_r5"} and tag != "blind":
                 findings.append(
                     Finding(
                         "look_budget",
                         "protocol/look_ledger.tsv",
                         idx,
-                        f"{bank} must be tagged blind, got {tag!r}",
+                        f"First-look {bank} must be tagged blind, got {tag!r}",
                     )
                 )
+            if bank == "real_papers_12_blind":
+                if art.startswith("results/v08/real_papers_12_blind/") and tag != "blind":
+                    findings.append(
+                        Finding(
+                            "look_budget",
+                            "protocol/look_ledger.tsv",
+                            idx,
+                            f"First-look {bank} must be tagged blind, got {tag!r}",
+                        )
+                    )
+                elif art.startswith("results/v09/real_papers_12_blind/") and tag != "sighted":
+                    findings.append(
+                        Finding(
+                            "look_budget",
+                            "protocol/look_ledger.tsv",
+                            idx,
+                            f"Re-run {bank} ({art}) must be tagged sighted, got {tag!r}",
+                        )
+                    )
             if bank == "real_papers_40":
                 if art.startswith("results/real_papers_40/") and tag != "blind":
                     findings.append(
@@ -731,7 +789,10 @@ def _check_custody(
                             f"First-look {bank} must be tagged blind, got {tag!r}",
                         )
                     )
-                elif art.startswith("results/v08/real_papers_40/") and tag != "sighted":
+                elif (
+                    art.startswith("results/v08/real_papers_40/")
+                    or art.startswith("results/v09/real_papers_40/")
+                ) and tag != "sighted":
                     findings.append(
                         Finding(
                             "look_budget",
@@ -847,7 +908,66 @@ def _check_custody(
                             f"JSON artifact {rel_art} is missing from protocol/look_ledger.tsv",
                         )
                     )
+    if manifest_status_mode == "SCORED_ONCE":
+        for html_p in (scorecard_path, report_path):
+            if html_p is not None and html_p.is_file():
+                htxt = html_p.read_text(encoding="utf-8")
+                rel_h = (
+                    html_p.relative_to(root).as_posix()
+                    if html_p.is_relative_to(root)
+                    else html_p.name
+                )
+                if re.search(r"24/24\s+SEALED\b", htxt, re.IGNORECASE) or "SCORED_ONCE" not in htxt:
+                    findings.append(
+                        Finding(
+                            "scorecard_custody",
+                            rel_h,
+                            0,
+                            f"{rel_h} contradicts SCORED_ONCE holdout manifest "
+                            "(found stale 24/24 SEALED or missing SCORED_ONCE)",
+                        )
+                    )
     return ledger_by_artifact
+
+
+def _kappa_row_pattern(
+    arm_name: str, kappa_str: str, valid_kappa_str: str | None = None
+) -> re.Pattern[str]:
+    base = rf"{re.escape(arm_name)}[^\n]*(?<![\d.-]){re.escape(kappa_str)}(?!\d)"
+    if valid_kappa_str is not None:
+        base += rf"[^\n]*(?<![\d.-]){re.escape(valid_kappa_str)}(?!\d)"
+    return re.compile(base)
+
+
+def _extract_v09_bank_section(doc_txt: str, doc_name: str, label: str) -> str:
+    """Extract the dedicated v0.9.0 bank section so cross-bank numbers cannot mask drift."""
+    is_html = doc_name.endswith(".html")
+    if is_html:
+        bounds = {
+            "RP12R5": (r"<h3>8\.1\b", r"<h3>8\.2\b"),
+            "RP12B_v09": (r"<h3>8\.2\b", r"<h3>8\.3\b"),
+            "RP40_v09": (r"<h3>8\.3\b", r"<h3>8\.4\b"),
+        }
+    elif doc_name.endswith("STATUS.md"):
+        bounds = {
+            "RP12R5": (r"### 1\. Brand-New Unseen", r"\n### 2\."),
+            "RP12B_v09": (r"### 2\. Sighted", r"\n### 3\."),
+            "RP40_v09": (r"### 3\. Sighted", r"\n### 4\."),
+        }
+    else:
+        bounds = {
+            "RP12R5": (r"### 1\.1 Brand-New Unseen", r"\n### 1\.2 "),
+            "RP12B_v09": (r"### 1\.2 Sighted", r"\n### 1\.3 "),
+            "RP40_v09": (r"### 1\.3 Sighted", r"\n### 1\.4 "),
+        }
+    start_pat, end_pat = bounds[label]
+    m_start = re.search(start_pat, doc_txt)
+    if not m_start:
+        return ""
+    m_end = re.search(end_pat, doc_txt[m_start.end() :])
+    if not m_end:
+        return doc_txt[m_start.start() :]
+    return doc_txt[m_start.start() : m_start.end() + m_end.start()]
 
 
 def _ratio_row_pattern(arm_name: str, kill_str: str, fp_str: str) -> re.Pattern[str]:
@@ -2575,6 +2695,18 @@ def _check_benchmarks_real12_blind(
                     f"{slug}: wild/fault SHA-256 mismatch or equal",
                 )
             )
+    man_slugs = {str(mr.get("slug", "")).strip() for mr in mrows}
+    if man_slugs != prov_slugs:
+        findings.append(
+            Finding(
+                "real12_r5_provenance",
+                rel_man,
+                0,
+                f"Manifest slugs != PROVENANCE slugs "
+                f"(only_man={sorted(man_slugs - prov_slugs)}, "
+                f"only_prov={sorted(prov_slugs - man_slugs)})",
+            )
+        )
     if fam_counts != {f: 3 for f in REAL40_FAMILIES}:
         findings.append(
             Finding(
@@ -3127,6 +3259,1063 @@ def _check_v08_dir(
                             )
 
 
+def _check_benchmarks_real12_r5(
+    root: Path,
+    br12_r5_dir: Path | None,
+    br12_dir: Path | None,
+    br40_dir: Path | None,
+    findings: list[Finding],
+) -> None:
+    if br12_r5_dir is None:
+        return
+    if not br12_r5_dir.is_dir():
+        findings.append(
+            Finding(
+                "real12_r5_provenance",
+                br12_r5_dir.name,
+                0,
+                f"Missing benchmarks_real12_r5 dir: {br12_r5_dir}",
+            )
+        )
+        return
+    prov_path = br12_r5_dir / "PROVENANCE.json"
+    man_path = br12_r5_dir / "REAL12_R5_MANIFEST.tsv"
+    rel_prov = (
+        prov_path.relative_to(root).as_posix() if prov_path.is_relative_to(root) else prov_path.name
+    )
+    rel_man = (
+        man_path.relative_to(root).as_posix() if man_path.is_relative_to(root) else man_path.name
+    )
+    if not prov_path.is_file() or not man_path.is_file():
+        findings.append(
+            Finding(
+                "real12_r5_provenance",
+                br12_r5_dir.name,
+                0,
+                "Missing PROVENANCE.json or REAL12_R5_MANIFEST.tsv",
+            )
+        )
+        return
+    entries = json.loads(prov_path.read_text(encoding="utf-8"))
+    if not isinstance(entries, list) or len(entries) != 12:
+        findings.append(
+            Finding(
+                "real12_r5_provenance",
+                rel_prov,
+                0,
+                f"Expected 12 provenance entries, got "
+                f"{len(entries) if isinstance(entries, list) else type(entries).__name__}",
+            )
+        )
+        return
+
+    auth_counts: dict[str, int] = {"human": 0, "ai": 0}
+    dom_counts: dict[str, int] = {d: 0 for d in REAL12_R5_DOMAINS}
+    prov_slugs: set[str] = set()
+    prov_repos: set[str] = set()
+    prov_urls: set[str] = set()
+    for e in entries:
+        slug = str(e.get("slug", "")).strip()
+        auth = str(e.get("authorship", "")).strip().lower()
+        dom = str(e.get("domain", "")).strip().lower()
+        if not slug or slug in prov_slugs:
+            findings.append(
+                Finding("real12_r5_provenance", rel_prov, 0, f"Invalid/duplicate slug {slug!r}")
+            )
+            continue
+        prov_slugs.add(slug)
+        prov_repos.add(str(e.get("repo", "")).strip().lower())
+        prov_urls.add(str(e.get("url", "")).strip().lower())
+        if auth in auth_counts:
+            auth_counts[auth] += 1
+        if dom in dom_counts:
+            dom_counts[dom] += 1
+        else:
+            findings.append(
+                Finding("real12_r5_provenance", rel_prov, 0, f"{slug}: invalid domain {dom!r}")
+            )
+        sha = str(e.get("commit_sha", "")).strip()
+        if not HEX40_RE.match(sha):
+            findings.append(
+                Finding(
+                    "real12_r5_provenance",
+                    rel_prov,
+                    0,
+                    f"{slug}: commit_sha {sha!r} is not 40-hex",
+                )
+            )
+        files = e.get("files") or []
+        if not files:
+            findings.append(
+                Finding("real12_r5_provenance", rel_prov, 0, f"{slug}: empty upstream files")
+            )
+        for fobj in files:
+            fp = br12_r5_dir / slug / str(fobj.get("local_relpath", ""))
+            if not fp.is_file():
+                findings.append(
+                    Finding(
+                        "real12_r5_provenance",
+                        rel_prov,
+                        0,
+                        f"{slug}: missing upstream file {fp.name}",
+                    )
+                )
+                continue
+            raw = fp.read_bytes()
+            if len(raw) != int(fobj.get("bytes", -1)) or _git_blob_sha1(raw) != str(
+                fobj.get("git_blob_sha", "")
+            ):
+                findings.append(
+                    Finding(
+                        "real12_r5_provenance",
+                        rel_prov,
+                        0,
+                        f"{slug}: upstream bytes/git_blob_sha mismatch on "
+                        f"{fobj.get('local_relpath')}",
+                    )
+                )
+        lic_p = br12_r5_dir / slug / "LICENSE"
+        if not lic_p.is_file() or not lic_p.read_bytes().strip():
+            findings.append(
+                Finding("real12_r5_provenance", rel_prov, 0, f"{slug}: missing/empty LICENSE")
+            )
+        # Giveaway comment / dead-code tell guard on planted_fault/*.py
+        if slug not in FROZEN_REAL12_R5_WHITEBOX_CAVEAT_SLUGS:
+            pf_dir = br12_r5_dir / slug / "planted_fault"
+            if pf_dir.is_dir():
+                for py_f in sorted(pf_dir.rglob("*.py")):
+                    if "__pycache__" in py_f.parts:
+                        continue
+                    low = py_f.read_text(encoding="utf-8", errors="replace").lower()
+                    for tok in GIVEAWAY_TOKENS_V09:
+                        if tok in low:
+                            findings.append(
+                                Finding(
+                                    "real12_r5_giveaway",
+                                    py_f.relative_to(root).as_posix()
+                                    if py_f.is_relative_to(root)
+                                    else py_f.name,
+                                    0,
+                                    f"{slug}: giveaway token {tok!r} in planted_fault/{py_f.name}",
+                                )
+                            )
+
+    if auth_counts != {"human": 6, "ai": 6}:
+        findings.append(
+            Finding(
+                "real12_r5_provenance",
+                rel_prov,
+                0,
+                f"Expected 6 human + 6 ai, got {auth_counts}",
+            )
+        )
+    if dom_counts != {d: 4 for d in REAL12_R5_DOMAINS}:
+        findings.append(
+            Finding(
+                "real12_r5_provenance",
+                rel_prov,
+                0,
+                f"Expected exact 4x3 domain balance, got {dom_counts}",
+            )
+        )
+
+    with man_path.open("r", encoding="utf-8", newline="") as fh:
+        mrows = list(csv.DictReader(fh, delimiter="\t"))
+    if len(mrows) != 12:
+        findings.append(
+            Finding(
+                "real12_r5_provenance",
+                rel_man,
+                0,
+                f"Expected 12 manifest rows, got {len(mrows)}",
+            )
+        )
+    fam_counts: dict[str, int] = {}
+    for mr in mrows:
+        slug = mr["slug"]
+        fam = mr["fault_family"]
+        fam_counts[fam] = fam_counts.get(fam, 0) + 1
+        ff = mr["fault_file"]
+        wp = br12_r5_dir / slug / "wild" / ff
+        fp = br12_r5_dir / slug / "planted_fault" / ff
+        if not (wp.is_file() and fp.is_file()):
+            findings.append(
+                Finding("real12_r5_provenance", rel_man, 0, f"{slug}: missing fault_file {ff}")
+            )
+            continue
+        wsha, fsha = _sha256_file(wp), _sha256_file(fp)
+        if wsha != mr["wild_sha256"] or fsha != mr["fault_sha256"] or wsha == fsha:
+            findings.append(
+                Finding(
+                    "real12_r5_provenance",
+                    rel_man,
+                    0,
+                    f"{slug}: wild/fault SHA-256 mismatch or equal",
+                )
+            )
+    man_slugs = {str(mr.get("slug", "")).strip() for mr in mrows}
+    if man_slugs != prov_slugs:
+        findings.append(
+            Finding(
+                "real12_r5_provenance",
+                rel_man,
+                0,
+                f"Manifest slugs != PROVENANCE slugs "
+                f"(only_man={sorted(man_slugs - prov_slugs)}, "
+                f"only_prov={sorted(prov_slugs - man_slugs)})",
+            )
+        )
+    if fam_counts != {f: 3 for f in REAL40_FAMILIES}:
+        findings.append(
+            Finding(
+                "real12_r5_provenance",
+                rel_man,
+                0,
+                f"Expected 3x4 family balance, got {fam_counts}",
+            )
+        )
+
+    p_repos = {x for x in prov_repos if x}
+    p_urls = {x for x in prov_urls if x}
+    for other_label, other_dir in (("real40", br40_dir), ("real12_blind", br12_dir)):
+        if other_dir is not None and (other_dir / "PROVENANCE.json").is_file():
+            oprov = json.loads((other_dir / "PROVENANCE.json").read_text(encoding="utf-8"))
+            o_slugs = {str(e.get("slug", "")) for e in oprov if e.get("slug")}
+            o_repos = {str(e.get("repo", "")).lower() for e in oprov if e.get("repo")}
+            o_urls = {str(e.get("url", "")).lower() for e in oprov if e.get("url")}
+            if prov_slugs & o_slugs or p_repos & o_repos or p_urls & o_urls:
+                findings.append(
+                    Finding(
+                        "real12_r5_disjoint",
+                        rel_prov,
+                        0,
+                        f"Overlap between real12_r5 and {other_label}: "
+                        f"slugs={sorted(prov_slugs & o_slugs)} "
+                        f"repos={sorted(p_repos & o_repos)} urls={sorted(p_urls & o_urls)}",
+                    )
+                )
+
+
+def _check_v09_raw_run(
+    root: Path,
+    jf: Path,
+    *,
+    expected_bank: str,
+    expected_tag: str,
+    expected_pairs: int,
+    expected_version: str,
+    require_zero_errors: bool,
+    ledger_map: dict[str, dict[str, str]],
+    findings: list[Finding],
+) -> dict[str, Any] | None:
+    rel = jf.relative_to(root).as_posix() if jf.is_relative_to(root) else jf.name
+    if not jf.is_file():
+        findings.append(Finding("v09_json_sync", rel, 0, f"Missing v0.9.0 raw JSON: {rel}"))
+        return None
+    data = json.loads(jf.read_text(encoding="utf-8"))
+    _check_finite_recursive(data, "$", rel, findings)
+    if data.get("bank_name") != expected_bank:
+        findings.append(
+            Finding(
+                "v09_custody",
+                rel,
+                0,
+                f"Expected bank_name={expected_bank!r}, got {data.get('bank_name')!r}",
+            )
+        )
+    if data.get("blind_vs_sighted_tag") != expected_tag:
+        findings.append(
+            Finding(
+                "v09_custody",
+                rel,
+                0,
+                f"Expected blind_vs_sighted_tag={expected_tag!r}, "
+                f"got {data.get('blind_vs_sighted_tag')!r}",
+            )
+        )
+    lrow = ledger_map.get(rel)
+    if lrow is None:
+        findings.append(Finding("v09_custody", rel, 0, f"Missing look_ledger.tsv row for {rel}"))
+    else:
+        if lrow.get("bank") != expected_bank or lrow.get("tag") != expected_tag:
+            findings.append(
+                Finding(
+                    "v09_custody",
+                    rel,
+                    0,
+                    f"Ledger bank/tag ({lrow.get('bank')}, {lrow.get('tag')}) != "
+                    f"({expected_bank}, {expected_tag})",
+                )
+            )
+        if lrow.get("git_commit") != str(data.get("git_commit", "")):
+            findings.append(
+                Finding(
+                    "v09_custody",
+                    rel,
+                    0,
+                    f"Ledger commit {lrow.get('git_commit')!r} != JSON {data.get('git_commit')!r}",
+                )
+            )
+    if data.get("git_dirty") is not False:
+        findings.append(
+            Finding(
+                "v09_json_sync", rel, 0, f"git_dirty must be False, got {data.get('git_dirty')!r}"
+            )
+        )
+    if data.get("sandboxed_precheck") is not True:
+        findings.append(
+            Finding(
+                "v09_json_sync",
+                rel,
+                0,
+                f"sandboxed_precheck must be True in v0.9.0, "
+                f"got {data.get('sandboxed_precheck')!r}",
+            )
+        )
+    if expected_version and data.get("package_version") != expected_version:
+        findings.append(
+            Finding(
+                "v09_json_sync",
+                rel,
+                0,
+                f"package_version={data.get('package_version')!r} != {expected_version!r}",
+            )
+        )
+    if data.get("prompt_version") != "v0.9":
+        findings.append(
+            Finding(
+                "v09_json_sync", rel, 0, f"prompt_version={data.get('prompt_version')!r} != 'v0.9'"
+            )
+        )
+    if (
+        data.get("actual_backend") not in {"bwrap", "docker"}
+        or data.get("opaque_target") is not True
+    ):
+        findings.append(
+            Finding("v09_json_sync", rel, 0, "Expected strict bwrap/docker with opaque_target=True")
+        )
+    if (
+        int(data.get("total_pairs", -1)) != expected_pairs
+        or int(data.get("total_pipelines", -1)) != 2 * expected_pairs
+    ):
+        findings.append(
+            Finding(
+                "v09_json_sync",
+                rel,
+                0,
+                f"Expected {expected_pairs}/{2 * expected_pairs} pairs/pipelines, "
+                f"got {data.get('total_pairs')}/{data.get('total_pipelines')}",
+            )
+        )
+    arms = data.get("arms") or []
+    arm_names = {str(a.get("arm_name", "")) for a in arms}
+    if "H08_confirm_H10" not in arm_names:
+        findings.append(Finding("v09_json_sync", rel, 0, "Missing required H08_confirm_H10 arm"))
+    calc_rec = sum(
+        1
+        for a in arms
+        if a.get("arm_name") != "baseline_llm_judge"
+        for v in a.get("verdicts", [])
+        if v.get("status") == "convict" and (v.get("target_invocations") or 0) >= 1
+    )
+    if int(data.get("opaque_broker_receipts_verified", -1)) != calc_rec:
+        findings.append(
+            Finding(
+                "v09_json_sync",
+                rel,
+                0,
+                f"opaque_broker_receipts_verified="
+                f"{data.get('opaque_broker_receipts_verified')} != {calc_rec}",
+            )
+        )
+    comp_mat = data.get("complementarity_matrix")
+    for arm in arms:
+        an = str(arm.get("arm_name", ""))
+        verdicts = arm.get("verdicts", [])
+        err_n = int(arm.get("error_count", -1))
+        cal = arm.get("calibration")
+        if require_zero_errors and err_n != 0:
+            findings.append(
+                Finding("v09_json_sync", rel, 0, f"Arm {an}: expected 0 errors, got {err_n}")
+            )
+        inconc_n = sum(1 for v in verdicts if v.get("status") == "inconclusive")
+        if (cal is None) != (err_n > 0 or inconc_n > 0):
+            findings.append(
+                Finding(
+                    "v09_json_sync",
+                    rel,
+                    0,
+                    f"Arm {an}: fail-loud violated (cal is None vs err={err_n}, inconc={inconc_n})",
+                )
+            )
+        sum_in = sum(int(v.get("input_tokens", 0)) for v in verdicts)
+        sum_out = sum(int(v.get("output_tokens", 0)) for v in verdicts)
+        sum_turns = sum(int(v.get("turns_used", 0)) for v in verdicts)
+        if (
+            sum_in != int(arm.get("total_input_tokens", -1))
+            or sum_out != int(arm.get("total_output_tokens", -1))
+            or sum_turns != int(arm.get("total_turns", -1))
+        ):
+            findings.append(Finding("v09_json_sync", rel, 0, f"Arm {an}: token/turn sum mismatch"))
+        for fname, field in (
+            ("sum_verdict_wall_seconds", "wall_seconds"),
+            ("total_startup_seconds", "startup_seconds"),
+            ("total_llm_seconds", "llm_seconds"),
+            ("total_container_seconds", "container_seconds"),
+            ("total_discriminability_seconds", "discriminability_seconds"),
+        ):
+            comp_val = round(sum(float(v.get(field, 0.0)) for v in verdicts), 4)
+            if fname not in arm or abs(comp_val - float(arm[fname])) > 0.05:
+                findings.append(
+                    Finding("v09_json_sync", rel, 0, f"Arm {an}: {fname} additivity mismatch")
+                )
+        calc_disc = sum(
+            1
+            for v in verdicts
+            if v.get("is_buggy") is True
+            and v.get("status") == "convict"
+            and v.get("discriminates_clean_twin") is not False
+        )
+        calc_clean_fp = sum(
+            1 for v in verdicts if v.get("is_buggy") is False and v.get("status") == "convict"
+        )
+        if isinstance(cal, dict):
+            if (
+                int(cal.get("killed", -1)) != calc_disc
+                or int(cal.get("clean_false_positives", -1)) != calc_clean_fp
+            ):
+                findings.append(
+                    Finding(
+                        "v09_json_sync",
+                        rel,
+                        0,
+                        f"Arm {an}: calibration killed/clean_fp mismatch "
+                        f"(expected {calc_disc}/{calc_clean_fp}, "
+                        f"got {cal.get('killed')}/{cal.get('clean_false_positives')})",
+                    )
+                )
+        calc_nondisc = sum(
+            1
+            for v in verdicts
+            if v.get("is_buggy") is True
+            and v.get("status") == "convict"
+            and v.get("discriminates_clean_twin") is False
+        )
+        if calc_nondisc != int(arm.get("non_discriminating_convictions", -1)):
+            findings.append(Finding("v09_json_sync", rel, 0, f"Arm {an}: nondisc mismatch"))
+        if isinstance(comp_mat, dict) and an in comp_mat:
+            if sum(int(x) for x in comp_mat[an].values()) != calc_disc:
+                findings.append(
+                    Finding("v09_json_sync", rel, 0, f"Arm {an}: complementarity_matrix mismatch")
+                )
+    return data
+
+
+def _check_v09_code_invariants(root: Path, v09_dir: Path | None, findings: list[Finding]) -> None:
+    if v09_dir is None:
+        return
+    sb_p = root / "src" / "blindtrial" / "sandbox.py"
+    df_p = root / "src" / "blindtrial" / "auditors" / "differential.py"
+    cl_p = root / "src" / "blindtrial" / "auditors" / "client.py"
+    if sb_p.is_file():
+        sb_txt = sb_p.read_text(encoding="utf-8")
+        if 'len(rel_parts) == 3 and rel_parts[2] != "uv"' in sb_txt or (
+            'if rel_parts[2] != "uv":' not in sb_txt
+        ):
+            findings.append(
+                Finding(
+                    "v09_code_invariants",
+                    "src/blindtrial/sandbox.py",
+                    0,
+                    "Depth-4+ non-uv RO-bind guard missing or reverted in _is_safe_extra_ro_bind",
+                )
+            )
+    else:
+        findings.append(
+            Finding(
+                "v09_code_invariants",
+                "src/blindtrial/sandbox.py",
+                0,
+                "Missing src/blindtrial/sandbox.py",
+            )
+        )
+    if df_p.is_file():
+        df_txt = df_p.read_text(encoding="utf-8")
+        if not re.search(r"min_probes_before_stop\s*=.*v0\.9", df_txt):
+            findings.append(
+                Finding(
+                    "v09_code_invariants",
+                    "src/blindtrial/auditors/differential.py",
+                    0,
+                    "v0.9 missing from min_probes_before_stop=1 set in run_differential_auditor",
+                )
+            )
+    else:
+        findings.append(
+            Finding(
+                "v09_code_invariants",
+                "src/blindtrial/auditors/differential.py",
+                0,
+                "Missing src/blindtrial/auditors/differential.py",
+            )
+        )
+    if cl_p.is_file():
+        cl_txt = cl_p.read_text(encoding="utf-8")
+        if '"--input-format"' not in cl_txt or '"stream-json"' not in cl_txt:
+            findings.append(
+                Finding(
+                    "v09_code_invariants",
+                    "src/blindtrial/auditors/client.py",
+                    0,
+                    "cli:agy missing --input-format stream-json stdin delivery",
+                )
+            )
+    else:
+        findings.append(
+            Finding(
+                "v09_code_invariants",
+                "src/blindtrial/auditors/client.py",
+                0,
+                "Missing src/blindtrial/auditors/client.py",
+            )
+        )
+
+
+def _check_v09_dir(
+    root: Path,
+    v09_dir: Path | None,
+    v08_dir: Path | None,
+    status_path: Path,
+    playbook_path: Path,
+    report_path: Path | None,
+    expected_version: str,
+    ledger_map: dict[str, dict[str, str]],
+    findings: list[Finding],
+) -> None:
+    if v09_dir is None:
+        return
+    if not v09_dir.is_dir():
+        findings.append(Finding("v09_json_sync", v09_dir.name, 0, f"Missing v09_dir: {v09_dir}"))
+        return
+
+    b07_c = _check_v09_raw_run(
+        root,
+        v09_dir / "building_6" / "building6_v09_codex.json",
+        expected_bank="building_6",
+        expected_tag="sighted",
+        expected_pairs=3,
+        expected_version=expected_version,
+        require_zero_errors=True,
+        ledger_map=ledger_map,
+        findings=findings,
+    )
+    b07_g = _check_v09_raw_run(
+        root,
+        v09_dir / "building_6" / "building6_v09_gemini4.json",
+        expected_bank="building_6",
+        expected_tag="sighted",
+        expected_pairs=3,
+        expected_version=expected_version,
+        require_zero_errors=True,
+        ledger_map=ledger_map,
+        findings=findings,
+    )
+
+    r5_dir = v09_dir / "real_papers_12_r5"
+    r5_c = _check_v09_raw_run(
+        root,
+        r5_dir / "real_papers12_r5_codex.json",
+        expected_bank="real_papers_12_r5",
+        expected_tag="blind",
+        expected_pairs=12,
+        expected_version=expected_version,
+        require_zero_errors=False,
+        ledger_map=ledger_map,
+        findings=findings,
+    )
+    r5_g = _check_v09_raw_run(
+        root,
+        r5_dir / "real_papers12_r5_gemini4.json",
+        expected_bank="real_papers_12_r5",
+        expected_tag="blind",
+        expected_pairs=12,
+        expected_version=expected_version,
+        require_zero_errors=False,
+        ledger_map=ledger_map,
+        findings=findings,
+    )
+    r5_sum = None
+    if r5_c is not None and r5_g is not None:
+        if (r5_c.get("provider"), r5_c.get("model_name")) == (
+            r5_g.get("provider"),
+            r5_g.get("model_name"),
+        ):
+            findings.append(
+                Finding("v09_custody", r5_dir.name, 0, "Duplicate blind look for same vendor/model")
+            )
+        r5_sum = _check_v08_cross_vendor_and_summary(
+            root,
+            r5_c,
+            r5_g,
+            r5_dir / "cross_vendor_blindness_real12_r5.json",
+            r5_dir / "summary_real12_r5.json",
+            expected_total=12,
+            findings=findings,
+        )
+
+    r12_dir = v09_dir / "real_papers_12_blind"
+    r12_c = _check_v09_raw_run(
+        root,
+        r12_dir / "real_papers12_blind_v09_codex.json",
+        expected_bank="real_papers_12_blind",
+        expected_tag="sighted",
+        expected_pairs=12,
+        expected_version=expected_version,
+        require_zero_errors=False,
+        ledger_map=ledger_map,
+        findings=findings,
+    )
+    r12_g = _check_v09_raw_run(
+        root,
+        r12_dir / "real_papers12_blind_v09_gemini4.json",
+        expected_bank="real_papers_12_blind",
+        expected_tag="sighted",
+        expected_pairs=12,
+        expected_version=expected_version,
+        require_zero_errors=False,
+        ledger_map=ledger_map,
+        findings=findings,
+    )
+    r12_sum = None
+    if r12_c is not None and r12_g is not None:
+        r12_sum = _check_v08_cross_vendor_and_summary(
+            root,
+            r12_c,
+            r12_g,
+            r12_dir / "cross_vendor_blindness_real12_blind_v09.json",
+            r12_dir / "summary_real12_blind_v09.json",
+            expected_total=12,
+            findings=findings,
+        )
+
+    r40_dir = v09_dir / "real_papers_40"
+    r40_c = _check_v09_raw_run(
+        root,
+        r40_dir / "real_papers40_v09_codex.json",
+        expected_bank="real_papers_40",
+        expected_tag="sighted",
+        expected_pairs=40,
+        expected_version=expected_version,
+        require_zero_errors=False,
+        ledger_map=ledger_map,
+        findings=findings,
+    )
+    r40_g = _check_v09_raw_run(
+        root,
+        r40_dir / "real_papers40_v09_gemini4.json",
+        expected_bank="real_papers_40",
+        expected_tag="sighted",
+        expected_pairs=40,
+        expected_version=expected_version,
+        require_zero_errors=False,
+        ledger_map=ledger_map,
+        findings=findings,
+    )
+    r40_sum = None
+    if r40_c is not None and r40_g is not None:
+        r40_sum = _check_v08_cross_vendor_and_summary(
+            root,
+            r40_c,
+            r40_g,
+            r40_dir / "cross_vendor_blindness_real40_v09.json",
+            r40_dir / "summary_real40_v09.json",
+            expected_total=40,
+            findings=findings,
+        )
+
+    # Check pooled_summary_64_real_papers.json exact stratified recomputation
+    pool_p = v09_dir / "pooled_summary_64_real_papers.json"
+    rel_pool = pool_p.relative_to(root).as_posix() if pool_p.is_relative_to(root) else pool_p.name
+    if not pool_p.is_file():
+        findings.append(Finding("v09_pooled_sync", rel_pool, 0, f"Missing {rel_pool}"))
+    elif all(x is not None for x in (b07_c, b07_g, r5_c, r5_g, r12_c, r12_g, r40_c, r40_g)):
+        pdoc = json.loads(pool_p.read_text(encoding="utf-8"))
+        _check_finite_recursive(pdoc, "$", rel_pool, findings)
+        assert b07_c is not None and b07_g is not None
+        assert r5_c is not None and r5_g is not None
+        assert r12_c is not None and r12_g is not None
+        assert r40_c is not None and r40_g is not None
+        exp_rec = sum(
+            int(d["opaque_broker_receipts_verified"])
+            for d in (b07_c, b07_g, r5_c, r5_g, r12_c, r12_g, r40_c, r40_g)
+        )
+        if int(pdoc.get("total_v09_opaque_bwrap_receipts", -1)) != exp_rec:
+            findings.append(
+                Finding(
+                    "v09_pooled_sync",
+                    rel_pool,
+                    0,
+                    f"total_v09_opaque_bwrap_receipts="
+                    f"{pdoc.get('total_v09_opaque_bwrap_receipts')} != {exp_rec}",
+                )
+            )
+        s_v08_12b = None
+        if v08_dir is not None:
+            p_v08_12b = v08_dir / "real_papers_12_blind" / "summary_real12_blind.json"
+            if p_v08_12b.is_file():
+                s_v08_12b = json.loads(p_v08_12b.read_text(encoding="utf-8"))
+
+        def _cerr(s_obj: dict[str, Any], lab: str, aname: str) -> int:
+            rec = s_obj["vendors"][lab]["arms"][aname]
+            if "clean_errors" in rec:
+                return int(rec["clean_errors"])
+            excl = set(s_obj.get("confirmed_wild_bugs", {})) | set(s_obj.get("spec_quirks", {}))
+            return sum(
+                1
+                for e in rec.get("errors", [])
+                if not bool(e.get("is_buggy", False)) and str(e.get("pair_name", "")) not in excl
+            )
+
+        stratum_sources: list[tuple[str, list[dict[str, Any]]]] = []
+        if s_v08_12b is not None and r5_sum is not None:
+            stratum_sources.append(("stratum_blind_24_unseen", [s_v08_12b, r5_sum]))
+        if r12_sum is not None and r40_sum is not None:
+            stratum_sources.append(("stratum_sighted_52_v09", [r12_sum, r40_sum]))
+        if r5_sum is not None and r12_sum is not None and r40_sum is not None:
+            stratum_sources.append(
+                ("stratum_all_64_v09_mixed_disclosure", [r5_sum, r12_sum, r40_sum])
+            )
+        for s_key, parts in stratum_sources:
+            st = pdoc.get(s_key)
+            if not isinstance(st, dict):
+                findings.append(Finding("v09_pooled_sync", rel_pool, 0, f"Missing {s_key}"))
+                continue
+            exp_tot = sum(int(p["total_papers"]) for p in parts)
+            exp_cln = sum(int(p["clean_count"]) for p in parts)
+            if (
+                int(st.get("total_papers", -1)) != exp_tot
+                or int(st.get("total_clean", -1)) != exp_cln
+            ):
+                findings.append(
+                    Finding(
+                        "v09_pooled_sync",
+                        rel_pool,
+                        0,
+                        f"{s_key}: total/clean mismatch (expected {exp_tot}/{exp_cln})",
+                    )
+                )
+            for lab in ("codex", "gemini4"):
+                v_arms = (st.get("vendors") or {}).get(lab) or {}
+                for aname, rec in v_arms.items():
+                    exp_disc = sum(
+                        int(p["vendors"][lab]["arms"][aname]["planted_disc"]) for p in parts
+                    )
+                    exp_fp = sum(int(p["vendors"][lab]["arms"][aname]["clean_fp"]) for p in parts)
+                    exp_ce = sum(_cerr(p, lab, aname) for p in parts)
+                    exp_run = exp_cln - exp_ce
+                    if (
+                        int(rec.get("planted_disc", -1)) != exp_disc
+                        or int(rec.get("clean_fp", -1)) != exp_fp
+                        or int(rec.get("clean_errors", -1)) != exp_ce
+                        or int(rec.get("clean_runnable", -1)) != exp_run
+                    ):
+                        findings.append(
+                            Finding(
+                                "v09_pooled_sync",
+                                rel_pool,
+                                0,
+                                f"{s_key}.{lab}.{aname}: expected disc={exp_disc} fp={exp_fp} "
+                                f"cerr={exp_ce} runnable={exp_run}",
+                            )
+                        )
+            if all("cross_vendor_unions" in p for p in parts):
+                st_u = st.get("cross_vendor_unions")
+                if not isinstance(st_u, dict) or not st_u:
+                    findings.append(
+                        Finding(
+                            "v09_pooled_sync",
+                            rel_pool,
+                            0,
+                            f"{s_key}: missing cross_vendor_unions",
+                        )
+                    )
+                else:
+                    for aname, urec in st_u.items():
+                        exp_ud = sum(
+                            int(p["cross_vendor_unions"][aname]["disc_union"]) for p in parts
+                        )
+                        exp_ur = sum(
+                            int(p["cross_vendor_unions"][aname]["raw_union"]) for p in parts
+                        )
+                        if (
+                            int(urec.get("disc_union", -1)) != exp_ud
+                            or int(urec.get("raw_union", -1)) != exp_ur
+                        ):
+                            findings.append(
+                                Finding(
+                                    "v09_pooled_sync",
+                                    rel_pool,
+                                    0,
+                                    f"{s_key}.cross_vendor_unions.{aname}: expected "
+                                    f"disc={exp_ud} raw={exp_ur}",
+                                )
+                            )
+        if v08_dir is not None and r40_sum is not None:
+            p_40_v08 = v08_dir / "real_papers_40" / "summary_real40_v08.json"
+            if p_40_v08.is_file():
+                s_40_v08 = json.loads(p_40_v08.read_text(encoding="utf-8"))
+                c_v08_arms = s_40_v08["vendors"]["codex"].get("arms") or {}
+                c_v09_arms = r40_sum["vendors"]["codex"].get("arms") or {}
+                common_4 = [
+                    a
+                    for a in (
+                        "H03_probes",
+                        "H02_differential",
+                        "H08_confirm_H10",
+                        "H10_whitebox_hunter",
+                    )
+                    if "wall_seconds" in (c_v08_arms.get(a) or {})
+                    and "wall_seconds" in (c_v09_arms.get(a) or {})
+                ]
+                if len(common_4) >= 2:
+                    mw = pdoc.get("matched_4arm_wall_real40_v08_vs_v09")
+                    if not isinstance(mw, dict):
+                        findings.append(
+                            Finding(
+                                "v09_pooled_sync",
+                                rel_pool,
+                                0,
+                                "Missing matched_4arm_wall_real40_v08_vs_v09",
+                            )
+                        )
+                    else:
+                        for lab in ("codex", "gemini4"):
+                            mrec = mw.get(lab) or {}
+                            w08 = round(
+                                sum(
+                                    float(s_40_v08["vendors"][lab]["arms"][a]["wall_seconds"])
+                                    for a in common_4
+                                ),
+                                2,
+                            )
+                            w09 = round(
+                                sum(
+                                    float(r40_sum["vendors"][lab]["arms"][a]["wall_seconds"])
+                                    for a in common_4
+                                ),
+                                2,
+                            )
+                            dpct = round((w09 - w08) / w08 * 100.0, 1) if w08 > 0 else 0.0
+                            t08 = float(s_40_v08["vendors"][lab].get("wall_seconds", 0.0))
+                            t09 = float(r40_sum["vendors"][lab].get("wall_seconds", 0.0))
+                            v08_w = float(mrec.get("v08_matched_4arm_wall_s", -1.0))
+                            v09_w = float(mrec.get("v09_matched_4arm_wall_s", -1.0))
+                            if (
+                                abs(v08_w - w08) > 0.05
+                                or abs(v09_w - w09) > 0.05
+                                or abs(float(mrec.get("delta_pct", -999.0)) - dpct) > 0.15
+                                or (
+                                    t08 > 0
+                                    and abs(float(mrec.get("v08_total_5arm_wall_s", -1.0)) - t08)
+                                    > 0.05
+                                )
+                                or (
+                                    t09 > 0
+                                    and abs(float(mrec.get("v09_total_4arm_wall_s", -1.0)) - t09)
+                                    > 0.05
+                                )
+                            ):
+                                findings.append(
+                                    Finding(
+                                        "v09_pooled_sync",
+                                        rel_pool,
+                                        0,
+                                        f"matched_4arm_wall_real40_v08_vs_v09.{lab}: expected "
+                                        f"w08={w08} w09={w09} delta={dpct}%",
+                                    )
+                                )
+
+    # Section-scoped digit-bounded ratio AND Cohen's Kappa sync across STATUS.md, Playbook, Report
+    doc_targets: list[tuple[str, str]] = []
+    if status_path.is_file():
+        doc_targets.append(("STATUS.md", status_path.read_text(encoding="utf-8")))
+    if playbook_path.is_file():
+        doc_targets.append(
+            (playbook_path.relative_to(root).as_posix(), playbook_path.read_text(encoding="utf-8"))
+        )
+    if report_path is not None and report_path.is_file():
+        doc_targets.append(
+            (report_path.relative_to(root).as_posix(), report_path.read_text(encoding="utf-8"))
+        )
+
+    r5_xb = (
+        json.loads((r5_dir / "cross_vendor_blindness_real12_r5.json").read_text(encoding="utf-8"))
+        if (r5_dir / "cross_vendor_blindness_real12_r5.json").is_file()
+        else None
+    )
+    r12_xb = (
+        json.loads(
+            (r12_dir / "cross_vendor_blindness_real12_blind_v09.json").read_text(encoding="utf-8")
+        )
+        if (r12_dir / "cross_vendor_blindness_real12_blind_v09.json").is_file()
+        else None
+    )
+    r40_xb = (
+        json.loads((r40_dir / "cross_vendor_blindness_real40_v09.json").read_text(encoding="utf-8"))
+        if (r40_dir / "cross_vendor_blindness_real40_v09.json").is_file()
+        else None
+    )
+
+    for label, s_obj, xb_obj, total_n, arm_list in (
+        (
+            "RP12R5",
+            r5_sum,
+            r5_xb,
+            12,
+            (
+                "H08_confirm_H10",
+                "H08_blackbox_hunter",
+                "H02_differential",
+                "H10_whitebox_hunter",
+                "H03_probes",
+            ),
+        ),
+        (
+            "RP12B_v09",
+            r12_sum,
+            r12_xb,
+            12,
+            (
+                "H03_probes",
+                "H02_differential",
+                "H08_blackbox_hunter",
+                "H08_confirm_H10",
+                "H10_whitebox_hunter",
+            ),
+        ),
+        (
+            "RP40_v09",
+            r40_sum,
+            r40_xb,
+            40,
+            ("H03_probes", "H02_differential", "H08_confirm_H10", "H10_whitebox_hunter"),
+        ),
+    ):
+        if s_obj is None:
+            continue
+        cn = int(s_obj.get("clean_count", total_n))
+        xb_arms = (xb_obj or {}).get("arms") or {}
+        for dname, dtxt in doc_targets:
+            sec = _extract_v09_bank_section(dtxt, dname, label)
+            if not sec:
+                findings.append(
+                    Finding(
+                        "v09_report_sync",
+                        dname,
+                        0,
+                        f"{dname} missing dedicated {label} section",
+                    )
+                )
+                continue
+            c_arms = ((s_obj.get("vendors") or {}).get("codex") or {}).get("arms") or {}
+            g_arms = ((s_obj.get("vendors") or {}).get("gemini4") or {}).get("arms") or {}
+            if not dname.endswith(".html"):
+                for an in arm_list:
+                    crec = c_arms.get(an)
+                    grec = g_arms.get(an)
+                    if not crec or not grec:
+                        continue
+                    c_run = int(crec.get("clean_runnable", cn))
+                    g_run = int(grec.get("clean_runnable", cn))
+                    c_fps = {f"{crec['clean_fp']}/{c_run}", f"{crec['clean_fp']}/{cn}"}
+                    g_fps = {f"{grec['clean_fp']}/{g_run}", f"{grec['clean_fp']}/{cn}"}
+                    matched = False
+                    for c_fp_s in c_fps:
+                        for g_fp_s in g_fps:
+                            pat_both = re.compile(
+                                rf"{re.escape(an)}[^\n]*(?<!\d)"
+                                rf"{re.escape(f'{crec["planted_disc"]}/{total_n}')}(?!\d)"
+                                rf"[^\n]*(?<!\d){re.escape(c_fp_s)}(?!\d)"
+                                rf"[^\n]*(?<!\d)"
+                                rf"{re.escape(f'{grec["planted_disc"]}/{total_n}')}(?!\d)"
+                                rf"[^\n]*(?<!\d){re.escape(g_fp_s)}(?!\d)"
+                            )
+                            if pat_both.search(sec):
+                                matched = True
+                                break
+                        if matched:
+                            break
+                    if not matched:
+                        findings.append(
+                            Finding(
+                                "v09_report_sync",
+                                dname,
+                                0,
+                                f"{dname} [{label}] missing/drifted {an} ordered Codex/Gemini4 "
+                                f"ratios ({crec['planted_disc']}/{total_n} FP "
+                                f"{crec['clean_fp']}/{c_run}; {grec['planted_disc']}/{total_n} FP "
+                                f"{grec['clean_fp']}/{g_run})",
+                            )
+                        )
+            else:
+                for v_key, arms in (("codex", c_arms), ("gemini4", g_arms)):
+                    for an in arm_list:
+                        rec = arms.get(an)
+                        if not rec:
+                            continue
+                        c_run = int(rec.get("clean_runnable", cn))
+                        pat_run = _ratio_row_pattern(
+                            an, f"{rec['planted_disc']}/{total_n}", f"{rec['clean_fp']}/{c_run}"
+                        )
+                        pat_tot = _ratio_row_pattern(
+                            an, f"{rec['planted_disc']}/{total_n}", f"{rec['clean_fp']}/{cn}"
+                        )
+                        if not (pat_run.search(sec) or pat_tot.search(sec)):
+                            findings.append(
+                                Finding(
+                                    "v09_report_sync",
+                                    dname,
+                                    0,
+                                    f"{dname} [{label}] missing {v_key} {an} "
+                                    f"({rec['planted_disc']}/{total_n}, "
+                                    f"FP {rec['clean_fp']}/{c_run})",
+                                )
+                            )
+            for an in arm_list:
+                xrec = xb_arms.get(an)
+                if not xrec:
+                    continue
+                k_val = float(xrec["cohens_kappa"])
+                vk_val = float(xrec.get("cohens_kappa_valid_only", k_val))
+                if dname.endswith(".html"):
+                    k_pat = _kappa_row_pattern(an, f"{k_val:.3f}")
+                    if not k_pat.search(sec):
+                        findings.append(
+                            Finding(
+                                "v09_report_sync",
+                                dname,
+                                0,
+                                f"{dname} [{label}] missing/drifted {an} kappa={k_val:.3f}",
+                            )
+                        )
+                else:
+                    k_pat = _kappa_row_pattern(
+                        an,
+                        f"{k_val:.4f}",
+                        f"{vk_val:.4f}" if abs(vk_val - k_val) > 1e-4 else None,
+                    )
+                    if not k_pat.search(sec):
+                        findings.append(
+                            Finding(
+                                "v09_report_sync",
+                                dname,
+                                0,
+                                f"{dname} [{label}] missing/drifted {an} "
+                                f"kappa={k_val:.4f} (valid={vk_val:.4f})",
+                            )
+                        )
+
+
 def _check_generator_parity(
     root: Path,
     results_dir: Path,
@@ -3139,6 +4328,7 @@ def _check_generator_parity(
     real_papers_dir: Path | None = None,
     real_papers_40_dir: Path | None = None,
     v08_dir: Path | None = None,
+    v09_dir: Path | None = None,
 ) -> None:
     scores_path = root / "protocol" / "round_scores.json"
     if rep_path is None or not sc_path.is_file() or not rep_path.is_file():
@@ -3254,6 +4444,47 @@ def _check_generator_parity(
         if r40b_p.is_file():
             v08_r40_blind = json.loads(r40b_p.read_text(encoding="utf-8"))
 
+    v09_b07_c = v09_b07_g = None
+    v09_r5_sum = v09_r5_blind = None
+    v09_r5_sha = ""
+    v09_r12_sum = v09_r12_blind = None
+    v09_r12_sha = ""
+    v09_r40_sum = v09_r40_blind = None
+    v09_r40_sha = ""
+    v09_pool_sum = None
+    v09_pool_sha = ""
+    if v09_dir is not None and v09_dir.is_dir():
+        b07c_p = v09_dir / "building_6" / "building6_v09_codex.json"
+        b07g_p = v09_dir / "building_6" / "building6_v09_gemini4.json"
+        if b07c_p.is_file() and b07g_p.is_file():
+            v09_b07_c = json.loads(b07c_p.read_text(encoding="utf-8"))
+            v09_b07_g = json.loads(b07g_p.read_text(encoding="utf-8"))
+        r5s_p = v09_dir / "real_papers_12_r5" / "summary_real12_r5.json"
+        r5b_p = v09_dir / "real_papers_12_r5" / "cross_vendor_blindness_real12_r5.json"
+        if r5s_p.is_file():
+            v09_r5_sum = json.loads(r5s_p.read_text(encoding="utf-8"))
+            v09_r5_sha = mod._sha256_prefix(r5s_p)
+        if r5b_p.is_file():
+            v09_r5_blind = json.loads(r5b_p.read_text(encoding="utf-8"))
+        r12s9_p = v09_dir / "real_papers_12_blind" / "summary_real12_blind_v09.json"
+        r12b9_p = v09_dir / "real_papers_12_blind" / "cross_vendor_blindness_real12_blind_v09.json"
+        if r12s9_p.is_file():
+            v09_r12_sum = json.loads(r12s9_p.read_text(encoding="utf-8"))
+            v09_r12_sha = mod._sha256_prefix(r12s9_p)
+        if r12b9_p.is_file():
+            v09_r12_blind = json.loads(r12b9_p.read_text(encoding="utf-8"))
+        r40s9_p = v09_dir / "real_papers_40" / "summary_real40_v09.json"
+        r40b9_p = v09_dir / "real_papers_40" / "cross_vendor_blindness_real40_v09.json"
+        if r40s9_p.is_file():
+            v09_r40_sum = json.loads(r40s9_p.read_text(encoding="utf-8"))
+            v09_r40_sha = mod._sha256_prefix(r40s9_p)
+        if r40b9_p.is_file():
+            v09_r40_blind = json.loads(r40b9_p.read_text(encoding="utf-8"))
+        pool_p = v09_dir / "pooled_summary_64_real_papers.json"
+        if pool_p.is_file():
+            v09_pool_sum = json.loads(pool_p.read_text(encoding="utf-8"))
+            v09_pool_sha = mod._sha256_prefix(pool_p)
+
     exp_rep = mod.render_publication_report_html(
         scores_doc,
         chk_doc,
@@ -3285,6 +4516,19 @@ def _check_generator_parity(
         v08_rp40_summary=v08_r40_sum,
         v08_rp40_summary_sha=v08_r40_sha,
         v08_rp40_blindness=v08_r40_blind,
+        v09_b07_codex=v09_b07_c,
+        v09_b07_gemini4=v09_b07_g,
+        v09_r5_summary=v09_r5_sum,
+        v09_r5_summary_sha=v09_r5_sha,
+        v09_r5_blindness=v09_r5_blind,
+        v09_rp12_summary=v09_r12_sum,
+        v09_rp12_summary_sha=v09_r12_sha,
+        v09_rp12_blindness=v09_r12_blind,
+        v09_rp40_summary=v09_r40_sum,
+        v09_rp40_summary_sha=v09_r40_sha,
+        v09_rp40_blindness=v09_r40_blind,
+        v09_pooled_summary=v09_pool_sum,
+        v09_pooled_summary_sha=v09_pool_sha,
     )
     if sc_path.read_text(encoding="utf-8") != exp_sc:
         findings.append(
@@ -3317,6 +4561,8 @@ def verify_all(
     benchmarks_real40_dir: Path | None = None,
     v08_dir: Path | None = None,
     benchmarks_real12_blind_dir: Path | None = None,
+    v09_dir: Path | None = None,
+    benchmarks_real12_r5_dir: Path | None = None,
     scorecard_path: Path | None = None,
     catalogue_path: Path | None = None,
     playbook_path: Path | None = None,
@@ -3348,6 +4594,12 @@ def verify_all(
         if benchmarks_real12_blind_dir is not None
         else None
     )
+    v9_dir = _resolve_under_root(v09_dir, root) if v09_dir is not None else None
+    br12_r5_dir = (
+        _resolve_under_root(benchmarks_real12_r5_dir, root)
+        if benchmarks_real12_r5_dir is not None
+        else None
+    )
     sc_path = _resolve_under_root(
         scorecard_path,
         root / "docs" / "scorecard" / "blindtrial-adversarial-scorecard.html",
@@ -3370,17 +4622,29 @@ def verify_all(
     _check_required_non_empty(req_files, root, findings)
     _check_em_dashes(root, findings)
     _check_html_balance(root, req_htmls, findings)
-    expected_version = _check_version_sync(root, sc_path, pb_path, rep_path, findings)
+    expected_version = _check_version_sync(root, sc_path, cat_path, pb_path, rep_path, findings)
     _check_scorecard_html(root, sc_path, findings)
     _check_catalogue_html(root, cat_path, findings)
-    ledger_map = _check_custody(root, res_dir, findings, freeze_dir=frz_dir)
+    ledger_map = _check_custody(
+        root,
+        res_dir,
+        findings,
+        freeze_dir=frz_dir,
+        scorecard_path=sc_path,
+        report_path=rep_path,
+    )
     archive_expected_ver = (
         ""
-        if (frz_dir is not None or rp40_dir is not None or v8_dir is not None)
+        if (frz_dir is not None or rp40_dir is not None or v8_dir is not None or v9_dir is not None)
         else expected_version
     )
-    freeze_expected_ver = "" if (rp40_dir is not None or v8_dir is not None) else expected_version
-    real40_expected_ver = "" if v8_dir is not None else expected_version
+    freeze_expected_ver = (
+        ""
+        if (rp40_dir is not None or v8_dir is not None or v9_dir is not None)
+        else expected_version
+    )
+    real40_expected_ver = "" if (v8_dir is not None or v9_dir is not None) else expected_version
+    v08_expected_ver = "" if v9_dir is not None else expected_version
     _check_raw_jsons_and_doc_sync(
         root,
         res_dir,
@@ -3420,10 +4684,23 @@ def verify_all(
         status_path,
         pb_path,
         rep_path,
+        v08_expected_ver,
+        ledger_map,
+        findings,
+    )
+    _check_benchmarks_real12_r5(root, br12_r5_dir, br12_dir, br40_dir, findings)
+    _check_v09_dir(
+        root,
+        v9_dir,
+        v8_dir,
+        status_path,
+        pb_path,
+        rep_path,
         expected_version,
         ledger_map,
         findings,
     )
+    _check_v09_code_invariants(root, v9_dir, findings)
     _check_generator_parity(
         root,
         res_dir,
@@ -3435,6 +4712,7 @@ def verify_all(
         real_papers_dir=rp_dir,
         real_papers_40_dir=rp40_dir,
         v08_dir=v8_dir,
+        v09_dir=v9_dir,
     )
     return findings
 
@@ -3507,6 +4785,7 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
         "<!DOCTYPE html><html><head><title>Scorecard v0.5.0</title></head>"
         f'<body data-active-round="Round 3" data-kpi-composite="{mean_12:.2f}" '
         'data-kpi-crit="0" data-kpi-dev="0" data-kpi-front="12" data-kpi-bic="1">'
+        "<span>Sealed Holdout: 24/24 SEALED</span>"
         f'<svg data-svg-scale="30.0">{svg_html}</svg>'
         f"{cards_html}"
         f"<table>{rivals_html}</table>"
@@ -3519,13 +4798,14 @@ def _build_clean_synthetic_workspace(root: Path) -> None:
     report_html = (
         "<!DOCTYPE html><html><head><title>Round 3 Report v0.5.0</title></head>"
         "<body><h1>BlindTrial v0.5.0 Round 3 Technical Report</h1>"
+        "<span>Sealed Holdout: 24/24 SEALED</span>"
         "<table><tr><td>H02_differential</td><td>2/12</td><td>0/6</td></tr>"
         "<tr><td>H03_probes</td><td>3/3</td><td>0/3</td></tr></table>"
         "</body></html>\n"
     )
     (root / "docs" / "reports" / "round3-report.html").write_text(report_html, encoding="utf-8")
     cat_html = (
-        "<!DOCTYPE html><html><body>"
+        "<!DOCTYPE html><html><head><title>Catalogue v0.5.0</title></head><body>"
         '<div data-idea-card="I1" data-rung="L3">Idea 1</div>'
         '<div data-idea-card="I2" data-rung="L2">Idea 2</div>'
         '<table><tr data-idea-row="I1" data-rung="L3"><td>1</td></tr>'
@@ -4336,6 +5616,14 @@ def run_self_test() -> int:
             f"holdout_sealed/s2/run.py\t{h2}\tSCORED_ONCE\n",
             encoding="utf-8",
         )
+        for p_sc in (
+            root / "docs" / "scorecard" / "blindtrial-adversarial-scorecard.html",
+            root / "docs" / "reports" / "round3-report.html",
+        ):
+            p_sc.write_text(
+                p_sc.read_text(encoding="utf-8").replace("24/24 SEALED", "24/24 SCORED_ONCE"),
+                encoding="utf-8",
+            )
         (root / "results" / "freeze").mkdir(parents=True, exist_ok=True)
         (root / "results" / "real_papers").mkdir(parents=True, exist_ok=True)
 
@@ -5050,6 +6338,7 @@ def run_self_test() -> int:
             ("STATUS.md", "v0.5.0", "v0.8.0"),
             ("docs/blindtrial-rounds-playbook.md", "v0.5.0", "v0.8.0"),
             ("docs/scorecard/blindtrial-adversarial-scorecard.html", "v0.5.0", "v0.8.0"),
+            ("docs/scorecard/blindtrial-expansion-catalogue.html", "v0.5.0", "v0.8.0"),
             ("docs/reports/round3-report.html", "v0.5.0", "v0.8.0"),
         ):
             fp = root / p_rel
@@ -5294,6 +6583,9 @@ def run_self_test() -> int:
                     "clean_count": 11,
                     "confirmed_wild_bugs": {},
                     "spec_quirks": {slugs12[-1]: "quirk"},
+                    "cross_vendor_unions": {
+                        "H08_confirm_H10": {"disc_union": 11, "raw_union": 11}
+                    },
                     "vendors": {
                         "codex": {
                             "arms": {
@@ -5384,32 +6676,38 @@ def run_self_test() -> int:
                     "spec_quirks": {s: "q" for s in r40_slugs[5:7]},
                     "vendors": {
                         "codex": {
+                            "wall_seconds": 100.0,
                             "arms": {
                                 "H08_confirm_H10": {
                                     "planted_raw": 36,
                                     "planted_disc": 36,
                                     "clean_fp": 0,
+                                    "wall_seconds": 40.0,
                                 },
                                 "H10_whitebox_hunter": {
                                     "planted_raw": 38,
                                     "planted_disc": 38,
                                     "clean_fp": 0,
+                                    "wall_seconds": 40.0,
                                 },
-                            }
+                            },
                         },
                         "gemini4": {
+                            "wall_seconds": 100.0,
                             "arms": {
                                 "H08_confirm_H10": {
                                     "planted_raw": 38,
                                     "planted_disc": 38,
                                     "clean_fp": 0,
+                                    "wall_seconds": 40.0,
                                 },
                                 "H10_whitebox_hunter": {
                                     "planted_raw": 38,
                                     "planted_disc": 38,
                                     "clean_fp": 0,
+                                    "wall_seconds": 40.0,
                                 },
-                            }
+                            },
                         },
                     },
                 }
@@ -5562,8 +6860,864 @@ def run_self_test() -> int:
                 return 1
             refused += 1
 
+    # --- v0.9.0 Round 5 checks (m57..m62) ---
+    def _build_v09_fixture(root: Path) -> None:
+        _build_v08_fixture(root)
+        (root / "pyproject.toml").write_text(
+            '[project]\nname = "blindtrial"\nversion = "0.9.0"\n', encoding="utf-8"
+        )
+        (root / "src" / "blindtrial" / "__init__.py").write_text(
+            '__version__ = "0.9.0"\n', encoding="utf-8"
+        )
+        (root / "src" / "blindtrial" / "sandbox.py").write_text(
+            'if rel_parts[2] != "uv":\n    return False\n', encoding="utf-8"
+        )
+        (root / "src" / "blindtrial" / "auditors").mkdir(parents=True, exist_ok=True)
+        (root / "src" / "blindtrial" / "auditors" / "differential.py").write_text(
+            'min_probes_before_stop=1 if prompt_version in {"v0.5", "v0.8", "v0.9"} else 0\n',
+            encoding="utf-8",
+        )
+        (root / "src" / "blindtrial" / "auditors" / "client.py").write_text(
+            'cmd = [binary, "--input-format", "stream-json", "--output-format", "stream-json"]\n',
+            encoding="utf-8",
+        )
+        (root / "protocol" / "rounds-config.yaml").write_text(
+            'project:\n  version_tag_prefix: "v0.9.0"\n', encoding="utf-8"
+        )
+        for p_ver in (
+            root / "STATUS.md",
+            root / "docs/blindtrial-rounds-playbook.md",
+            root / "docs/scorecard/blindtrial-adversarial-scorecard.html",
+            root / "docs/scorecard/blindtrial-expansion-catalogue.html",
+            root / "docs/reports/round3-report.html",
+        ):
+            p_ver.write_text(
+                p_ver.read_text(encoding="utf-8").replace("v0.8.0", "v0.9.0"), encoding="utf-8"
+            )
+
+        # Build clean benchmarks_real12_r5 (4x3 domain, 3x4 family, 6 human + 6 ai, disjoint)
+        br5 = root / "benchmarks_real12_r5"
+        br5.mkdir(parents=True)
+        fams = ["evaluation_shortcut", "conservation_or_scale", "data_leakage", "formula_or_lag"]
+        doms = ["machine_learning", "econometrics", "agent_based_model"]
+        r5_prov: list[dict[str, Any]] = []
+        r5_man = [
+            "slug\tauthorship\tdomain\tfault_family\tfault_file\tprimary_metric\t"
+            "clean_val\tfault_val\tabs_shift\twild_sha256\tfault_sha256\tfault_summary"
+        ]
+        r5_slugs: list[str] = []
+        for idx in range(12):
+            auth = "human" if idx < 6 else "ai"
+            dom = doms[idx % 3]
+            fam = fams[idx % 4]
+            slug = f"r5{'h' if idx < 6 else 'a'}{idx % 6 + 1:02d}_paper"
+            r5_slugs.append(slug)
+            sdir = br5 / slug
+            for sub in ("upstream", "wild", "planted_fault"):
+                (sdir / sub).mkdir(parents=True)
+            (sdir / "LICENSE").write_text("MIT License\n", encoding="utf-8")
+            up_f = sdir / "upstream" / "model.py"
+            up_b = f"def f(x): return x + {idx}\n".encode()
+            up_f.write_bytes(up_b)
+            wf = sdir / "wild" / "model.py"
+            ff = sdir / "planted_fault" / "model.py"
+            wf.write_bytes(up_b)
+            ff.write_bytes(f"def f(x): return x + {idx + 100}\n".encode())
+            r5_prov.append(
+                {
+                    "slug": slug,
+                    "authorship": auth,
+                    "domain": dom,
+                    "fault_family": fam,
+                    "repo": f"r5org/{slug}",
+                    "url": f"https://github.com/r5org/{slug}",
+                    "commit_sha": f"{idx + 10:040x}",
+                    "license": "MIT",
+                    "paper_title": f"R5 {slug}",
+                    "files": [
+                        {
+                            "upstream_path": "model.py",
+                            "local_relpath": "upstream/model.py",
+                            "bytes": len(up_b),
+                            "git_blob_sha": _git_blob_sha1(up_b),
+                        }
+                    ],
+                }
+            )
+            r5_man.append(
+                f"{slug}\t{auth}\t{dom}\t{fam}\tmodel.py\tm\t1.0\t2.0\t1.0\t"
+                f"{_sha256_file(wf)}\t{_sha256_file(ff)}\tfault"
+            )
+        (br5 / "PROVENANCE.json").write_text(json.dumps(r5_prov), encoding="utf-8")
+        (br5 / "REAL12_R5_MANIFEST.tsv").write_text("\n".join(r5_man) + "\n", encoding="utf-8")
+
+        def _mk_v09_run(
+            *,
+            bank: str,
+            tag: str,
+            slugs: list[str],
+            provider: str,
+            model: str,
+            arm_kills: dict[str, set[str]],
+        ) -> dict[str, Any]:
+            arms_list: list[dict[str, Any]] = []
+            tot_rec = 0
+            comp: dict[str, dict[str, int]] = {}
+            for aname, kset in arm_kills.items():
+                vs: list[dict[str, Any]] = []
+                fhits: dict[str, int] = {}
+                for i, sl in enumerate(slugs):
+                    fam = fams[i % 4]
+                    vs.append(
+                        {
+                            "pair_name": sl,
+                            "repo_name": "wild",
+                            "is_buggy": False,
+                            "status": "pass",
+                            "discriminates_clean_twin": None,
+                            "target_invocations": 1,
+                            "input_tokens": 10,
+                            "output_tokens": 5,
+                            "turns_used": 1,
+                            "wall_seconds": 1.0,
+                            "startup_seconds": 0.1,
+                            "llm_seconds": 0.5,
+                            "container_seconds": 0.4,
+                            "discriminability_seconds": 0.0,
+                            "reason": "ok",
+                        }
+                    )
+                    isk = sl in kset
+                    if isk:
+                        tot_rec += 1
+                        fhits[fam] = fhits.get(fam, 0) + 1
+                    vs.append(
+                        {
+                            "pair_name": sl,
+                            "repo_name": "planted_fault",
+                            "is_buggy": True,
+                            "status": "convict" if isk else "pass",
+                            "discriminates_clean_twin": True if isk else None,
+                            "target_invocations": 1 if isk else 0,
+                            "input_tokens": 10,
+                            "output_tokens": 5,
+                            "turns_used": 1,
+                            "wall_seconds": 1.0,
+                            "startup_seconds": 0.1,
+                            "llm_seconds": 0.5,
+                            "container_seconds": 0.4,
+                            "discriminability_seconds": 0.0,
+                            "reason": "ok",
+                        }
+                    )
+                comp[aname] = fhits
+                arms_list.append(
+                    {
+                        "arm_name": aname,
+                        "error_count": 0,
+                        "non_discriminating_convictions": 0,
+                        "total_input_tokens": 20 * len(slugs),
+                        "total_output_tokens": 10 * len(slugs),
+                        "total_turns": 2 * len(slugs),
+                        "sum_verdict_wall_seconds": float(2 * len(slugs)),
+                        "total_startup_seconds": round(0.2 * len(slugs), 4),
+                        "total_llm_seconds": float(len(slugs)),
+                        "total_container_seconds": round(0.8 * len(slugs), 4),
+                        "total_discriminability_seconds": 0.0,
+                        "total_wall_seconds": float(len(slugs)),
+                        "calibration": {
+                            "killed": len(kset),
+                            "total_faults": len(slugs),
+                            "clean_false_positives": 0,
+                            "total_clean": len(slugs),
+                        },
+                        "verdicts": vs,
+                    }
+                )
+            return {
+                "bank_name": bank,
+                "blind_vs_sighted_tag": tag,
+                "git_commit": "v091234",
+                "git_dirty": False,
+                "sandboxed_precheck": True,
+                "precheck_seconds": 0.5,
+                "package_version": "0.9.0",
+                "prompt_version": "v0.9",
+                "actual_backend": "bwrap",
+                "opaque_target": True,
+                "total_pairs": len(slugs),
+                "total_pipelines": 2 * len(slugs),
+                "provider": provider,
+                "model_name": model,
+                "opaque_broker_receipts_verified": tot_rec,
+                "total_wall_seconds": float(len(slugs)),
+                "complementarity_matrix": comp,
+                "arms": arms_list,
+            }
+
+        v9 = root / "results" / "v09"
+        for sub in ("building_6", "real_papers_12_r5", "real_papers_12_blind", "real_papers_40"):
+            (v9 / sub).mkdir(parents=True)
+        b7_s = ["b1", "b2", "b3"]
+        b7_c = _mk_v09_run(
+            bank="building_6",
+            tag="sighted",
+            slugs=b7_s,
+            provider="cli:codex",
+            model="codex",
+            arm_kills={"H08_confirm_H10": set(b7_s)},
+        )
+        b7_g = _mk_v09_run(
+            bank="building_6",
+            tag="sighted",
+            slugs=b7_s,
+            provider="cli:agy",
+            model="gemini4",
+            arm_kills={"H08_confirm_H10": set(b7_s)},
+        )
+        (v9 / "building_6/building6_v09_codex.json").write_text(json.dumps(b7_c), encoding="utf-8")
+        (v9 / "building_6/building6_v09_gemini4.json").write_text(
+            json.dumps(b7_g), encoding="utf-8"
+        )
+
+        r5_c = _mk_v09_run(
+            bank="real_papers_12_r5",
+            tag="blind",
+            slugs=r5_slugs,
+            provider="cli:codex",
+            model="codex",
+            arm_kills={"H03_probes": set(r5_slugs[:7]), "H08_confirm_H10": set(r5_slugs)},
+        )
+        r5_g = _mk_v09_run(
+            bank="real_papers_12_r5",
+            tag="blind",
+            slugs=r5_slugs,
+            provider="cli:agy",
+            model="gemini4",
+            arm_kills={"H03_probes": set(r5_slugs[:7]), "H08_confirm_H10": set(r5_slugs)},
+        )
+        (v9 / "real_papers_12_r5/real_papers12_r5_codex.json").write_text(
+            json.dumps(r5_c), encoding="utf-8"
+        )
+        (v9 / "real_papers_12_r5/real_papers12_r5_gemini4.json").write_text(
+            json.dumps(r5_g), encoding="utf-8"
+        )
+        (v9 / "real_papers_12_r5/cross_vendor_blindness_real12_r5.json").write_text(
+            json.dumps(
+                {
+                    "arms": {
+                        "H03_probes": {
+                            "union_kills": 7,
+                            "observed_agreement": 1.0,
+                            "cohens_kappa": 1.0,
+                            "cohens_kappa_valid_only": 1.0,
+                        },
+                        "H08_confirm_H10": {
+                            "union_kills": 12,
+                            "observed_agreement": 1.0,
+                            "cohens_kappa": 1.0,
+                            "cohens_kappa_valid_only": 1.0,
+                        },
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        (v9 / "real_papers_12_r5/summary_real12_r5.json").write_text(
+            json.dumps(
+                {
+                    "total_papers": 12,
+                    "clean_count": 12,
+                    "confirmed_wild_bugs": {},
+                    "spec_quirks": {},
+                    "cross_vendor_unions": {
+                        "H03_probes": {"disc_union": 7, "raw_union": 7},
+                        "H08_confirm_H10": {"disc_union": 12, "raw_union": 12},
+                    },
+                    "vendors": {
+                        lab: {
+                            "arms": {
+                                "H03_probes": {
+                                    "planted_raw": 7,
+                                    "planted_disc": 7,
+                                    "clean_fp": 0,
+                                    "clean_errors": 0,
+                                    "clean_runnable": 12,
+                                },
+                                "H08_confirm_H10": {
+                                    "planted_raw": 12,
+                                    "planted_disc": 12,
+                                    "clean_fp": 0,
+                                    "clean_errors": 0,
+                                    "clean_runnable": 12,
+                                },
+                            }
+                        }
+                        for lab in ("codex", "gemini4")
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        r12_slugs = [
+            str(e["slug"])
+            for e in json.loads(
+                (root / "benchmarks_real12_blind/PROVENANCE.json").read_text(encoding="utf-8")
+            )
+        ]
+        r12_c = _mk_v09_run(
+            bank="real_papers_12_blind",
+            tag="sighted",
+            slugs=r12_slugs,
+            provider="cli:codex",
+            model="codex",
+            arm_kills={"H03_probes": set(r12_slugs[:5]), "H08_confirm_H10": set(r12_slugs[:11])},
+        )
+        r12_g = _mk_v09_run(
+            bank="real_papers_12_blind",
+            tag="sighted",
+            slugs=r12_slugs,
+            provider="cli:agy",
+            model="gemini4",
+            arm_kills={"H03_probes": set(r12_slugs[:5]), "H08_confirm_H10": set(r12_slugs[:11])},
+        )
+        (v9 / "real_papers_12_blind/real_papers12_blind_v09_codex.json").write_text(
+            json.dumps(r12_c), encoding="utf-8"
+        )
+        (v9 / "real_papers_12_blind/real_papers12_blind_v09_gemini4.json").write_text(
+            json.dumps(r12_g), encoding="utf-8"
+        )
+        (v9 / "real_papers_12_blind/cross_vendor_blindness_real12_blind_v09.json").write_text(
+            json.dumps(
+                {
+                    "arms": {
+                        "H03_probes": {
+                            "union_kills": 5,
+                            "observed_agreement": 1.0,
+                            "cohens_kappa": 1.0,
+                            "cohens_kappa_valid_only": 1.0,
+                        },
+                        "H08_confirm_H10": {
+                            "union_kills": 11,
+                            "observed_agreement": 1.0,
+                            "cohens_kappa": 1.0,
+                            "cohens_kappa_valid_only": 1.0,
+                        },
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        (v9 / "real_papers_12_blind/summary_real12_blind_v09.json").write_text(
+            json.dumps(
+                {
+                    "total_papers": 12,
+                    "clean_count": 12,
+                    "confirmed_wild_bugs": {},
+                    "spec_quirks": {},
+                    "cross_vendor_unions": {
+                        "H03_probes": {"disc_union": 5, "raw_union": 5},
+                        "H08_confirm_H10": {"disc_union": 11, "raw_union": 11},
+                    },
+                    "vendors": {
+                        lab: {
+                            "arms": {
+                                "H03_probes": {
+                                    "planted_raw": 5,
+                                    "planted_disc": 5,
+                                    "clean_fp": 0,
+                                    "clean_errors": 0,
+                                    "clean_runnable": 12,
+                                },
+                                "H08_confirm_H10": {
+                                    "planted_raw": 11,
+                                    "planted_disc": 11,
+                                    "clean_fp": 0,
+                                    "clean_errors": 0,
+                                    "clean_runnable": 12,
+                                },
+                            }
+                        }
+                        for lab in ("codex", "gemini4")
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        r40_slugs = [
+            str(e["slug"])
+            for e in json.loads(
+                (root / "benchmarks_real40/PROVENANCE.json").read_text(encoding="utf-8")
+            )
+        ]
+        r40_c = _mk_v09_run(
+            bank="real_papers_40",
+            tag="sighted",
+            slugs=r40_slugs,
+            provider="cli:codex",
+            model="codex",
+            arm_kills={
+                "H03_probes": set(r40_slugs[:9]),
+                "H08_confirm_H10": set(r40_slugs[:32]),
+                "H10_whitebox_hunter": set(r40_slugs[:33]),
+            },
+        )
+        r40_g = _mk_v09_run(
+            bank="real_papers_40",
+            tag="sighted",
+            slugs=r40_slugs,
+            provider="cli:agy",
+            model="gemini4",
+            arm_kills={
+                "H03_probes": set(r40_slugs[:9]),
+                "H08_confirm_H10": set(r40_slugs[:35]),
+                "H10_whitebox_hunter": set(r40_slugs[:35]),
+            },
+        )
+        (v9 / "real_papers_40/real_papers40_v09_codex.json").write_text(
+            json.dumps(r40_c), encoding="utf-8"
+        )
+        (v9 / "real_papers_40/real_papers40_v09_gemini4.json").write_text(
+            json.dumps(r40_g), encoding="utf-8"
+        )
+        # H08_confirm_H10: 32 vs 35 -> p_o=0.925, p_a=0.8, p_b=0.875, k=0.2/0.275=0.7273
+        # H10: 33 vs 35 -> p_o=0.95, p_a=0.825, p_b=0.875, k=0.20625/0.25625=0.8049
+        (v9 / "real_papers_40/cross_vendor_blindness_real40_v09.json").write_text(
+            json.dumps(
+                {
+                    "arms": {
+                        "H03_probes": {
+                            "union_kills": 9,
+                            "observed_agreement": 1.0,
+                            "cohens_kappa": 1.0,
+                            "cohens_kappa_valid_only": 1.0,
+                        },
+                        "H08_confirm_H10": {
+                            "union_kills": 35,
+                            "observed_agreement": 0.925,
+                            "cohens_kappa": round(0.2 / 0.275, 4),
+                            "cohens_kappa_valid_only": round(0.2 / 0.275, 4),
+                        },
+                        "H10_whitebox_hunter": {
+                            "union_kills": 35,
+                            "observed_agreement": 0.95,
+                            "cohens_kappa": round(0.20625 / 0.25625, 4),
+                            "cohens_kappa_valid_only": round(0.20625 / 0.25625, 4),
+                        },
+                    }
+                }
+            ),
+            encoding="utf-8",
+        )
+        (v9 / "real_papers_40/summary_real40_v09.json").write_text(
+            json.dumps(
+                {
+                    "total_papers": 40,
+                    "clean_count": 33,
+                    "confirmed_wild_bugs": {s: {"file": "f"} for s in r40_slugs[:5]},
+                    "spec_quirks": {s: "q" for s in r40_slugs[5:7]},
+                    "cross_vendor_unions": {
+                        "H03_probes": {"disc_union": 9, "raw_union": 9},
+                        "H08_confirm_H10": {"disc_union": 35, "raw_union": 35},
+                        "H10_whitebox_hunter": {"disc_union": 35, "raw_union": 35},
+                    },
+                    "vendors": {
+                        "codex": {
+                            "wall_seconds": 80.0,
+                            "arms": {
+                                "H03_probes": {
+                                    "planted_raw": 9,
+                                    "planted_disc": 9,
+                                    "clean_fp": 0,
+                                    "clean_errors": 0,
+                                    "clean_runnable": 33,
+                                    "wall_seconds": 10.0,
+                                },
+                                "H08_confirm_H10": {
+                                    "planted_raw": 32,
+                                    "planted_disc": 32,
+                                    "clean_fp": 0,
+                                    "clean_errors": 0,
+                                    "clean_runnable": 33,
+                                    "wall_seconds": 30.0,
+                                },
+                                "H10_whitebox_hunter": {
+                                    "planted_raw": 33,
+                                    "planted_disc": 33,
+                                    "clean_fp": 0,
+                                    "clean_errors": 0,
+                                    "clean_runnable": 33,
+                                    "wall_seconds": 30.0,
+                                },
+                            },
+                        },
+                        "gemini4": {
+                            "wall_seconds": 80.0,
+                            "arms": {
+                                "H03_probes": {
+                                    "planted_raw": 9,
+                                    "planted_disc": 9,
+                                    "clean_fp": 0,
+                                    "clean_errors": 0,
+                                    "clean_runnable": 33,
+                                    "wall_seconds": 10.0,
+                                },
+                                "H08_confirm_H10": {
+                                    "planted_raw": 35,
+                                    "planted_disc": 35,
+                                    "clean_fp": 0,
+                                    "clean_errors": 0,
+                                    "clean_runnable": 33,
+                                    "wall_seconds": 30.0,
+                                },
+                                "H10_whitebox_hunter": {
+                                    "planted_raw": 35,
+                                    "planted_disc": 35,
+                                    "clean_fp": 0,
+                                    "clean_errors": 0,
+                                    "clean_runnable": 33,
+                                    "wall_seconds": 30.0,
+                                },
+                            },
+                        },
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        tot_v9_rec = sum(
+            int(d["opaque_broker_receipts_verified"])
+            for d in (b7_c, b7_g, r5_c, r5_g, r12_c, r12_g, r40_c, r40_g)
+        )
+        (v9 / "pooled_summary_64_real_papers.json").write_text(
+            json.dumps(
+                {
+                    "total_v09_opaque_bwrap_receipts": tot_v9_rec,
+                    "matched_4arm_wall_real40_v08_vs_v09": {
+                        "codex": {
+                            "v08_matched_4arm_wall_s": 80.0,
+                            "v09_matched_4arm_wall_s": 60.0,
+                            "delta_pct": -25.0,
+                            "v08_total_5arm_wall_s": 100.0,
+                            "v09_total_4arm_wall_s": 80.0,
+                        },
+                        "gemini4": {
+                            "v08_matched_4arm_wall_s": 80.0,
+                            "v09_matched_4arm_wall_s": 60.0,
+                            "delta_pct": -25.0,
+                            "v08_total_5arm_wall_s": 100.0,
+                            "v09_total_4arm_wall_s": 80.0,
+                        },
+                    },
+                    "stratum_blind_24_unseen": {
+                        "total_papers": 24,
+                        "total_clean": 23,
+                        "cross_vendor_unions": {
+                            "H08_confirm_H10": {"disc_union": 23, "raw_union": 23}
+                        },
+                        "vendors": {
+                            "codex": {
+                                "H08_confirm_H10": {
+                                    "planted_disc": 22,
+                                    "clean_fp": 0,
+                                    "clean_errors": 0,
+                                    "clean_runnable": 23,
+                                }
+                            },
+                            "gemini4": {
+                                "H08_confirm_H10": {
+                                    "planted_disc": 23,
+                                    "clean_fp": 0,
+                                    "clean_errors": 0,
+                                    "clean_runnable": 23,
+                                }
+                            },
+                        },
+                    },
+                    "stratum_sighted_52_v09": {
+                        "total_papers": 52,
+                        "total_clean": 45,
+                        "cross_vendor_unions": {
+                            "H08_confirm_H10": {"disc_union": 46, "raw_union": 46}
+                        },
+                        "vendors": {
+                            "codex": {
+                                "H08_confirm_H10": {
+                                    "planted_disc": 43,
+                                    "clean_fp": 0,
+                                    "clean_errors": 0,
+                                    "clean_runnable": 45,
+                                }
+                            },
+                            "gemini4": {
+                                "H08_confirm_H10": {
+                                    "planted_disc": 46,
+                                    "clean_fp": 0,
+                                    "clean_errors": 0,
+                                    "clean_runnable": 45,
+                                }
+                            },
+                        },
+                    },
+                    "stratum_all_64_v09_mixed_disclosure": {
+                        "total_papers": 64,
+                        "total_clean": 57,
+                        "cross_vendor_unions": {
+                            "H08_confirm_H10": {"disc_union": 58, "raw_union": 58}
+                        },
+                        "vendors": {
+                            "codex": {
+                                "H08_confirm_H10": {
+                                    "planted_disc": 55,
+                                    "clean_fp": 0,
+                                    "clean_errors": 0,
+                                    "clean_runnable": 57,
+                                }
+                            },
+                            "gemini4": {
+                                "H08_confirm_H10": {
+                                    "planted_disc": 58,
+                                    "clean_fp": 0,
+                                    "clean_errors": 0,
+                                    "clean_runnable": 57,
+                                }
+                            },
+                        },
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        led = root / "protocol" / "look_ledger.tsv"
+        led.write_text(
+            led.read_text(encoding="utf-8")
+            + "B07_codex\t2026-12-15\tv090\tbuilding_6\tsighted\tv091234\t"
+            "results/v09/building_6/building6_v09_codex.json\tp\to\n"
+            + "B07_gemini4\t2026-12-15\tv090\tbuilding_6\tsighted\tv091234\t"
+            "results/v09/building_6/building6_v09_gemini4.json\tp\to\n"
+            + "RP12R5_codex\t2026-12-15\tv090\treal_papers_12_r5\tblind\tv091234\t"
+            "results/v09/real_papers_12_r5/real_papers12_r5_codex.json\tp\to\n"
+            + "RP12R5_gemini4\t2026-12-15\tv090\treal_papers_12_r5\tblind\tv091234\t"
+            "results/v09/real_papers_12_r5/real_papers12_r5_gemini4.json\tp\to\n"
+            + "RP12B_v09_codex\t2026-12-15\tv090\treal_papers_12_blind\tsighted\tv091234\t"
+            "results/v09/real_papers_12_blind/real_papers12_blind_v09_codex.json\tp\to\n"
+            + "RP12B_v09_gemini4\t2026-12-15\tv090\treal_papers_12_blind\tsighted\tv091234\t"
+            "results/v09/real_papers_12_blind/real_papers12_blind_v09_gemini4.json\tp\to\n"
+            + "RP40_v09_codex\t2026-12-15\tv090\treal_papers_40\tsighted\tv091234\t"
+            "results/v09/real_papers_40/real_papers40_v09_codex.json\tp\to\n"
+            + "RP40_v09_gemini4\t2026-12-15\tv090\treal_papers_40\tsighted\tv091234\t"
+            "results/v09/real_papers_40/real_papers40_v09_gemini4.json\tp\to\n",
+            encoding="utf-8",
+        )
+        status_sync9 = (
+            "\n### 1. Brand-New Unseen 12-Paper Blind Holdout\n"
+            "| `H03_probes` | 7/12 | 0/12 | 7/12 | 0/12 | `1.0000` |\n"
+            "| `H08_confirm_H10` | 12/12 | 0/12 | 12/12 | 0/12 | `1.0000` |\n"
+            "\n### 2. Sighted v0.9.0 Re-Run on real_papers_12_blind\n"
+            "| `H03_probes` | 5/12 | 0/12 | 5/12 | 0/12 | `1.0000` |\n"
+            "| `H08_confirm_H10` | 11/12 | 0/12 | 11/12 | 0/12 | `1.0000` |\n"
+            "\n### 3. Sighted v0.9.0 Re-Run on real_papers_40\n"
+            "| `H03_probes` | 9/40 | 0/33 | 9/40 | 0/33 | `1.0000` |\n"
+            "| `H08_confirm_H10` | 32/40 | 0/33 | 35/40 | 0/33 | `0.7273` |\n"
+            "| `H10_whitebox_hunter` | 33/40 | 0/33 | 35/40 | 0/33 | `0.8049` |\n"
+            "\n### 4. Strictly Stratified Summary\n"
+        )
+        pb_sync9 = (
+            "\n### 1.1 Brand-New Unseen 12-Paper Blind Holdout\n"
+            "| `H03_probes` | 7/12 | 0/12 | 7/12 | 0/12 | `1.0000` |\n"
+            "| `H08_confirm_H10` | 12/12 | 0/12 | 12/12 | 0/12 | `1.0000` |\n"
+            "\n### 1.2 Sighted v0.9.0 Re-Run on real_papers_12_blind\n"
+            "| `H03_probes` | 5/12 | 0/12 | 5/12 | 0/12 | `1.0000` |\n"
+            "| `H08_confirm_H10` | 11/12 | 0/12 | 11/12 | 0/12 | `1.0000` |\n"
+            "\n### 1.3 Sighted v0.9.0 Re-Run on real_papers_40\n"
+            "| `H03_probes` | 9/40 | 0/33 | 9/40 | 0/33 | `1.0000` |\n"
+            "| `H08_confirm_H10` | 32/40 | 0/33 | 35/40 | 0/33 | `0.7273` |\n"
+            "| `H10_whitebox_hunter` | 33/40 | 0/33 | 35/40 | 0/33 | `0.8049` |\n"
+            "\n### 1.4 Building Regression\n"
+        )
+        (root / "STATUS.md").write_text(
+            (root / "STATUS.md").read_text(encoding="utf-8") + status_sync9, encoding="utf-8"
+        )
+        (root / "docs/blindtrial-rounds-playbook.md").write_text(
+            (root / "docs/blindtrial-rounds-playbook.md").read_text(encoding="utf-8") + pb_sync9,
+            encoding="utf-8",
+        )
+        rep = root / "docs/reports/round3-report.html"
+        rep.write_text(
+            rep.read_text(encoding="utf-8").replace(
+                "</body>",
+                "<h3>8.1 RP12R5</h3>\n"
+                "<p>H03_probes 7/12 0/12 1.000</p>\n"
+                "<p>H08_confirm_H10 12/12 0/12 1.000</p>\n"
+                "<h3>8.2 RP12B_v09</h3>\n"
+                "<p>H03_probes 5/12 0/12 1.000</p>\n"
+                "<p>H08_confirm_H10 11/12 0/12 1.000</p>\n"
+                "<h3>8.3 RP40_v09</h3>\n"
+                "<p>H03_probes 9/40 0/33 1.000</p>\n"
+                "<p>H08_confirm_H10 32/40 0/33 35/40 0/33 0.727</p>\n"
+                "<p>H10_whitebox_hunter 33/40 0/33 35/40 0/33 0.805</p>\n"
+                "<h3>8.4 Stratified</h3></body>",
+            ),
+            encoding="utf-8",
+        )
+
+    with tempfile.TemporaryDirectory(prefix="bt_vtest_v09_clean_") as td:
+        root = Path(td)
+        _build_v09_fixture(root)
+        clean_v09 = verify_all(
+            root=root,
+            results_dir=Path("results/round_3"),
+            cross_vendor_dir=Path("results/round_3/cross_vendor"),
+            freeze_dir=Path("results/freeze"),
+            real_papers_dir=Path("results/real_papers"),
+            real_papers_40_dir=Path("results/real_papers_40"),
+            benchmarks_real40_dir=Path("benchmarks_real40"),
+            v08_dir=Path("results/v08"),
+            benchmarks_real12_blind_dir=Path("benchmarks_real12_blind"),
+            v09_dir=Path("results/v09"),
+            benchmarks_real12_r5_dir=Path("benchmarks_real12_r5"),
+            report_path=Path("docs/reports/round3-report.html"),
+        )
+        clean_v09 = [f for f in clean_v09 if f.check_id != "generator_parity"]
+        if clean_v09:
+            for f in clean_v09:
+                print(f.format())
+            print("SELF_TEST_FAIL: clean v09 fixture failed")
+            return 1
+
+    v09_mutations: list[tuple[str, str, Any]] = [
+        (
+            "m57_real12_r5_giveaway_comment_guard",
+            "real12_r5_giveaway",
+            lambda r: (r / "benchmarks_real12_r5/r5h01_paper/planted_fault/model.py").write_text(
+                "# box clipping omitted\ndef f(x): return x + 100\n", encoding="utf-8"
+            ),
+        ),
+        (
+            "m58_v09_sandboxed_precheck_false",
+            "v09_json_sync",
+            lambda r: (r / "results/v09/real_papers_12_r5/real_papers12_r5_codex.json").write_text(
+                (r / "results/v09/real_papers_12_r5/real_papers12_r5_codex.json")
+                .read_text(encoding="utf-8")
+                .replace('"sandboxed_precheck": true', '"sandboxed_precheck": false'),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m59_v09_pooled_64_runnable_or_receipt_drift",
+            "v09_pooled_sync",
+            lambda r: (r / "results/v09/pooled_summary_64_real_papers.json").write_text(
+                (r / "results/v09/pooled_summary_64_real_papers.json")
+                .read_text(encoding="utf-8")
+                .replace('"clean_runnable": 23', '"clean_runnable": 22'),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m60_v09_sighted_rp12b_mislabeled_blind",
+            "v09_custody",
+            lambda r: (
+                r / "results/v09/real_papers_12_blind/real_papers12_blind_v09_codex.json"
+            ).write_text(
+                (r / "results/v09/real_papers_12_blind/real_papers12_blind_v09_codex.json")
+                .read_text(encoding="utf-8")
+                .replace('"blind_vs_sighted_tag": "sighted"', '"blind_vs_sighted_tag": "blind"'),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m61_v09_code_invariant_regression",
+            "v09_code_invariants",
+            lambda r: (r / "src/blindtrial/auditors/differential.py").write_text(
+                'min_probes_before_stop=1 if prompt_version in {"v0.5", "v0.8"} else 0\n',
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m62_v09_report_and_status_ratio_drift",
+            "v09_report_sync",
+            lambda r: (r / "STATUS.md").write_text(
+                (r / "STATUS.md")
+                .read_text(encoding="utf-8")
+                .replace("| `H03_probes` | 7/12 | 0/12", "| `H03_probes` | 1/12 | 9/12"),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m63_v09_wall_additivity_drift",
+            "v09_json_sync",
+            lambda r: (r / "results/v09/real_papers_12_r5/real_papers12_r5_codex.json").write_text(
+                (r / "results/v09/real_papers_12_r5/real_papers12_r5_codex.json")
+                .read_text(encoding="utf-8")
+                .replace('"sum_verdict_wall_seconds": 24.0', '"sum_verdict_wall_seconds": 99.0', 1),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m64_v09_kappa_drift_in_status",
+            "v09_report_sync",
+            lambda r: (r / "STATUS.md").write_text(
+                (r / "STATUS.md").read_text(encoding="utf-8").replace("`0.7273`", "`0.5000`"),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m65_v09_pooled_union_or_matched_wall_drift",
+            "v09_pooled_sync",
+            lambda r: (r / "results/v09/pooled_summary_64_real_papers.json").write_text(
+                (r / "results/v09/pooled_summary_64_real_papers.json")
+                .read_text(encoding="utf-8")
+                .replace('"disc_union": 23', '"disc_union": 20', 1),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m66_scorecard_sealed_pill_contradiction",
+            "scorecard_custody",
+            lambda r: (
+                r / "docs/scorecard/blindtrial-adversarial-scorecard.html"
+            ).write_text(
+                (r / "docs/scorecard/blindtrial-adversarial-scorecard.html")
+                .read_text(encoding="utf-8")
+                .replace("24/24 SCORED_ONCE", "24/24 SEALED"),
+                encoding="utf-8",
+            ),
+        ),
+    ]
+    for name, expected_id, mutate_fn in v09_mutations:
+        with tempfile.TemporaryDirectory(prefix=f"bt_vtest_{name}_") as td:
+            root = Path(td)
+            _build_v09_fixture(root)
+            mutate_fn(root)
+            got = verify_all(
+                root=root,
+                results_dir=Path("results/round_3"),
+                cross_vendor_dir=Path("results/round_3/cross_vendor"),
+                freeze_dir=Path("results/freeze"),
+                real_papers_dir=Path("results/real_papers"),
+                real_papers_40_dir=Path("results/real_papers_40"),
+                benchmarks_real40_dir=Path("benchmarks_real40"),
+                v08_dir=Path("results/v08"),
+                benchmarks_real12_blind_dir=Path("benchmarks_real12_blind"),
+                v09_dir=Path("results/v09"),
+                benchmarks_real12_r5_dir=Path("benchmarks_real12_r5"),
+                report_path=Path("docs/reports/round3-report.html"),
+            )
+            ids = {f.check_id for f in got}
+            if expected_id not in ids:
+                print(f"SELF_TEST_FAIL [{name}]: expected {expected_id!r}, got {sorted(ids)}")
+                return 1
+            refused += 1
+
     total_muts = (
-        len(mutations) + 1 + len(freeze_mutations) + len(real40_mutations) + len(v08_mutations)
+        len(mutations)
+        + 1
+        + len(freeze_mutations)
+        + len(real40_mutations)
+        + len(v08_mutations)
+        + len(v09_mutations)
     )
     print(f"SELF_TEST_OK refused={refused}/{total_muts} escapes=0")
     return 0
@@ -5571,7 +7725,7 @@ def run_self_test() -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="BlindTrial deliverable verifier gate.")
-    parser.add_argument("--self-test", action="store_true", help="Run 56-mutation self-test suite.")
+    parser.add_argument("--self-test", action="store_true", help="Run 66-mutation self-test suite.")
     parser.add_argument(
         "--results-dir",
         type=Path,
@@ -5621,6 +7775,18 @@ def main(argv: list[str] | None = None) -> int:
         help="Optional path to benchmarks_real12_blind provenance/disjointness dir.",
     )
     parser.add_argument(
+        "--v09-dir",
+        type=Path,
+        default=None,
+        help="Optional path to v0.9.0 results dir (building_6, real12_r5, real12_blind, real40).",
+    )
+    parser.add_argument(
+        "--benchmarks-real12-r5-dir",
+        type=Path,
+        default=None,
+        help="Optional path to benchmarks_real12_r5 provenance/disjointness/giveaway dir.",
+    )
+    parser.add_argument(
         "--report-html",
         type=Path,
         default=None,
@@ -5639,6 +7805,8 @@ def main(argv: list[str] | None = None) -> int:
         benchmarks_real40_dir=args.benchmarks_real40_dir,
         v08_dir=args.v08_dir,
         benchmarks_real12_blind_dir=args.benchmarks_real12_blind_dir,
+        v09_dir=args.v09_dir,
+        benchmarks_real12_r5_dir=args.benchmarks_real12_r5_dir,
         report_path=args.report_html,
     )
     if findings:

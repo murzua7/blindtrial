@@ -24,15 +24,15 @@ jobs:
         run: ruff check src tests tools
 
       - name: Strict type check with mypy
-        run: mypy --strict src tests tools/build_real12_blind.py tools/run_real12_blind.py tools/analyze_v08.py
+        run: mypy --strict src tests tools/build_real12_blind.py tools/run_real12_blind.py tools/build_real12_r5.py tools/run_real12_r5.py tools/analyze_v08.py tools/analyze_v09.py
 
       - name: Run unit, custody, and Hypothesis property tests
         run: pytest -q tests
 
-      - name: Self-test deliverable verifier (56 planted mutations)
+      - name: Self-test deliverable verifier (66 planted mutations)
         run: python tools/verify_blindtrial_deliverables.py --self-test
 
-      - name: Verify live Round 3, Freeze, Real-Papers-8, Real-Papers-40, and v0.8.0 deliverables
+      - name: Verify live Round 3, Freeze, Real-Papers-8, Real-Papers-40, v0.8.0, and v0.9.0 deliverables
         run: >
           python tools/verify_blindtrial_deliverables.py
           --results-dir results/round_3
@@ -43,4 +43,6 @@ jobs:
           --benchmarks-real40-dir benchmarks_real40
           --v08-dir results/v08
           --benchmarks-real12-blind-dir benchmarks_real12_blind
-          --report-html docs/reports/2026-12-14-blindtrial-v0.8.0-report.html
+          --v09-dir results/v09
+          --benchmarks-real12-r5-dir benchmarks_real12_r5
+          --report-html docs/reports/2026-12-15-blindtrial-v0.9.0-report.html

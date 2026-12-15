@@ -1,0 +1,120 @@
+{
+  "arms": {
+    "H02_differential": {
+      "cohens_kappa": 0.0,
+      "cohens_kappa_valid_only": 0.0,
+      "joint_kills": 8,
+      "observed_agreement": 0.6667,
+      "only_vendor_a": [],
+      "only_vendor_b": [
+        "ba01_openevolve_psd",
+        "ba03_llm4ad_circle_lp",
+        "bh01_guo_ece",
+        "bh02_agarwal_rliable"
+      ],
+      "shared_misses": [],
+      "total_faults": 12,
+      "union_kills": 12,
+      "valid_fault_count": 12,
+      "vendor_a_error_count": 0,
+      "vendor_a_error_faults": [],
+      "vendor_a_kills": 8,
+      "vendor_b_error_count": 0,
+      "vendor_b_error_faults": [],
+      "vendor_b_kills": 12
+    },
+    "H03_probes": {
+      "cohens_kappa": 1.0,
+      "cohens_kappa_valid_only": 1.0,
+      "joint_kills": 5,
+      "observed_agreement": 1.0,
+      "only_vendor_a": [],
+      "only_vendor_b": [],
+      "shared_misses": [
+        "ba03_llm4ad_circle_lp",
+        "ba05_codeevolve_bponline",
+        "ba06_thetaevolve_c2",
+        "bh02_agarwal_rliable",
+        "bh04_labbe_kalman",
+        "bh05_karpathy_micrograd",
+        "bh06_deepmind_optax_huber"
+      ],
+      "total_faults": 12,
+      "union_kills": 5,
+      "valid_fault_count": 12,
+      "vendor_a_error_count": 0,
+      "vendor_a_error_faults": [],
+      "vendor_a_kills": 5,
+      "vendor_b_error_count": 0,
+      "vendor_b_error_faults": [],
+      "vendor_b_kills": 5
+    },
+    "H08_blackbox_hunter": {
+      "cohens_kappa": 0.0,
+      "cohens_kappa_valid_only": 0.0,
+      "joint_kills": 11,
+      "observed_agreement": 0.9167,
+      "only_vendor_a": [],
+      "only_vendor_b": [
+        "ba03_llm4ad_circle_lp"
+      ],
+      "shared_misses": [],
+      "total_faults": 12,
+      "union_kills": 12,
+      "valid_fault_count": 12,
+      "vendor_a_error_count": 0,
+      "vendor_a_error_faults": [],
+      "vendor_a_kills": 11,
+      "vendor_b_error_count": 0,
+      "vendor_b_error_faults": [],
+      "vendor_b_kills": 12
+    },
+    "H08_confirm_H10": {
+      "cohens_kappa": 0.625,
+      "cohens_kappa_valid_only": 1.0,
+      "joint_kills": 10,
+      "observed_agreement": 0.9167,
+      "only_vendor_a": [],
+      "only_vendor_b": [
+        "ba01_openevolve_psd"
+      ],
+      "shared_misses": [
+        "ba02_openevolve_fftconv"
+      ],
+      "total_faults": 12,
+      "union_kills": 11,
+      "valid_fault_count": 11,
+      "vendor_a_error_count": 2,
+      "vendor_a_error_faults": [
+        "ba01_openevolve_psd"
+      ],
+      "vendor_a_kills": 10,
+      "vendor_b_error_count": 0,
+      "vendor_b_error_faults": [],
+      "vendor_b_kills": 11
+    },
+    "H10_whitebox_hunter": {
+      "cohens_kappa": 0.0,
+      "cohens_kappa_valid_only": 0.0,
+      "joint_kills": 11,
+      "observed_agreement": 0.9167,
+      "only_vendor_a": [],
+      "only_vendor_b": [
+        "ba03_llm4ad_circle_lp"
+      ],
+      "shared_misses": [],
+      "total_faults": 12,
+      "union_kills": 12,
+      "valid_fault_count": 12,
+      "vendor_a_error_count": 0,
+      "vendor_a_error_faults": [],
+      "vendor_a_kills": 11,
+      "vendor_b_error_count": 0,
+      "vendor_b_error_faults": [],
+      "vendor_b_kills": 12
+    }
+  },
+  "bank_name": "real_papers_12_blind",
+  "vendor_a": "cli:codex:cli:codex-default",
+  "vendor_b": "cli:agy:gemini-4-hydrogen-low"
+}

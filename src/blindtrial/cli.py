@@ -67,34 +67,44 @@ def check_look_budget(
     tag: str = "sighted",
     allow_post_edit_blind: bool = False,
 ) -> None:
-    """Enforce RMI checking look-budget caps and blind/sighted tag discipline before compute."""
-    if bank_name != "checking_18":
+    """Enforce RMI look-budget caps, sealed single-shot lock, and blind/sighted tag discipline."""
+    bank_key = bank_name.strip().lower()
+    if bank_key == "building_6":
         return
     clean_look_id = look_id.strip()
-    if not clean_look_id:
+    if bank_key == "checking_18" and not clean_look_id:
         raise ValueError(
             "Checking bank runs with --enforce-look-budget require non-empty --look-id"
         )
     if not ledger_path.is_file():
-        raise ValueError(f"Look ledger not found at {ledger_path}")
+        if bank_key == "checking_18":
+            raise ValueError(f"Look ledger not found at {ledger_path}")
+        return
     with ledger_path.open("r", encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh, delimiter="\t"))
     existing_ids = {str(r.get("look_id", "")).strip() for r in rows}
-    if clean_look_id in existing_ids:
+    if clean_look_id and clean_look_id in existing_ids:
         raise ValueError(f"Duplicate look_id {clean_look_id!r} already recorded in {ledger_path}")
-    chk_rows = [r for r in rows if str(r.get("bank", "")).strip().lower() == "checking_18"]
-    if len(chk_rows) >= MAX_CHECKING_LOOKS_TOTAL:
+    bank_rows = [r for r in rows if str(r.get("bank", "")).strip().lower() == bank_key]
+    if bank_key == "sealed_12" and bank_rows:
         raise ValueError(
-            f"Total checking look cap ({MAX_CHECKING_LOOKS_TOTAL}) reached ({len(chk_rows)} spent)"
+            f"Refusing repeat look on single-shot locked bank 'sealed_12' "
+            f"({len(bank_rows)} prior look(s) already recorded in {ledger_path})"
         )
-    if tag.strip().lower() == "blind" and len(chk_rows) >= 1 and not allow_post_edit_blind:
+    if bank_key == "checking_18":
+        if len(bank_rows) >= MAX_CHECKING_LOOKS_TOTAL:
+            raise ValueError(
+                f"Total checking look cap ({MAX_CHECKING_LOOKS_TOTAL}) reached "
+                f"({len(bank_rows)} spent)"
+            )
+    if tag.strip().lower() == "blind" and len(bank_rows) >= 1 and not allow_post_edit_blind:
         raise ValueError(
-            f"Refusing --tag blind after {len(chk_rows)} prior checking_18 look(s) in "
+            f"Refusing --tag blind after {len(bank_rows)} prior {bank_name} look(s) in "
             f"{ledger_path}; pass --tag sighted (or explicit --allow-post-edit-blind)"
         )
-    if round_name.strip():
+    if bank_key == "checking_18" and round_name.strip():
         rnd_cnt = sum(
-            1 for r in chk_rows if str(r.get("round", "")).strip() == round_name.strip()
+            1 for r in bank_rows if str(r.get("round", "")).strip() == round_name.strip()
         )
         if rnd_cnt >= MAX_CHECKING_LOOKS_PER_ROUND:
             raise ValueError(

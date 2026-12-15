@@ -1,0 +1,1236 @@
+{
+  "matched_4arm_wall_real40_v08_vs_v09": {
+    "codex": {
+      "delta_pct": -16.3,
+      "v08_matched_4arm_wall_s": 2539.12,
+      "v08_total_5arm_wall_s": 3517.96,
+      "v09_matched_4arm_wall_s": 2125.38,
+      "v09_total_4arm_wall_s": 2201.87
+    },
+    "gemini4": {
+      "delta_pct": -6.0,
+      "v08_matched_4arm_wall_s": 2387.92,
+      "v08_total_5arm_wall_s": 3407.62,
+      "v09_matched_4arm_wall_s": 2244.4,
+      "v09_total_4arm_wall_s": 2311.21
+    }
+  },
+  "package_version": "0.9.0",
+  "stratum_all_64_v09_mixed_disclosure": {
+    "banks_included": [
+      "real_papers_12_r5",
+      "real_papers_12_blind_v09",
+      "real_papers_40_v09"
+    ],
+    "cross_vendor_unions": {
+      "H02_differential": {
+        "clean_disc_union": 57,
+        "clean_disc_union_ci95": [
+          93.7,
+          100.0
+        ],
+        "disc_union": 58,
+        "disc_union_ci95": [
+          80.7,
+          96.5
+        ],
+        "disc_union_pct": 90.6,
+        "raw_union": 63,
+        "raw_union_ci95": [
+          91.6,
+          100.0
+        ],
+        "raw_union_pct": 98.4
+      },
+      "H03_probes": {
+        "clean_disc_union": 21,
+        "clean_disc_union_ci95": [
+          24.4,
+          50.7
+        ],
+        "disc_union": 21,
+        "disc_union_ci95": [
+          21.6,
+          45.7
+        ],
+        "disc_union_pct": 32.8,
+        "raw_union": 23,
+        "raw_union_ci95": [
+          24.3,
+          48.9
+        ],
+        "raw_union_pct": 35.9
+      },
+      "H08_confirm_H10": {
+        "clean_disc_union": 56,
+        "clean_disc_union_ci95": [
+          90.6,
+          100.0
+        ],
+        "disc_union": 59,
+        "disc_union_ci95": [
+          82.7,
+          97.4
+        ],
+        "disc_union_pct": 92.2,
+        "raw_union": 64,
+        "raw_union_ci95": [
+          94.4,
+          100.0
+        ],
+        "raw_union_pct": 100.0
+      },
+      "H10_whitebox_hunter": {
+        "clean_disc_union": 57,
+        "clean_disc_union_ci95": [
+          93.7,
+          100.0
+        ],
+        "disc_union": 61,
+        "disc_union_ci95": [
+          86.9,
+          99.0
+        ],
+        "disc_union_pct": 95.3,
+        "raw_union": 64,
+        "raw_union_ci95": [
+          94.4,
+          100.0
+        ],
+        "raw_union_pct": 100.0
+      }
+    },
+    "stratum": "all_64_v09_mixed (12 blind + 52 sighted; disclosed stratified)",
+    "total_clean": 57,
+    "total_papers": 64,
+    "total_pipelines": 128,
+    "vendors": {
+      "codex": {
+        "H02_differential": {
+          "clean_errors": 0,
+          "clean_fp": 2,
+          "clean_fp_ci95": [
+            0.4,
+            12.1
+          ],
+          "clean_fp_pct": 3.5,
+          "clean_fp_runnable_ci95": [
+            0.4,
+            12.1
+          ],
+          "clean_fp_runnable_pct": 3.5,
+          "clean_planted_disc": 35,
+          "clean_planted_disc_ci95": [
+            47.6,
+            74.0
+          ],
+          "clean_runnable": 57,
+          "error_count": 1,
+          "planted_disc": 35,
+          "planted_disc_ci95": [
+            41.7,
+            67.2
+          ],
+          "planted_disc_pct": 54.7,
+          "planted_raw": 41,
+          "planted_raw_ci95": [
+            51.1,
+            75.7
+          ],
+          "planted_raw_pct": 64.1,
+          "total_clean": 57,
+          "total_papers": 64
+        },
+        "H03_probes": {
+          "clean_errors": 0,
+          "clean_fp": 0,
+          "clean_fp_ci95": [
+            0.0,
+            6.3
+          ],
+          "clean_fp_pct": 0.0,
+          "clean_fp_runnable_ci95": [
+            0.0,
+            6.3
+          ],
+          "clean_fp_runnable_pct": 0.0,
+          "clean_planted_disc": 21,
+          "clean_planted_disc_ci95": [
+            24.4,
+            50.7
+          ],
+          "clean_runnable": 57,
+          "error_count": 0,
+          "planted_disc": 21,
+          "planted_disc_ci95": [
+            21.6,
+            45.7
+          ],
+          "planted_disc_pct": 32.8,
+          "planted_raw": 23,
+          "planted_raw_ci95": [
+            24.3,
+            48.9
+          ],
+          "planted_raw_pct": 35.9,
+          "total_clean": 57,
+          "total_papers": 64
+        },
+        "H08_confirm_H10": {
+          "clean_errors": 1,
+          "clean_fp": 7,
+          "clean_fp_ci95": [
+            5.1,
+            23.7
+          ],
+          "clean_fp_pct": 12.3,
+          "clean_fp_runnable_ci95": [
+            5.2,
+            24.1
+          ],
+          "clean_fp_runnable_pct": 12.5,
+          "clean_planted_disc": 51,
+          "clean_planted_disc_ci95": [
+            78.5,
+            96.0
+          ],
+          "clean_runnable": 56,
+          "error_count": 2,
+          "planted_disc": 54,
+          "planted_disc_ci95": [
+            73.1,
+            92.2
+          ],
+          "planted_disc_pct": 84.4,
+          "planted_raw": 61,
+          "planted_raw_ci95": [
+            86.9,
+            99.0
+          ],
+          "planted_raw_pct": 95.3,
+          "total_clean": 57,
+          "total_papers": 64
+        },
+        "H10_whitebox_hunter": {
+          "clean_errors": 0,
+          "clean_fp": 6,
+          "clean_fp_ci95": [
+            4.0,
+            21.5
+          ],
+          "clean_fp_pct": 10.5,
+          "clean_fp_runnable_ci95": [
+            4.0,
+            21.5
+          ],
+          "clean_fp_runnable_pct": 10.5,
+          "clean_planted_disc": 53,
+          "clean_planted_disc_ci95": [
+            83.0,
+            98.1
+          ],
+          "clean_runnable": 57,
+          "error_count": 0,
+          "planted_disc": 56,
+          "planted_disc_ci95": [
+            76.8,
+            94.4
+          ],
+          "planted_disc_pct": 87.5,
+          "planted_raw": 63,
+          "planted_raw_ci95": [
+            91.6,
+            100.0
+          ],
+          "planted_raw_pct": 98.4,
+          "total_clean": 57,
+          "total_papers": 64
+        }
+      },
+      "gemini4": {
+        "H02_differential": {
+          "clean_errors": 1,
+          "clean_fp": 3,
+          "clean_fp_ci95": [
+            1.1,
+            14.6
+          ],
+          "clean_fp_pct": 5.3,
+          "clean_fp_runnable_ci95": [
+            1.1,
+            14.9
+          ],
+          "clean_fp_runnable_pct": 5.4,
+          "clean_planted_disc": 57,
+          "clean_planted_disc_ci95": [
+            93.7,
+            100.0
+          ],
+          "clean_runnable": 56,
+          "error_count": 1,
+          "planted_disc": 58,
+          "planted_disc_ci95": [
+            80.7,
+            96.5
+          ],
+          "planted_disc_pct": 90.6,
+          "planted_raw": 63,
+          "planted_raw_ci95": [
+            91.6,
+            100.0
+          ],
+          "planted_raw_pct": 98.4,
+          "total_clean": 57,
+          "total_papers": 64
+        },
+        "H03_probes": {
+          "clean_errors": 0,
+          "clean_fp": 0,
+          "clean_fp_ci95": [
+            0.0,
+            6.3
+          ],
+          "clean_fp_pct": 0.0,
+          "clean_fp_runnable_ci95": [
+            0.0,
+            6.3
+          ],
+          "clean_fp_runnable_pct": 0.0,
+          "clean_planted_disc": 21,
+          "clean_planted_disc_ci95": [
+            24.4,
+            50.7
+          ],
+          "clean_runnable": 57,
+          "error_count": 0,
+          "planted_disc": 21,
+          "planted_disc_ci95": [
+            21.6,
+            45.7
+          ],
+          "planted_disc_pct": 32.8,
+          "planted_raw": 23,
+          "planted_raw_ci95": [
+            24.3,
+            48.9
+          ],
+          "planted_raw_pct": 35.9,
+          "total_clean": 57,
+          "total_papers": 64
+        },
+        "H08_confirm_H10": {
+          "clean_errors": 1,
+          "clean_fp": 1,
+          "clean_fp_ci95": [
+            0.0,
+            9.4
+          ],
+          "clean_fp_pct": 1.8,
+          "clean_fp_runnable_ci95": [
+            0.0,
+            9.6
+          ],
+          "clean_fp_runnable_pct": 1.8,
+          "clean_planted_disc": 54,
+          "clean_planted_disc_ci95": [
+            85.4,
+            98.9
+          ],
+          "clean_runnable": 56,
+          "error_count": 2,
+          "planted_disc": 56,
+          "planted_disc_ci95": [
+            76.8,
+            94.4
+          ],
+          "planted_disc_pct": 87.5,
+          "planted_raw": 62,
+          "planted_raw_ci95": [
+            89.2,
+            99.6
+          ],
+          "planted_raw_pct": 96.9,
+          "total_clean": 57,
+          "total_papers": 64
+        },
+        "H10_whitebox_hunter": {
+          "clean_errors": 2,
+          "clean_fp": 1,
+          "clean_fp_ci95": [
+            0.0,
+            9.4
+          ],
+          "clean_fp_pct": 1.8,
+          "clean_fp_runnable_ci95": [
+            0.0,
+            9.7
+          ],
+          "clean_fp_runnable_pct": 1.8,
+          "clean_planted_disc": 54,
+          "clean_planted_disc_ci95": [
+            85.4,
+            98.9
+          ],
+          "clean_runnable": 55,
+          "error_count": 5,
+          "planted_disc": 57,
+          "planted_disc_ci95": [
+            78.8,
+            95.5
+          ],
+          "planted_disc_pct": 89.1,
+          "planted_raw": 62,
+          "planted_raw_ci95": [
+            89.2,
+            99.6
+          ],
+          "planted_raw_pct": 96.9,
+          "total_clean": 57,
+          "total_papers": 64
+        }
+      }
+    }
+  },
+  "stratum_blind_24_unseen": {
+    "banks_included": [
+      "real_papers_12_blind",
+      "real_papers_12_r5"
+    ],
+    "cross_vendor_unions": {
+      "H02_differential": {
+        "clean_disc_union": 23,
+        "clean_disc_union_ci95": [
+          85.2,
+          100.0
+        ],
+        "disc_union": 24,
+        "disc_union_ci95": [
+          85.8,
+          100.0
+        ],
+        "disc_union_pct": 100.0,
+        "raw_union": 24,
+        "raw_union_ci95": [
+          85.8,
+          100.0
+        ],
+        "raw_union_pct": 100.0
+      },
+      "H03_probes": {
+        "clean_disc_union": 9,
+        "clean_disc_union_ci95": [
+          19.7,
+          61.5
+        ],
+        "disc_union": 9,
+        "disc_union_ci95": [
+          18.8,
+          59.4
+        ],
+        "disc_union_pct": 37.5,
+        "raw_union": 9,
+        "raw_union_ci95": [
+          18.8,
+          59.4
+        ],
+        "raw_union_pct": 37.5
+      },
+      "H08_blackbox_hunter": {
+        "clean_disc_union": 23,
+        "clean_disc_union_ci95": [
+          85.2,
+          100.0
+        ],
+        "disc_union": 24,
+        "disc_union_ci95": [
+          85.8,
+          100.0
+        ],
+        "disc_union_pct": 100.0,
+        "raw_union": 24,
+        "raw_union_ci95": [
+          85.8,
+          100.0
+        ],
+        "raw_union_pct": 100.0
+      },
+      "H08_confirm_H10": {
+        "clean_disc_union": 23,
+        "clean_disc_union_ci95": [
+          85.2,
+          100.0
+        ],
+        "disc_union": 23,
+        "disc_union_ci95": [
+          78.9,
+          99.9
+        ],
+        "disc_union_pct": 95.8,
+        "raw_union": 24,
+        "raw_union_ci95": [
+          85.8,
+          100.0
+        ],
+        "raw_union_pct": 100.0
+      },
+      "H10_whitebox_hunter": {
+        "clean_disc_union": 22,
+        "clean_disc_union_ci95": [
+          78.1,
+          99.9
+        ],
+        "disc_union": 23,
+        "disc_union_ci95": [
+          78.9,
+          99.9
+        ],
+        "disc_union_pct": 95.8,
+        "raw_union": 23,
+        "raw_union_ci95": [
+          78.9,
+          99.9
+        ],
+        "raw_union_pct": 95.8
+      }
+    },
+    "stratum": "blind_24_unseen (real12_blind@v0.8.0 + real12_r5@v0.9.0)",
+    "total_clean": 23,
+    "total_papers": 24,
+    "total_pipelines": 48,
+    "vendors": {
+      "codex": {
+        "H02_differential": {
+          "clean_errors": 3,
+          "clean_fp": 1,
+          "clean_fp_ci95": [
+            0.1,
+            21.9
+          ],
+          "clean_fp_pct": 4.3,
+          "clean_fp_runnable_ci95": [
+            0.1,
+            24.9
+          ],
+          "clean_fp_runnable_pct": 5.0,
+          "clean_planted_disc": 15,
+          "clean_planted_disc_ci95": [
+            42.7,
+            83.6
+          ],
+          "clean_runnable": 20,
+          "error_count": 7,
+          "planted_disc": 15,
+          "planted_disc_ci95": [
+            40.6,
+            81.2
+          ],
+          "planted_disc_pct": 62.5,
+          "planted_raw": 17,
+          "planted_raw_ci95": [
+            48.9,
+            87.4
+          ],
+          "planted_raw_pct": 70.8,
+          "total_clean": 23,
+          "total_papers": 24
+        },
+        "H03_probes": {
+          "clean_errors": 0,
+          "clean_fp": 0,
+          "clean_fp_ci95": [
+            0.0,
+            14.8
+          ],
+          "clean_fp_pct": 0.0,
+          "clean_fp_runnable_ci95": [
+            0.0,
+            14.8
+          ],
+          "clean_fp_runnable_pct": 0.0,
+          "clean_planted_disc": 9,
+          "clean_planted_disc_ci95": [
+            19.7,
+            61.5
+          ],
+          "clean_runnable": 23,
+          "error_count": 0,
+          "planted_disc": 9,
+          "planted_disc_ci95": [
+            18.8,
+            59.4
+          ],
+          "planted_disc_pct": 37.5,
+          "planted_raw": 9,
+          "planted_raw_ci95": [
+            18.8,
+            59.4
+          ],
+          "planted_raw_pct": 37.5,
+          "total_clean": 23,
+          "total_papers": 24
+        },
+        "H08_blackbox_hunter": {
+          "clean_errors": 0,
+          "clean_fp": 6,
+          "clean_fp_ci95": [
+            10.2,
+            48.4
+          ],
+          "clean_fp_pct": 26.1,
+          "clean_fp_runnable_ci95": [
+            10.2,
+            48.4
+          ],
+          "clean_fp_runnable_pct": 26.1,
+          "clean_planted_disc": 21,
+          "clean_planted_disc_ci95": [
+            72.0,
+            98.9
+          ],
+          "clean_runnable": 23,
+          "error_count": 0,
+          "planted_disc": 22,
+          "planted_disc_ci95": [
+            73.0,
+            99.0
+          ],
+          "planted_disc_pct": 91.7,
+          "planted_raw": 23,
+          "planted_raw_ci95": [
+            78.9,
+            99.9
+          ],
+          "planted_raw_pct": 95.8,
+          "total_clean": 23,
+          "total_papers": 24
+        },
+        "H08_confirm_H10": {
+          "clean_errors": 0,
+          "clean_fp": 0,
+          "clean_fp_ci95": [
+            0.0,
+            14.8
+          ],
+          "clean_fp_pct": 0.0,
+          "clean_fp_runnable_ci95": [
+            0.0,
+            14.8
+          ],
+          "clean_fp_runnable_pct": 0.0,
+          "clean_planted_disc": 21,
+          "clean_planted_disc_ci95": [
+            72.0,
+            98.9
+          ],
+          "clean_runnable": 23,
+          "error_count": 0,
+          "planted_disc": 21,
+          "planted_disc_ci95": [
+            67.6,
+            97.3
+          ],
+          "planted_disc_pct": 87.5,
+          "planted_raw": 22,
+          "planted_raw_ci95": [
+            73.0,
+            99.0
+          ],
+          "planted_raw_pct": 91.7,
+          "total_clean": 23,
+          "total_papers": 24
+        },
+        "H10_whitebox_hunter": {
+          "clean_errors": 0,
+          "clean_fp": 1,
+          "clean_fp_ci95": [
+            0.1,
+            21.9
+          ],
+          "clean_fp_pct": 4.3,
+          "clean_fp_runnable_ci95": [
+            0.1,
+            21.9
+          ],
+          "clean_fp_runnable_pct": 4.3,
+          "clean_planted_disc": 22,
+          "clean_planted_disc_ci95": [
+            78.1,
+            99.9
+          ],
+          "clean_runnable": 23,
+          "error_count": 0,
+          "planted_disc": 23,
+          "planted_disc_ci95": [
+            78.9,
+            99.9
+          ],
+          "planted_disc_pct": 95.8,
+          "planted_raw": 23,
+          "planted_raw_ci95": [
+            78.9,
+            99.9
+          ],
+          "planted_raw_pct": 95.8,
+          "total_clean": 23,
+          "total_papers": 24
+        }
+      },
+      "gemini4": {
+        "H02_differential": {
+          "clean_errors": 0,
+          "clean_fp": 1,
+          "clean_fp_ci95": [
+            0.1,
+            21.9
+          ],
+          "clean_fp_pct": 4.3,
+          "clean_fp_runnable_ci95": [
+            0.1,
+            21.9
+          ],
+          "clean_fp_runnable_pct": 4.3,
+          "clean_planted_disc": 23,
+          "clean_planted_disc_ci95": [
+            85.2,
+            100.0
+          ],
+          "clean_runnable": 23,
+          "error_count": 0,
+          "planted_disc": 24,
+          "planted_disc_ci95": [
+            85.8,
+            100.0
+          ],
+          "planted_disc_pct": 100.0,
+          "planted_raw": 24,
+          "planted_raw_ci95": [
+            85.8,
+            100.0
+          ],
+          "planted_raw_pct": 100.0,
+          "total_clean": 23,
+          "total_papers": 24
+        },
+        "H03_probes": {
+          "clean_errors": 1,
+          "clean_fp": 0,
+          "clean_fp_ci95": [
+            0.0,
+            14.8
+          ],
+          "clean_fp_pct": 0.0,
+          "clean_fp_runnable_ci95": [
+            0.0,
+            15.4
+          ],
+          "clean_fp_runnable_pct": 0.0,
+          "clean_planted_disc": 9,
+          "clean_planted_disc_ci95": [
+            19.7,
+            61.5
+          ],
+          "clean_runnable": 22,
+          "error_count": 1,
+          "planted_disc": 9,
+          "planted_disc_ci95": [
+            18.8,
+            59.4
+          ],
+          "planted_disc_pct": 37.5,
+          "planted_raw": 9,
+          "planted_raw_ci95": [
+            18.8,
+            59.4
+          ],
+          "planted_raw_pct": 37.5,
+          "total_clean": 23,
+          "total_papers": 24
+        },
+        "H08_blackbox_hunter": {
+          "clean_errors": 0,
+          "clean_fp": 2,
+          "clean_fp_ci95": [
+            1.1,
+            28.0
+          ],
+          "clean_fp_pct": 8.7,
+          "clean_fp_runnable_ci95": [
+            1.1,
+            28.0
+          ],
+          "clean_fp_runnable_pct": 8.7,
+          "clean_planted_disc": 23,
+          "clean_planted_disc_ci95": [
+            85.2,
+            100.0
+          ],
+          "clean_runnable": 23,
+          "error_count": 0,
+          "planted_disc": 23,
+          "planted_disc_ci95": [
+            78.9,
+            99.9
+          ],
+          "planted_disc_pct": 95.8,
+          "planted_raw": 24,
+          "planted_raw_ci95": [
+            85.8,
+            100.0
+          ],
+          "planted_raw_pct": 100.0,
+          "total_clean": 23,
+          "total_papers": 24
+        },
+        "H08_confirm_H10": {
+          "clean_errors": 1,
+          "clean_fp": 0,
+          "clean_fp_ci95": [
+            0.0,
+            14.8
+          ],
+          "clean_fp_pct": 0.0,
+          "clean_fp_runnable_ci95": [
+            0.0,
+            15.4
+          ],
+          "clean_fp_runnable_pct": 0.0,
+          "clean_planted_disc": 21,
+          "clean_planted_disc_ci95": [
+            72.0,
+            98.9
+          ],
+          "clean_runnable": 22,
+          "error_count": 2,
+          "planted_disc": 21,
+          "planted_disc_ci95": [
+            67.6,
+            97.3
+          ],
+          "planted_disc_pct": 87.5,
+          "planted_raw": 22,
+          "planted_raw_ci95": [
+            73.0,
+            99.0
+          ],
+          "planted_raw_pct": 91.7,
+          "total_clean": 23,
+          "total_papers": 24
+        },
+        "H10_whitebox_hunter": {
+          "clean_errors": 2,
+          "clean_fp": 1,
+          "clean_fp_ci95": [
+            0.1,
+            21.9
+          ],
+          "clean_fp_pct": 4.3,
+          "clean_fp_runnable_ci95": [
+            0.1,
+            23.8
+          ],
+          "clean_fp_runnable_pct": 4.8,
+          "clean_planted_disc": 20,
+          "clean_planted_disc_ci95": [
+            66.4,
+            97.2
+          ],
+          "clean_runnable": 21,
+          "error_count": 5,
+          "planted_disc": 21,
+          "planted_disc_ci95": [
+            67.6,
+            97.3
+          ],
+          "planted_disc_pct": 87.5,
+          "planted_raw": 21,
+          "planted_raw_ci95": [
+            67.6,
+            97.3
+          ],
+          "planted_raw_pct": 87.5,
+          "total_clean": 23,
+          "total_papers": 24
+        }
+      }
+    }
+  },
+  "stratum_sighted_52_v09": {
+    "banks_included": [
+      "real_papers_12_blind_v09",
+      "real_papers_40_v09"
+    ],
+    "cross_vendor_unions": {
+      "H02_differential": {
+        "clean_disc_union": 45,
+        "clean_disc_union_ci95": [
+          92.1,
+          100.0
+        ],
+        "disc_union": 46,
+        "disc_union_ci95": [
+          76.6,
+          95.6
+        ],
+        "disc_union_pct": 88.5,
+        "raw_union": 51,
+        "raw_union_ci95": [
+          89.7,
+          100.0
+        ],
+        "raw_union_pct": 98.1
+      },
+      "H03_probes": {
+        "clean_disc_union": 14,
+        "clean_disc_union_ci95": [
+          18.2,
+          46.6
+        ],
+        "disc_union": 14,
+        "disc_union_ci95": [
+          15.6,
+          41.0
+        ],
+        "disc_union_pct": 26.9,
+        "raw_union": 16,
+        "raw_union_ci95": [
+          18.7,
+          45.1
+        ],
+        "raw_union_pct": 30.8
+      },
+      "H08_confirm_H10": {
+        "clean_disc_union": 44,
+        "clean_disc_union_ci95": [
+          88.2,
+          99.9
+        ],
+        "disc_union": 47,
+        "disc_union_ci95": [
+          79.0,
+          96.8
+        ],
+        "disc_union_pct": 90.4,
+        "raw_union": 52,
+        "raw_union_ci95": [
+          93.2,
+          100.0
+        ],
+        "raw_union_pct": 100.0
+      },
+      "H10_whitebox_hunter": {
+        "clean_disc_union": 45,
+        "clean_disc_union_ci95": [
+          92.1,
+          100.0
+        ],
+        "disc_union": 49,
+        "disc_union_ci95": [
+          84.1,
+          98.8
+        ],
+        "disc_union_pct": 94.2,
+        "raw_union": 52,
+        "raw_union_ci95": [
+          93.2,
+          100.0
+        ],
+        "raw_union_pct": 100.0
+      }
+    },
+    "stratum": "sighted_52_v09 (real12_blind_v09 + real40_v09)",
+    "total_clean": 45,
+    "total_papers": 52,
+    "total_pipelines": 104,
+    "vendors": {
+      "codex": {
+        "H02_differential": {
+          "clean_errors": 0,
+          "clean_fp": 2,
+          "clean_fp_ci95": [
+            0.5,
+            15.1
+          ],
+          "clean_fp_pct": 4.4,
+          "clean_fp_runnable_ci95": [
+            0.5,
+            15.1
+          ],
+          "clean_fp_runnable_pct": 4.4,
+          "clean_planted_disc": 26,
+          "clean_planted_disc_ci95": [
+            42.2,
+            72.3
+          ],
+          "clean_runnable": 45,
+          "error_count": 1,
+          "planted_disc": 26,
+          "planted_disc_ci95": [
+            35.8,
+            64.2
+          ],
+          "planted_disc_pct": 50.0,
+          "planted_raw": 31,
+          "planted_raw_ci95": [
+            45.1,
+            73.0
+          ],
+          "planted_raw_pct": 59.6,
+          "total_clean": 45,
+          "total_papers": 52
+        },
+        "H03_probes": {
+          "clean_errors": 0,
+          "clean_fp": 0,
+          "clean_fp_ci95": [
+            0.0,
+            7.9
+          ],
+          "clean_fp_pct": 0.0,
+          "clean_fp_runnable_ci95": [
+            0.0,
+            7.9
+          ],
+          "clean_fp_runnable_pct": 0.0,
+          "clean_planted_disc": 14,
+          "clean_planted_disc_ci95": [
+            18.2,
+            46.6
+          ],
+          "clean_runnable": 45,
+          "error_count": 0,
+          "planted_disc": 14,
+          "planted_disc_ci95": [
+            15.6,
+            41.0
+          ],
+          "planted_disc_pct": 26.9,
+          "planted_raw": 16,
+          "planted_raw_ci95": [
+            18.7,
+            45.1
+          ],
+          "planted_raw_pct": 30.8,
+          "total_clean": 45,
+          "total_papers": 52
+        },
+        "H08_confirm_H10": {
+          "clean_errors": 1,
+          "clean_fp": 7,
+          "clean_fp_ci95": [
+            6.5,
+            29.5
+          ],
+          "clean_fp_pct": 15.6,
+          "clean_fp_runnable_ci95": [
+            6.6,
+            30.1
+          ],
+          "clean_fp_runnable_pct": 15.9,
+          "clean_planted_disc": 39,
+          "clean_planted_disc_ci95": [
+            73.2,
+            94.9
+          ],
+          "clean_runnable": 44,
+          "error_count": 2,
+          "planted_disc": 42,
+          "planted_disc_ci95": [
+            67.5,
+            90.4
+          ],
+          "planted_disc_pct": 80.8,
+          "planted_raw": 49,
+          "planted_raw_ci95": [
+            84.1,
+            98.8
+          ],
+          "planted_raw_pct": 94.2,
+          "total_clean": 45,
+          "total_papers": 52
+        },
+        "H10_whitebox_hunter": {
+          "clean_errors": 0,
+          "clean_fp": 5,
+          "clean_fp_ci95": [
+            3.7,
+            24.1
+          ],
+          "clean_fp_pct": 11.1,
+          "clean_fp_runnable_ci95": [
+            3.7,
+            24.1
+          ],
+          "clean_fp_runnable_pct": 11.1,
+          "clean_planted_disc": 41,
+          "clean_planted_disc_ci95": [
+            78.8,
+            97.5
+          ],
+          "clean_runnable": 45,
+          "error_count": 0,
+          "planted_disc": 44,
+          "planted_disc_ci95": [
+            71.9,
+            93.1
+          ],
+          "planted_disc_pct": 84.6,
+          "planted_raw": 51,
+          "planted_raw_ci95": [
+            89.7,
+            100.0
+          ],
+          "planted_raw_pct": 98.1,
+          "total_clean": 45,
+          "total_papers": 52
+        }
+      },
+      "gemini4": {
+        "H02_differential": {
+          "clean_errors": 1,
+          "clean_fp": 2,
+          "clean_fp_ci95": [
+            0.5,
+            15.1
+          ],
+          "clean_fp_pct": 4.4,
+          "clean_fp_runnable_ci95": [
+            0.6,
+            15.5
+          ],
+          "clean_fp_runnable_pct": 4.5,
+          "clean_planted_disc": 45,
+          "clean_planted_disc_ci95": [
+            92.1,
+            100.0
+          ],
+          "clean_runnable": 44,
+          "error_count": 1,
+          "planted_disc": 46,
+          "planted_disc_ci95": [
+            76.6,
+            95.6
+          ],
+          "planted_disc_pct": 88.5,
+          "planted_raw": 51,
+          "planted_raw_ci95": [
+            89.7,
+            100.0
+          ],
+          "planted_raw_pct": 98.1,
+          "total_clean": 45,
+          "total_papers": 52
+        },
+        "H03_probes": {
+          "clean_errors": 0,
+          "clean_fp": 0,
+          "clean_fp_ci95": [
+            0.0,
+            7.9
+          ],
+          "clean_fp_pct": 0.0,
+          "clean_fp_runnable_ci95": [
+            0.0,
+            7.9
+          ],
+          "clean_fp_runnable_pct": 0.0,
+          "clean_planted_disc": 14,
+          "clean_planted_disc_ci95": [
+            18.2,
+            46.6
+          ],
+          "clean_runnable": 45,
+          "error_count": 0,
+          "planted_disc": 14,
+          "planted_disc_ci95": [
+            15.6,
+            41.0
+          ],
+          "planted_disc_pct": 26.9,
+          "planted_raw": 16,
+          "planted_raw_ci95": [
+            18.7,
+            45.1
+          ],
+          "planted_raw_pct": 30.8,
+          "total_clean": 45,
+          "total_papers": 52
+        },
+        "H08_confirm_H10": {
+          "clean_errors": 0,
+          "clean_fp": 1,
+          "clean_fp_ci95": [
+            0.1,
+            11.8
+          ],
+          "clean_fp_pct": 2.2,
+          "clean_fp_runnable_ci95": [
+            0.1,
+            11.8
+          ],
+          "clean_fp_runnable_pct": 2.2,
+          "clean_planted_disc": 44,
+          "clean_planted_disc_ci95": [
+            88.2,
+            99.9
+          ],
+          "clean_runnable": 45,
+          "error_count": 0,
+          "planted_disc": 46,
+          "planted_disc_ci95": [
+            76.6,
+            95.6
+          ],
+          "planted_disc_pct": 88.5,
+          "planted_raw": 52,
+          "planted_raw_ci95": [
+            93.2,
+            100.0
+          ],
+          "planted_raw_pct": 100.0,
+          "total_clean": 45,
+          "total_papers": 52
+        },
+        "H10_whitebox_hunter": {
+          "clean_errors": 0,
+          "clean_fp": 0,
+          "clean_fp_ci95": [
+            0.0,
+            7.9
+          ],
+          "clean_fp_pct": 0.0,
+          "clean_fp_runnable_ci95": [
+            0.0,
+            7.9
+          ],
+          "clean_fp_runnable_pct": 0.0,
+          "clean_planted_disc": 44,
+          "clean_planted_disc_ci95": [
+            88.2,
+            99.9
+          ],
+          "clean_runnable": 45,
+          "error_count": 1,
+          "planted_disc": 47,
+          "planted_disc_ci95": [
+            79.0,
+            96.8
+          ],
+          "planted_disc_pct": 90.4,
+          "planted_raw": 52,
+          "planted_raw_ci95": [
+            93.2,
+            100.0
+          ],
+          "planted_raw_pct": 100.0,
+          "total_clean": 45,
+          "total_papers": 52
+        }
+      }
+    }
+  },
+  "strict_stratification_note": "Blind and sighted banks are NEVER mixed into one headline. Stratum 1 pools strictly first-pass blind holdouts (real_papers_12_blind at v0.8.0 + real_papers_12_r5 at v0.9.0 = 24 unseen papers, 23 clean). Stratum 2 pools v0.9.0 sighted re-runs (real_papers_12_blind_v09 [12 clean after bh02 contract fix] + real_papers_40_v09 [33 clean] = 52 papers, 45 clean). Stratum 3 reports the full 64-paper v0.9.0 cross-bank inventory explicitly tagged as mixed (12 blind + 52 sighted, 57 clean) for transparency only.",
+  "total_benchmarks_incl_synthetic": 164,
+  "total_real_papers": 64,
+  "total_real_pipelines": 128,
+  "total_v09_opaque_bwrap_receipts": 535
+}

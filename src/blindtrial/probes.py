@@ -924,8 +924,9 @@ def build_real_paper_probes(
     Auto-gates strictly on universal or explicitly contracted mathematical invariants:
       1. Fixed-seed determinism & primary-metric finiteness (always applicable, 1 dataset).
       2. Mathematical metric bounds ONLY when `contract.metric_bounds` is explicitly declared.
-      3. Causal future-tail perturbation ONLY when `contract.is_time_series` is True and
-         `contract.prefix_invariant_metrics` is declared on a `.csv` input file.
+      3. Future-tail / suffix perturbation ONLY when `contract.prefix_invariant_metrics` is
+         declared on a `.csv` input file (covers both causal time series and pointwise/row-local
+         prefix invariants).
       4. Seed stability ONLY when `contract.seed_stability_tolerance` is explicitly set.
       5. CSV feature scale invariance ONLY when `contract.is_scale_invariant` is True and
          `csv_scale_cols` are supplied on a `.csv` input file.

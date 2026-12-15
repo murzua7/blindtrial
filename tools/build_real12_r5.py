@@ -1295,8 +1295,44 @@ def materialize_all() -> int:
             ]
         )
         w.writerows(manifest_rows)
+    write_provenance_index(REAL12_R5_ROOT)
     print(f"WROTE_REAL12_R5_MANIFEST {manifest_path} count={len(manifest_rows)}")
     return 0
+
+
+def write_provenance_index(bank_root: Path = REAL12_R5_ROOT) -> Path:
+    """Assemble top-level PROVENANCE.json index from per-slug UPSTREAM_SOURCE.json files."""
+    entries: list[dict[str, Any]] = []
+    for sp in SPECS:
+        src_path = bank_root / sp.slug / "UPSTREAM_SOURCE.json"
+        if not src_path.is_file():
+            raise FileNotFoundError(f"Missing {src_path}")
+        meta = json.loads(src_path.read_text(encoding="utf-8"))
+        entries.append(
+            {
+                "slug": meta["slug"],
+                "authorship": meta["authorship"],
+                "domain": meta["domain"],
+                "fault_family": meta["fault_family"],
+                "repo": meta["repo"],
+                "url": f"https://github.com/{meta['repo']}",
+                "commit_sha": meta["commit_sha"],
+                "license": meta["license"],
+                "paper_title": meta["paper_title"],
+                "files": [
+                    {
+                        "upstream_path": f["upstream_path"],
+                        "local_relpath": f["local_path"],
+                        "bytes": f["bytes"],
+                        "git_blob_sha": f["git_blob_sha1"],
+                    }
+                    for f in meta["files"]
+                ],
+            }
+        )
+    out = bank_root / "PROVENANCE.json"
+    out.write_text(json.dumps(entries, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return out
 
 
 if __name__ == "__main__":

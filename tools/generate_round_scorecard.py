@@ -190,6 +190,19 @@ def render_scorecard_html(
 ) -> str:
     active_round = str(scores_doc["active_round"])
     version_tag = str(scores_doc["version_tag"])
+    title_round = active_round if version_tag in active_round else f"{active_round} ({version_tag})"
+    hist_list = scores_doc.get("history") or []
+    active_commit = html.escape(
+        str(
+            next((h.get("commit") for h in reversed(hist_list) if h.get("active")), None)
+            or checking_report["git_commit"]
+        )
+    )
+    sealed_pill = (
+        "Sealed Holdout: 24/24 SCORED_ONCE"
+        if "SCORED_ONCE" in str(scores_doc.get("release_status", ""))
+        else "Sealed Holdout: 24/24 SEALED"
+    )
     dims: list[dict[str, Any]] = scores_doc["dimensions"]
     scores = [float(d["score"]) for d in dims]
     mean_12 = sum(scores) / 12.0
@@ -296,7 +309,7 @@ def render_scorecard_html(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BlindTrial Adversarial Capability Scorecard ({html.escape(active_round)}, {html.escape(version_tag)})</title>
+<title>BlindTrial Adversarial Capability Scorecard ({html.escape(title_round)})</title>
 <style>
   :root {{
     --bg: #f6f7f9; --paper: #ffffff; --ink: #17202a; --muted: #566573; --border: #d8dee6;
@@ -367,13 +380,13 @@ def render_scorecard_html(
 <div class="wrap">
   <header class="masthead">
     <div class="eyebrow">BlindTrial Recursive Engineering &amp; Empirical Rounds (Auto-Generated from JSON)</div>
-    <h1>Adversarial Capability Scorecard: {html.escape(active_round)} ({html.escape(version_tag)})</h1>
-    <p class="subtitle">Code-Free Adversarial Scientific Code Auditing and Meta-Calibration. Independently audited by six read-only seats on strict opaque Linux bubblewrap runs (<code>{chk_backend}</code>, commit <code>{chk_commit}</code>).</p>
+    <h1>Adversarial Capability Scorecard: {html.escape(title_round)}</h1>
+    <p class="subtitle">Code-Free Adversarial Scientific Code Auditing and Meta-Calibration. Independently audited by six read-only seats on strict opaque Linux bubblewrap runs (<code>{chk_backend}</code>, active commit <code>{active_commit}</code>).</p>
     <div class="meta-row">
       <span class="pill">Active Round: {html.escape(active_round)}</span>
       <span class="pill">Release: {html.escape(version_tag)} ({release_status})</span>
       <span class="pill">Checking Looks: {looks_spent} ({chk_look})</span>
-      <span class="pill">Sealed Holdout: 24/24 SEALED</span>
+      <span class="pill">{sealed_pill}</span>
       <span class="pill">Verifier Gate: {verifier_summary}</span>
     </div>
   </header>
@@ -867,6 +880,324 @@ def _render_v08_section(
     return "".join(blocks)
 
 
+def _render_v09_section(
+    *,
+    b07_codex: dict[str, Any] | None,
+    b07_gemini4: dict[str, Any] | None,
+    r5_summary: dict[str, Any] | None,
+    r5_summary_sha: str,
+    r5_blindness: dict[str, Any] | None,
+    rp12_v09_summary: dict[str, Any] | None,
+    rp12_v09_summary_sha: str,
+    rp12_v09_blindness: dict[str, Any] | None,
+    rp40_v09_summary: dict[str, Any] | None,
+    rp40_v09_summary_sha: str,
+    rp40_v09_blindness: dict[str, Any] | None,
+    pooled_summary: dict[str, Any] | None,
+    pooled_summary_sha: str,
+) -> str:
+    if r5_summary is None and rp40_v09_summary is None and pooled_summary is None:
+        return ""
+    blocks: list[str] = [
+        "\n  <h2>8. Recursive Engineering Round v0.9.0: Unseen 4x3 Domain-Balanced Blind Holdout, Sighted Re-Runs, and Stratified 64-Paper Inventory</h2>\n",
+        "  <p>Round <code>v0.9.0</code> implemented five pre-registered mechanisms "
+        "(<code>docs/progress/2026-12-15-v0.9.0-recursive-round-plan.md</code>, committed at <code>9690406</code> prior to <code>src/</code> edits): "
+        "(1) parallel container-isolated <code>verify_silent_fault</code> precheck (<code>sandboxed_precheck=True</code>), "
+        "(2) <code>prompt_version=v0.9</code> with tail-preserving stderr (<code>[-400:]</code>), cached Stage-1 card reuse in <code>H08_confirm_H10</code>, fail-loud Stage-2 exhaustion, and micro-convention guards, "
+        "(3) universal zero-LLM real-paper probes (<code>metric_bounds</code>, domain-preserving <code>prefix_invariant_metrics</code> future-tail causality, and <code>is_row_order_invariant</code>) with doubled JIT timeout budget, "
+        "(4) live verification of no-<code>assert</code> <code>H02_differential</code> rules, and "
+        "(5) a brand-new unseen <code>4x3</code> domain-balanced 12-paper blind holdout (<code>benchmarks_real12_r5/</code>: 6 human + 6 strictly AI-evolved solvers, 3-way disjoint). "
+        "All <code>holdout_sealed/</code> files stay untouched and locked <code>SCORED_ONCE</code>, and checking looks remain <code>4 / 8</code>.</p>\n",
+    ]
+
+    if r5_summary is not None:
+        v5 = r5_summary.get("vendors", {})
+        c5 = v5.get("codex", {})
+        g5 = v5.get("gemini4", {})
+        r5_rows: list[str] = []
+        for v_key, v_lbl in (
+            ("codex", "OpenAI Codex (RP12R5_codex, blind)"),
+            ("gemini4", "Google Gemini 4 Low (RP12R5_gemini4, blind)"),
+        ):
+            arms = (v5.get(v_key) or {}).get("arms") or {}
+            for aname in (
+                "H08_confirm_H10",
+                "H08_blackbox_hunter",
+                "H02_differential",
+                "H10_whitebox_hunter",
+                "H03_probes",
+                "baseline_llm_judge",
+            ):
+                rec = arms.get(aname)
+                if not rec:
+                    continue
+                cls = ' class="highlight"' if aname == "H08_confirm_H10" else ""
+                dci = rec.get("planted_disc_ci95", [0.0, 0.0])
+                fci = rec.get("clean_fp_runnable_ci95", rec.get("clean_fp_ci95", [0.0, 0.0]))
+                c_run = int(rec.get("clean_runnable", rec.get("clean_count", 12)))
+                c_tot = int(rec.get("clean_count", 12))
+                fp_lbl = (
+                    f"{rec['clean_fp']}/{c_run} [{fci[0]:.1f}%, {fci[1]:.1f}%]"
+                    if c_run == c_tot
+                    else f"{rec['clean_fp']}/{c_run} run (/{c_tot}) [{fci[0]:.1f}%, {fci[1]:.1f}%]"
+                )
+                r5_rows.append(
+                    f"        <tr{cls}><td>{html.escape(v_lbl)}</td>"
+                    f"<td><code>{html.escape(aname)}</code></td>"
+                    f'<td class="num">{rec["planted_disc"]}/12 [{dci[0]:.1f}%, {dci[1]:.1f}%]</td>'
+                    f'<td class="num">{rec["planted_raw"]}/12</td>'
+                    f'<td class="num">{fp_lbl}</td>'
+                    f'<td class="num">{rec["error_count"]}</td>'
+                    f'<td class="num">{float(rec["wall_seconds"]):.1f}</td></tr>'
+                )
+        xb5 = ""
+        if r5_blindness is not None:
+            xb5 = (
+                "  <h4>Pair-Keyed Cross-Vendor Blindness (RP12R5_codex vs RP12R5_gemini4, Unseen Blind N=12)</h4>\n"
+                "  <table>\n    <thead>\n      <tr>\n"
+                '        <th>Auditor Arm</th><th class="num">Vendor A</th><th class="num">Vendor B</th>\n'
+                '        <th class="num">Joint</th><th class="num">Union</th><th class="num">Agreement</th>\n'
+                '        <th class="num">Kappa</th><th>Only Vendor A</th><th>Only Vendor B</th>\n'
+                "      </tr>\n    </thead>\n    <tbody>\n"
+                f"{_render_cross_vendor_rows(r5_blindness)}\n"
+                "    </tbody>\n  </table>\n"
+            )
+        blocks.append(
+            "  <h3>8.1 Brand-New Unseen 4x3 Domain-Balanced 12-Paper Blind Holdout (real_papers_12_r5, tag=blind)</h3>\n"
+            f"  <p>Three-way disjoint from <code>benchmarks_real40/</code>, <code>benchmarks_real12_blind/</code>, and <code>holdout_sealed/</code>: "
+            f"exact <code>4x3</code> domain balance (4 ML, 4 Econometrics, 4 ABM/OR), exact <code>3x4</code> fault-family balance, "
+            f"6 human-authored repositories plus 6 strictly AI-evolved solver programs (AlphaEvolve, LLaMEA, MCTS-AHD x2, FunSearch, EoH; pure MIT/Apache-2.0/BSD-3-Clause), "
+            f"summary <code>sha256:{html.escape(r5_summary_sha)}</code>. "
+            f"<strong>RP12R5_codex</strong>: commit <code>{html.escape(str(c5.get('git_commit', '')))}</code>, "
+            f"<code>git_dirty={c5.get('git_dirty')}</code>, <code>sandboxed_precheck={c5.get('sandboxed_precheck')}</code> "
+            f"(<code>{float(c5.get('precheck_seconds', 0.0)):.1f}s</code>), <code>{float(c5.get('wall_seconds', 0.0)):.1f}s</code>, "
+            f"<code>opaque_broker_receipts_verified={c5.get('opaque_receipts', 0)}</code>. "
+            f"<strong>RP12R5_gemini4</strong>: commit <code>{html.escape(str(g5.get('git_commit', '')))}</code>, "
+            f"<code>git_dirty={g5.get('git_dirty')}</code>, <code>sandboxed_precheck={g5.get('sandboxed_precheck')}</code> "
+            f"(<code>{float(g5.get('precheck_seconds', 0.0)):.1f}s</code>), <code>{float(g5.get('wall_seconds', 0.0)):.1f}s</code>, "
+            f"<code>opaque_broker_receipts_verified={g5.get('opaque_receipts', 0)}</code>.</p>\n"
+            "  <table>\n    <thead>\n      <tr>\n"
+            "        <th>Vendor Run</th><th>Auditor Arm</th>"
+            '<th class="num">Disc. Kills (N=12)</th><th class="num">Raw (N=12)</th>'
+            '<th class="num">Clean-12 FP (Runnable)</th><th class="num">Errors</th><th class="num">Wall (s)</th>\n'
+            "      </tr>\n    </thead>\n    <tbody>\n"
+            f"{chr(10).join(r5_rows)}\n"
+            "    </tbody>\n  </table>\n"
+            f"{xb5}"
+        )
+
+    if rp12_v09_summary is not None:
+        v12 = rp12_v09_summary.get("vendors", {})
+        c12 = v12.get("codex", {})
+        g12 = v12.get("gemini4", {})
+        cn12 = int(rp12_v09_summary.get("clean_count", 12))
+        r12_rows: list[str] = []
+        for v_key, v_lbl in (
+            ("codex", "OpenAI Codex (RP12B_v09_codex, sighted)"),
+            ("gemini4", "Google Gemini 4 Low (RP12B_v09_gemini4, sighted)"),
+        ):
+            arms = (v12.get(v_key) or {}).get("arms") or {}
+            for aname in (
+                "H08_confirm_H10",
+                "H08_blackbox_hunter",
+                "H02_differential",
+                "H10_whitebox_hunter",
+                "H03_probes",
+            ):
+                rec = arms.get(aname)
+                if not rec:
+                    continue
+                cls = ' class="highlight"' if aname == "H08_confirm_H10" else ""
+                dci = rec.get("planted_disc_ci95", [0.0, 0.0])
+                fci = rec.get("clean_fp_runnable_ci95", rec.get("clean_fp_ci95", [0.0, 0.0]))
+                c_run = int(rec.get("clean_runnable", cn12))
+                fp_lbl = (
+                    f"{rec['clean_fp']}/{c_run} [{fci[0]:.1f}%, {fci[1]:.1f}%]"
+                    if c_run == cn12
+                    else f"{rec['clean_fp']}/{c_run} run (/{cn12}) [{fci[0]:.1f}%, {fci[1]:.1f}%]"
+                )
+                r12_rows.append(
+                    f"        <tr{cls}><td>{html.escape(v_lbl)}</td>"
+                    f"<td><code>{html.escape(aname)}</code></td>"
+                    f'<td class="num">{rec["planted_disc"]}/12 [{dci[0]:.1f}%, {dci[1]:.1f}%]</td>'
+                    f'<td class="num">{rec["planted_raw"]}/12</td>'
+                    f'<td class="num">{fp_lbl}</td>'
+                    f'<td class="num">{rec["error_count"]}</td>'
+                    f'<td class="num">{float(rec["wall_seconds"]):.1f}</td></tr>'
+                )
+        xb12 = ""
+        if rp12_v09_blindness is not None:
+            xb12 = (
+                "  <h4>Pair-Keyed Cross-Vendor Blindness (RP12B_v09_codex vs RP12B_v09_gemini4, Sighted N=12)</h4>\n"
+                "  <table>\n    <thead>\n      <tr>\n"
+                '        <th>Auditor Arm</th><th class="num">Vendor A</th><th class="num">Vendor B</th>\n'
+                '        <th class="num">Joint</th><th class="num">Union</th><th class="num">Agreement</th>\n'
+                '        <th class="num">Kappa</th><th>Only Vendor A</th><th>Only Vendor B</th>\n'
+                "      </tr>\n    </thead>\n    <tbody>\n"
+                f"{_render_cross_vendor_rows(rp12_v09_blindness)}\n"
+                "    </tbody>\n  </table>\n"
+            )
+        blocks.append(
+            "  <h3>8.2 Sighted v0.9.0 Re-Run on real_papers_12_blind (RP12B_v09, tag=sighted, Clean=12 after bh02 Contract Fix)</h3>\n"
+            f"  <p>Honestly tagged <code>sighted</code> (summary <code>sha256:{html.escape(rp12_v09_summary_sha)}</code>; "
+            f"<code>bh02_agarwal_rliable</code> median phrasing fixed so all 12 upstream repos are clean). "
+            f"<strong>RP12B_v09_codex</strong>: <code>{float(c12.get('wall_seconds', 0.0)):.1f}s</code>, "
+            f"<code>precheck={float(c12.get('precheck_seconds', 0.0)):.1f}s</code>, "
+            f"<code>receipts={c12.get('opaque_receipts', 0)}</code>. "
+            f"<strong>RP12B_v09_gemini4</strong>: <code>{float(g12.get('wall_seconds', 0.0)):.1f}s</code>, "
+            f"<code>precheck={float(g12.get('precheck_seconds', 0.0)):.1f}s</code>, "
+            f"<code>receipts={g12.get('opaque_receipts', 0)}</code> (0 errors across all 120 verdicts; fixed bh03 Numba JIT timeout).</p>\n"
+            "  <table>\n    <thead>\n      <tr>\n"
+            "        <th>Vendor Run</th><th>Auditor Arm</th>"
+            '<th class="num">Disc. Kills (N=12)</th><th class="num">Raw (N=12)</th>'
+            f'<th class="num">Clean-{cn12} FP (Runnable)</th><th class="num">Errors</th><th class="num">Wall (s)</th>\n'
+            "      </tr>\n    </thead>\n    <tbody>\n"
+            f"{chr(10).join(r12_rows)}\n"
+            "    </tbody>\n  </table>\n"
+            f"{xb12}"
+        )
+
+    if rp40_v09_summary is not None:
+        v40 = rp40_v09_summary.get("vendors", {})
+        c40 = v40.get("codex", {})
+        g40 = v40.get("gemini4", {})
+        r40_rows: list[str] = []
+        for v_key, v_lbl in (
+            ("codex", "OpenAI Codex (RP40_v09_codex, sighted)"),
+            ("gemini4", "Google Gemini 4 Low (RP40_v09_gemini4, sighted)"),
+        ):
+            arms = (v40.get(v_key) or {}).get("arms") or {}
+            for aname in (
+                "H08_confirm_H10",
+                "H02_differential",
+                "H10_whitebox_hunter",
+                "H03_probes",
+            ):
+                rec = arms.get(aname)
+                if not rec:
+                    continue
+                cls = ' class="highlight"' if aname == "H08_confirm_H10" else ""
+                dci = rec.get("planted_disc_ci95", [0.0, 0.0])
+                fci = rec.get("clean_fp_runnable_ci95", rec.get("clean_fp_ci95", [0.0, 0.0]))
+                c_run = int(rec.get("clean_runnable", 33))
+                wb_n = len(rec.get("confirmed_wild_bugs_caught") or [])
+                fp_lbl = (
+                    f"{rec['clean_fp']}/{c_run} [{fci[0]:.1f}%, {fci[1]:.1f}%]"
+                    if c_run == 33
+                    else f"{rec['clean_fp']}/{c_run} run (/33) [{fci[0]:.1f}%, {fci[1]:.1f}%]"
+                )
+                r40_rows.append(
+                    f"        <tr{cls}><td>{html.escape(v_lbl)}</td>"
+                    f"<td><code>{html.escape(aname)}</code></td>"
+                    f'<td class="num">{rec["planted_disc"]}/40 [{dci[0]:.1f}%, {dci[1]:.1f}%]</td>'
+                    f'<td class="num">{rec["planted_raw"]}/40</td>'
+                    f'<td class="num">{rec["clean_planted_disc"]}/33</td>'
+                    f'<td class="num">{fp_lbl}</td>'
+                    f'<td class="num">{wb_n}/5</td>'
+                    f'<td class="num">{rec["error_count"]}</td>'
+                    f'<td class="num">{float(rec["wall_seconds"]):.1f}</td></tr>'
+                )
+        xb40 = ""
+        if rp40_v09_blindness is not None:
+            xb40 = (
+                "  <h4>Pair-Keyed Cross-Vendor Blindness (RP40_v09_codex vs RP40_v09_gemini4, Sighted N=40)</h4>\n"
+                "  <table>\n    <thead>\n      <tr>\n"
+                '        <th>Auditor Arm</th><th class="num">Vendor A</th><th class="num">Vendor B</th>\n'
+                '        <th class="num">Joint</th><th class="num">Union</th><th class="num">Agreement</th>\n'
+                '        <th class="num">Kappa</th><th>Only Vendor A</th><th>Only Vendor B</th>\n'
+                "      </tr>\n    </thead>\n    <tbody>\n"
+                f"{_render_cross_vendor_rows(rp40_v09_blindness)}\n"
+                "    </tbody>\n  </table>\n"
+            )
+        mw_note = ""
+        if pooled_summary is not None and "matched_4arm_wall_real40_v08_vs_v09" in pooled_summary:
+            mw = pooled_summary["matched_4arm_wall_real40_v08_vs_v09"]
+            mc = mw.get("codex", {})
+            mg = mw.get("gemini4", {})
+            mw_note = (
+                f" Matched 4-arm wall delta vs v0.8.0 (arm sum): Codex <code>{mc.get('v08_matched_4arm_wall_s')}s -&gt; {mc.get('v09_matched_4arm_wall_s')}s</code> "
+                f"(<code>{mc.get('delta_pct')}%</code>; raw 5-arm vs 4-arm total <code>{mc.get('v08_total_5arm_wall_s')}s -&gt; {mc.get('v09_total_4arm_wall_s')}s</code>), "
+                f"Gemini 4 <code>{mg.get('v08_matched_4arm_wall_s')}s -&gt; {mg.get('v09_matched_4arm_wall_s')}s</code> "
+                f"(<code>{mg.get('delta_pct')}%</code>; raw 5-arm vs 4-arm total <code>{mg.get('v08_total_5arm_wall_s')}s -&gt; {mg.get('v09_total_4arm_wall_s')}s</code>)."
+            )
+        blocks.append(
+            "  <h3>8.3 Sighted v0.9.0 Re-Run on real_papers_40 (RP40_v09, tag=sighted, Exact Fixed 5+2+33 Partition)</h3>\n"
+            f"  <p>Honestly tagged <code>sighted</code> (summary <code>sha256:{html.escape(rp40_v09_summary_sha)}</code>). "
+            f"<strong>RP40_v09_codex</strong>: <code>{float(c40.get('wall_seconds', 0.0)):.1f}s</code>, "
+            f"<code>sandboxed_precheck={c40.get('sandboxed_precheck')}</code> (<code>{float(c40.get('precheck_seconds', 0.0)):.1f}s</code>), "
+            f"<code>receipts={c40.get('opaque_receipts', 0)}</code>. "
+            f"<strong>RP40_v09_gemini4</strong>: <code>{float(g40.get('wall_seconds', 0.0)):.1f}s</code>, "
+            f"<code>sandboxed_precheck={g40.get('sandboxed_precheck')}</code> (<code>{float(g40.get('precheck_seconds', 0.0)):.1f}s</code>), "
+            f"<code>receipts={g40.get('opaque_receipts', 0)}</code>.{mw_note}</p>\n"
+            "  <table>\n    <thead>\n      <tr>\n"
+            "        <th>Vendor Run</th><th>Auditor Arm</th>"
+            '<th class="num">Disc. Kills (N=40)</th><th class="num">Raw (N=40)</th>'
+            '<th class="num">Clean-33 Disc.</th><th class="num">Clean-33 FP (Runnable)</th>'
+            '<th class="num">Wild Bugs</th><th class="num">Errors</th><th class="num">Wall (s)</th>\n'
+            "      </tr>\n    </thead>\n    <tbody>\n"
+            f"{chr(10).join(r40_rows)}\n"
+            "    </tbody>\n  </table>\n"
+            f"{xb40}"
+        )
+
+    if pooled_summary is not None:
+        pool_rows: list[str] = []
+        for s_key, s_label in (
+            ("stratum_blind_24_unseen", "Stratum 1: Strictly Blind Unseen (N=24, 23 clean)"),
+            ("stratum_sighted_52_v09", "Stratum 2: Sighted v0.9.0 Re-Runs (N=52, 45 clean)"),
+            (
+                "stratum_all_64_v09_mixed_disclosure",
+                "Stratum 3: Full 64-Paper v0.9.0 Inventory (Mixed: 12 blind + 52 sighted, 57 clean)",
+            ),
+        ):
+            st = pooled_summary.get(s_key)
+            if not st:
+                continue
+            n_tot = int(st["total_papers"])
+            for aname in ("H03_probes", "H02_differential", "H08_confirm_H10", "H10_whitebox_hunter"):
+                vc = (st["vendors"].get("codex") or {}).get(aname)
+                vg = (st["vendors"].get("gemini4") or {}).get(aname)
+                vu = (st.get("cross_vendor_unions") or {}).get(aname)
+                if not vc or not vg or not vu:
+                    continue
+                cls = ' class="highlight"' if aname == "H08_confirm_H10" else ""
+                pool_rows.append(
+                    f"        <tr{cls}><td>{html.escape(s_label)}</td>"
+                    f"<td><code>{html.escape(aname)}</code></td>"
+                    f'<td class="num">{vc["planted_disc"]}/{n_tot} ({vc["planted_disc_pct"]:.1f}%)</td>'
+                    f'<td class="num">{vc["clean_fp"]}/{vc["clean_runnable"]} run ({vc["clean_fp_runnable_pct"]:.1f}%)</td>'
+                    f'<td class="num">{vg["planted_disc"]}/{n_tot} ({vg["planted_disc_pct"]:.1f}%)</td>'
+                    f'<td class="num">{vg["clean_fp"]}/{vg["clean_runnable"]} run ({vg["clean_fp_runnable_pct"]:.1f}%)</td>'
+                    f'<td class="num">{vu["disc_union"]}/{n_tot} ({vu["disc_union_pct"]:.1f}%) / {vu["raw_union"]}/{n_tot}</td></tr>'
+                )
+        blocks.append(
+            "  <h3>8.4 Strictly Stratified 64-Real-Paper Summary (128 Real Pipelines; 164 Total Incl. Synthetic)</h3>\n"
+            f"  <p>Pooled summary <code>sha256:{html.escape(pooled_summary_sha)}</code> across <code>{pooled_summary.get('total_v09_opaque_bwrap_receipts', 0)}</code> "
+            "verified <code>v0.9.0</code> opaque <code>bwrap 0.13.1</code> receipts (strictly stratified so blind holdout numbers are never conflated with sighted re-runs; "
+            "clean false-positive denominators explicitly exclude infrastructure-errored clean repos as runnable counts).</p>\n"
+            "  <table>\n    <thead>\n      <tr>\n"
+            "        <th>Stratum (Blind vs Sighted)</th><th>Auditor Arm</th>"
+            '<th class="num">Codex Disc.</th><th class="num">Codex Clean FP</th>'
+            '<th class="num">Gemini 4 Disc.</th><th class="num">Gemini 4 Clean FP</th>'
+            '<th class="num">Union Disc. / Raw</th>\n'
+            "      </tr>\n    </thead>\n    <tbody>\n"
+            f"{chr(10).join(pool_rows)}\n"
+            "    </tbody>\n  </table>\n"
+        )
+
+    if b07_codex is not None and b07_gemini4 is not None:
+        blocks.append(
+            "  <h3>8.5 Building Regression Verification (B07_codex &amp; B07_gemini4, All 7 Arms, sandboxed_precheck=True, 0 Errors)</h3>\n"
+            f"  <p>Commit <code>{html.escape(str(b07_codex['git_commit']))}</code> (<code>git_dirty=false</code>, "
+            f"<code>sandboxed_precheck=True</code> in <code>{float(b07_codex.get('precheck_seconds', 0.0)):.2f}s</code>, "
+            f"<code>36</code> opaque receipts = <code>{b07_codex.get('opaque_broker_receipts_verified', 0)}</code> Codex + "
+            f"<code>{b07_gemini4.get('opaque_broker_receipts_verified', 0)}</code> Gemini 4, <code>0</code> errors across all 84 verdicts): "
+            f"Gemini 4 achieved <code>21/21</code> kills and <code>0/21</code> FP across all 7 arms; Codex achieved <code>3/3</code> (<code>0/3</code> FP) on "
+            f"<code>H03_probes</code>, <code>H08_blackbox_hunter</code>, <code>H03_then_H08</code>, <code>H08_confirm_H10</code>, and <code>baseline_llm_judge</code>.</p>\n"
+        )
+    return "".join(blocks)
+
+
 def render_publication_report_html(
     scores_doc: dict[str, Any],
     checking_report: dict[str, Any],
@@ -895,6 +1226,19 @@ def render_publication_report_html(
     v08_rp40_summary: dict[str, Any] | None = None,
     v08_rp40_summary_sha: str = "",
     v08_rp40_blindness: dict[str, Any] | None = None,
+    v09_b07_codex: dict[str, Any] | None = None,
+    v09_b07_gemini4: dict[str, Any] | None = None,
+    v09_r5_summary: dict[str, Any] | None = None,
+    v09_r5_summary_sha: str = "",
+    v09_r5_blindness: dict[str, Any] | None = None,
+    v09_rp12_summary: dict[str, Any] | None = None,
+    v09_rp12_summary_sha: str = "",
+    v09_rp12_blindness: dict[str, Any] | None = None,
+    v09_rp40_summary: dict[str, Any] | None = None,
+    v09_rp40_summary_sha: str = "",
+    v09_rp40_blindness: dict[str, Any] | None = None,
+    v09_pooled_summary: dict[str, Any] | None = None,
+    v09_pooled_summary_sha: str = "",
 ) -> str:
     active_round = str(scores_doc["active_round"])
     version_tag = str(scores_doc["version_tag"])
@@ -1052,6 +1396,21 @@ def render_publication_report_html(
         rp40_v08_summary_sha=v08_rp40_summary_sha,
         rp40_v08_blindness=v08_rp40_blindness,
     )
+    v09_section = _render_v09_section(
+        b07_codex=v09_b07_codex,
+        b07_gemini4=v09_b07_gemini4,
+        r5_summary=v09_r5_summary,
+        r5_summary_sha=v09_r5_summary_sha,
+        r5_blindness=v09_r5_blindness,
+        rp12_v09_summary=v09_rp12_summary,
+        rp12_v09_summary_sha=v09_rp12_summary_sha,
+        rp12_v09_blindness=v09_rp12_blindness,
+        rp40_v09_summary=v09_rp40_summary,
+        rp40_v09_summary_sha=v09_rp40_summary_sha,
+        rp40_v09_blindness=v09_rp40_blindness,
+        pooled_summary=v09_pooled_summary,
+        pooled_summary_sha=v09_pooled_summary_sha,
+    )
 
     custody_footer = (
         "Custody notice: All 24 files in <code>holdout_sealed/</code> (12 post-cutoff pipelines) passed single-shot Freeze scoring with unchanged SHA-256 digests and are permanently locked <code>SCORED_ONCE</code> with zero post-unseal edits to <code>src/blindtrial/</code>."
@@ -1062,12 +1421,22 @@ def render_publication_report_html(
     report_date = html.escape(
         str(scores_doc.get("date") or str(checking_report.get("timestamp_utc", ""))[:10])
     )
+    rep_title_round = (
+        active_round if version_tag in active_round else f"{active_round} ({version_tag})"
+    )
+    hist_list_rep = scores_doc.get("history") or []
+    rep_active_commit = html.escape(
+        str(
+            next((h.get("commit") for h in reversed(hist_list_rep) if h.get("active")), None)
+            or checking_report["git_commit"]
+        )
+    )
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BlindTrial {html.escape(active_round)} Empirical &amp; Engineering Report ({html.escape(version_tag)})</title>
+<title>BlindTrial {html.escape(rep_title_round)} Empirical &amp; Engineering Report</title>
 <style>
   body {{
     margin: 0; font-family: Georgia, "Times New Roman", serif;
@@ -1090,9 +1459,9 @@ def render_publication_report_html(
 </head>
 <body>
 <article class="page">
-  <h1>BlindTrial {html.escape(active_round)} Technical Report ({html.escape(version_tag)})</h1>
+  <h1>BlindTrial {html.escape(rep_title_round)} Technical Report</h1>
   <div class="meta">
-    Date: {report_date} | Commit: <code>{html.escape(str(checking_report["git_commit"]))}</code> |
+    Date: {report_date} | Active Commit: <code>{rep_active_commit}</code> (Checking <code>{html.escape(str(checking_report["git_commit"]))}</code>) |
     Composite: <strong>{mean_12:.2f} / 10.0</strong> |
     Backend: <code>{html.escape(str(checking_report.get("backend_version", "bwrap")))}</code> |
     Checking Look: <code>{html.escape(str(checking_report.get("look_id", "")))}</code> ({html.escape(str(scores_doc["checking_looks_spent"]))})
@@ -1131,7 +1500,7 @@ def render_publication_report_html(
 {bld_rows}
     </tbody>
   </table>
-{xv_section}{freeze_section}{rp_section}{rp40_section}{v08_section}
+{xv_section}{freeze_section}{rp_section}{rp40_section}{v08_section}{v09_section}
   <h2>Marginal Recall Over Deterministic H03 Probes (checking_18)</h2>
   <ul>
     {unique_items}
@@ -1162,6 +1531,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--real-papers-dir", type=Path, default=None)
     parser.add_argument("--real-papers-40-dir", type=Path, default=None)
     parser.add_argument("--v08-dir", type=Path, default=None)
+    parser.add_argument("--v09-dir", type=Path, default=None)
     parser.add_argument(
         "--scorecard-out",
         type=Path,
@@ -1249,6 +1619,47 @@ def main(argv: list[str] | None = None) -> int:
         if r40b_p.is_file():
             v08_r40_blind = json.loads(r40b_p.read_text(encoding="utf-8"))
 
+    v09_b07_c = v09_b07_g = None
+    v09_r5_sum = v09_r5_blind = None
+    v09_r5_sha = ""
+    v09_r12_sum = v09_r12_blind = None
+    v09_r12_sha = ""
+    v09_r40_sum = v09_r40_blind = None
+    v09_r40_sha = ""
+    v09_pool_sum = None
+    v09_pool_sha = ""
+    if args.v09_dir is not None:
+        b07c_p = args.v09_dir / "building_6" / "building6_v09_codex.json"
+        b07g_p = args.v09_dir / "building_6" / "building6_v09_gemini4.json"
+        if b07c_p.is_file() and b07g_p.is_file():
+            v09_b07_c = json.loads(b07c_p.read_text(encoding="utf-8"))
+            v09_b07_g = json.loads(b07g_p.read_text(encoding="utf-8"))
+        r5s_p = args.v09_dir / "real_papers_12_r5" / "summary_real12_r5.json"
+        r5b_p = args.v09_dir / "real_papers_12_r5" / "cross_vendor_blindness_real12_r5.json"
+        if r5s_p.is_file():
+            v09_r5_sum = json.loads(r5s_p.read_text(encoding="utf-8"))
+            v09_r5_sha = _sha256_prefix(r5s_p)
+        if r5b_p.is_file():
+            v09_r5_blind = json.loads(r5b_p.read_text(encoding="utf-8"))
+        r12s9_p = args.v09_dir / "real_papers_12_blind" / "summary_real12_blind_v09.json"
+        r12b9_p = args.v09_dir / "real_papers_12_blind" / "cross_vendor_blindness_real12_blind_v09.json"
+        if r12s9_p.is_file():
+            v09_r12_sum = json.loads(r12s9_p.read_text(encoding="utf-8"))
+            v09_r12_sha = _sha256_prefix(r12s9_p)
+        if r12b9_p.is_file():
+            v09_r12_blind = json.loads(r12b9_p.read_text(encoding="utf-8"))
+        r40s9_p = args.v09_dir / "real_papers_40" / "summary_real40_v09.json"
+        r40b9_p = args.v09_dir / "real_papers_40" / "cross_vendor_blindness_real40_v09.json"
+        if r40s9_p.is_file():
+            v09_r40_sum = json.loads(r40s9_p.read_text(encoding="utf-8"))
+            v09_r40_sha = _sha256_prefix(r40s9_p)
+        if r40b9_p.is_file():
+            v09_r40_blind = json.loads(r40b9_p.read_text(encoding="utf-8"))
+        pool_p = args.v09_dir / "pooled_summary_64_real_papers.json"
+        if pool_p.is_file():
+            v09_pool_sum = json.loads(pool_p.read_text(encoding="utf-8"))
+            v09_pool_sha = _sha256_prefix(pool_p)
+
     rel_link = Path(
         os.path.relpath(args.report_out.resolve(), args.scorecard_out.resolve().parent)
     ).as_posix()
@@ -1282,6 +1693,19 @@ def main(argv: list[str] | None = None) -> int:
         v08_rp40_summary=v08_r40_sum,
         v08_rp40_summary_sha=v08_r40_sha,
         v08_rp40_blindness=v08_r40_blind,
+        v09_b07_codex=v09_b07_c,
+        v09_b07_gemini4=v09_b07_g,
+        v09_r5_summary=v09_r5_sum,
+        v09_r5_summary_sha=v09_r5_sha,
+        v09_r5_blindness=v09_r5_blind,
+        v09_rp12_summary=v09_r12_sum,
+        v09_rp12_summary_sha=v09_r12_sha,
+        v09_rp12_blindness=v09_r12_blind,
+        v09_rp40_summary=v09_r40_sum,
+        v09_rp40_summary_sha=v09_r40_sha,
+        v09_rp40_blindness=v09_r40_blind,
+        v09_pooled_summary=v09_pool_sum,
+        v09_pooled_summary_sha=v09_pool_sha,
     )
     args.scorecard_out.parent.mkdir(parents=True, exist_ok=True)
     args.scorecard_out.write_text(sc_html, encoding="utf-8")

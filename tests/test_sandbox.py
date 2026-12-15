@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 import math
+import subprocess
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 from hypothesis import given, settings
@@ -819,3 +821,76 @@ def test_live_bwrap_run_target_script_isolated_blocks_network(tmp_path: Path) ->
         repo, "run.py", "data.csv", preferred_backend=IsolationMode.BWRAP, strict_isolation=True
     )
     assert m == {"net_blocked": 1.0}
+
+
+def test_v09_post_audit_sandbox_depth4_block_clean_copy_and_docker_threads(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from blindtrial.sandbox import _is_safe_extra_ro_bind, run_target_script_isolated
+
+    # 1. Depth-4+ paths under ~/.local/share/<non-uv>/... MUST be rejected
+    fake_home = tmp_path / "home"
+    bad_deep = fake_home / ".local" / "share" / "keyrings" / "default"
+    bad_deep.mkdir(parents=True)
+    good_uv = fake_home / ".local" / "share" / "uv" / "python" / "cpython-3.12"
+    good_uv.mkdir(parents=True)
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: fake_home))
+    assert _is_safe_extra_ro_bind(bad_deep) is False
+    assert _is_safe_extra_ro_bind(good_uv) is True
+
+    # 2. run_target_script_isolated excludes .git / __pycache__ via _copy_repo_clean
+    repo = tmp_path / "dirty_meta_repo"
+    repo.mkdir()
+    (repo / ".git").mkdir()
+    (repo / ".git" / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    (repo / "__pycache__").mkdir()
+    (repo / "__pycache__" / "junk.pyc").write_bytes(b"00")
+    (repo / "data.csv").write_text("x\n1.0\n", encoding="utf-8")
+    (repo / "run.py").write_text(
+        "import argparse, json\nfrom pathlib import Path\n"
+        "ap = argparse.ArgumentParser(); ap.add_argument('--data'); ap.add_argument('--out');"
+        "ap.add_argument('--seed', default='0'); a = ap.parse_args()\n"
+        "root = Path(__file__).resolve().parent\n"
+        "has_git = 1.0 if (root / '.git').exists() else 0.0\n"
+        "has_pyc = 1.0 if (root / '__pycache__').exists() else 0.0\n"
+        "Path(a.out).write_text(json.dumps({'has_git': has_git, 'has_pyc': has_pyc}))\n",
+        encoding="utf-8",
+    )
+    m = run_target_script_isolated(
+        repo,
+        "run.py",
+        "data.csv",
+        preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+        strict_isolation=False,
+    )
+    assert m == {"has_git": 0.0, "has_pyc": 0.0}
+
+    # 3. Docker branch in run_target_script_isolated sets OMP/OPENBLAS/MKL_NUM_THREADS=1
+    seen_cmd: list[str] = []
+
+    def _fake_docker_run(cmd: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        seen_cmd.extend(cmd)
+        # Extract host io_dir from `-v <io_dir>:/work/io:rw` and write out.json
+        for arg in cmd:
+            if arg.endswith(":/work/io:rw"):
+                io_host = Path(arg.split(":/work/io:rw", 1)[0])
+                (io_host / "out.json").write_text('{"ok": 1.0}', encoding="utf-8")
+        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(
+        "blindtrial.sandbox.select_backend", lambda *a, **kw: (IsolationMode.DOCKER, True)
+    )
+    monkeypatch.setattr("blindtrial.sandbox.subprocess.run", _fake_docker_run)
+    m_doc = run_target_script_isolated(
+        repo,
+        "run.py",
+        "data.csv",
+        preferred_backend=IsolationMode.DOCKER,
+        strict_isolation=True,
+        docker_image="python:3.12-slim@sha256:" + "a" * 64,
+        require_digest_pin=True,
+    )
+    assert m_doc == {"ok": 1.0}
+    assert "OMP_NUM_THREADS=1" in seen_cmd
+    assert "OPENBLAS_NUM_THREADS=1" in seen_cmd
+    assert "MKL_NUM_THREADS=1" in seen_cmd

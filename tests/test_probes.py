@@ -771,3 +771,56 @@ def test_v09_real_paper_probes_bounds_future_tail_and_row_permutation(tmp_path: 
         c_def, script_relpath="run.py", data_relpath="data.csv"
     )
     assert len(default_probes) == 1
+
+    # 4. Domain-preserving future-tail perturbation covers all 4 numeric branches:
+    # (a) integer [5, 95], (b) unit-interval [0, 1], (c) symmetric [-1, 1], (d) unbounded float
+    c_dom = ExperimentContract(
+        "rp_dom",
+        DomainKind.AGENT_BASED_MODEL,
+        "Checks all 4 domain-preserving future-tail branches.",
+        "early_val",
+        prefix_invariant_metrics=("early_val",),
+    )
+    dom_repo = tmp_path / "dom_repo"
+    dom_repo.mkdir()
+    (dom_repo / "data.csv").write_text(
+        "step,prob,item_size,corr_val,unbounded\n"
+        "0,0.2,10,-0.8,5.0\n"
+        "1,0.3,20,-0.3,6.0\n"
+        "2,0.4,30,0.2,7.0\n"
+        "3,0.5,40,0.6,8.0\n"
+        "4,0.8,95,-0.5,9.0\n"
+        "5,0.1,5,0.4,10.0\n",
+        encoding="utf-8",
+    )
+    (dom_repo / "run.py").write_text(
+        "import argparse, csv, json\nfrom pathlib import Path\n"
+        "ap=argparse.ArgumentParser(); ap.add_argument('--data'); ap.add_argument('--out');"
+        "ap.add_argument('--seed', default='0'); a=ap.parse_args()\n"
+        "rows=list(csv.DictReader(Path(a.data).open()))\n"
+        "for r in rows:\n"
+        "    p = float(r['prob'])\n"
+        "    sz = float(r['item_size'])\n"
+        "    cv = float(r['corr_val'])\n"
+        "    ub = float(r['unbounded'])\n"
+        "    if not (0.0 <= p <= 1.0): raise ValueError(f'prob out of [0,1]: {p}')\n"
+        "    if not (5.0 <= sz <= 95.0 and sz == int(sz)): raise ValueError(f'bad int: {sz}')\n"
+        "    if not (-1.0 <= cv <= 1.0): raise ValueError(f'corr out of [-1,1]: {cv}')\n"
+        "    if not (ub > 0.0): raise ValueError(f'bad unbounded: {ub}')\n"
+        "Path(a.out).write_text(json.dumps({'early_val': float(rows[0]['prob'])}))\n",
+        encoding="utf-8",
+    )
+    dom_w = next(
+        w
+        for w in build_real_paper_probes(c_dom, script_relpath="run.py", data_relpath="data.csv")
+        if w.name.startswith("future_tail_causality_")
+    )
+    assert (
+        verify_witness(
+            dom_repo,
+            dom_w,
+            preferred_backend=IsolationMode.SUBPROCESS_CLEAN,
+            strict_isolation=False,
+        ).status
+        == VerdictStatus.PASS
+    )

@@ -216,6 +216,22 @@ def test_v09_contract_neutral_invariant_fields_validation() -> None:
             "ece",
             metric_bounds=(("ece", None, None),),
         )
+    with pytest.raises(ValueError, match="metric_bounds"):
+        ExperimentContract(
+            "bad_bool",
+            DomainKind.MACHINE_LEARNING,
+            "Bool bound.",
+            "ece",
+            metric_bounds=(("ece", True, 1.0),),
+        )
+    with pytest.raises(ValueError, match="metric_bounds"):
+        ExperimentContract(
+            "bad_inf",
+            DomainKind.MACHINE_LEARNING,
+            "Inf bound.",
+            "ece",
+            metric_bounds=(("ece", 0.0, math.inf),),
+        )
     with pytest.raises(ValueError, match="prefix_invariant_metrics"):
         ExperimentContract(
             "bad_prefix",

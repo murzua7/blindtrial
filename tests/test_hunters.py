@@ -468,9 +468,14 @@ def test_v09_hunters_prompts_cached_card_reuse_and_fail_loud_confirm(
 
     p_v09 = _select_system_prompt("v0.9")
     assert "p.stderr.strip()[-400:]" in p_v09
+    assert "p.stderr.strip()[:300]" not in p_v09
+    assert "95.52" not in p_v09
+    assert "negative ECE" not in p_v09
     assert "UNSPECIFIED NUMERICAL MICRO-CONVENTIONS" in p_v09
     assert "NEVER use Python `assert`" in p_v09
     assert "EMPIRICAL GROUND-TRUTH GUARD" in hunters._CONFIRM_SYSTEM_PROMPT_V09
+    for sighted_tok in ("Gini", "Huber", "ECE"):
+        assert sighted_tok not in hunters._CONFIRM_SYSTEM_PROMPT_V09
 
     pairs = materialize_starter_benchmark(tmp_path / "b6")
     buggy_repo = pairs[0].buggy_repo

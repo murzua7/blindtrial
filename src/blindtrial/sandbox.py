@@ -171,7 +171,7 @@ def _is_safe_extra_ro_bind(cand: Path) -> bool:
                 # Allow only deep dedicated Python runtime dirs (e.g. ~/.local/share/uv/python/...)
                 if len(rel_parts) < 3 or rel_parts[:2] != (".local", "share"):
                     return False
-                if len(rel_parts) == 3 and rel_parts[2] != "uv":
+                if rel_parts[2] != "uv":
                     return False
     except (OSError, RuntimeError):
         pass
@@ -1118,10 +1118,11 @@ def run_target_script_isolated(
     data_src = repo_dir / data_relpath
     if not data_src.is_file():
         raise FileNotFoundError(f"Target data file missing: {data_src}")
+    before_hash = hash_directory(repo_dir)
     with tempfile.TemporaryDirectory(prefix="bt_iso_run_") as td:
         td_path = Path(td)
         staged = td_path / "target"
-        shutil.copytree(repo_dir, staged)
+        _copy_repo_clean(repo_dir, staged)
         io_dir = td_path / "io"
         io_dir.mkdir()
         out_file = io_dir / "out.json"
@@ -1215,6 +1216,12 @@ def run_target_script_isolated(
                 "PYTHONDONTWRITEBYTECODE=1",
                 "-e",
                 "PYTHONHASHSEED=0",
+                "-e",
+                "OMP_NUM_THREADS=1",
+                "-e",
+                "OPENBLAS_NUM_THREADS=1",
+                "-e",
+                "MKL_NUM_THREADS=1",
                 "-w",
                 "/work/target",
                 docker_image,
@@ -1261,6 +1268,10 @@ def run_target_script_isolated(
             timeout=timeout_val,
             check=False,
         )
+        if hash_directory(repo_dir) != before_hash:
+            raise RuntimeError(
+                f"Host repository {repo_dir} mutated during isolated target execution"
+            )
         if proc.returncode != 0:
             raise RuntimeError(
                 f"Pipeline crashed with exit {proc.returncode} (not silent): "

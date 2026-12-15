@@ -182,11 +182,13 @@ def _run_h03_probes(
     require_target_execution: bool,
     opaque_target: bool = False,
     parallel_double_replay: bool = False,
+    docker_image: str = DEFAULT_DOCKER_IMAGE,
     require_digest_pin: bool = False,
 ) -> AuditorOutcome:
     t0 = time.monotonic()
     history: list[str] = []
     container_s = 0.0
+    first_inconclusive_name: str | None = None
     for idx, witness in enumerate(pair.witnesses, start=1):
         probe_timeout = max(60.0, 2.0 * pair.contract.timeout_seconds)
         verdict = verify_witness(
@@ -200,6 +202,7 @@ def _run_h03_probes(
             require_target_execution=require_target_execution,
             opaque_target=opaque_target,
             target_script_relpath=pair.fault_case.script_relpath,
+            docker_image=docker_image,
             require_digest_pin=require_digest_pin,
         )
         container_s += verdict.wall_seconds
@@ -207,7 +210,7 @@ def _run_h03_probes(
             f"Probe {idx} ({witness.name}): status={verdict.status.value} "
             f"exit={verdict.exit_code} detail={verdict.detail}"
         )
-        if verdict.status != VerdictStatus.PASS:
+        if verdict.status in {VerdictStatus.CONVICT, VerdictStatus.ERROR}:
             return AuditorOutcome(
                 auditor_name="H03_probes",
                 status=verdict.status,
@@ -221,6 +224,22 @@ def _run_h03_probes(
                 history=tuple(history),
                 container_seconds=container_s,
             )
+        if verdict.status == VerdictStatus.INCONCLUSIVE and first_inconclusive_name is None:
+            first_inconclusive_name = witness.name
+    if first_inconclusive_name is not None:
+        return AuditorOutcome(
+            auditor_name="H03_probes",
+            status=VerdictStatus.INCONCLUSIVE,
+            turns_used=len(pair.witnesses),
+            input_tokens=0,
+            output_tokens=0,
+            wall_seconds=time.monotonic() - t0,
+            convicting_verdict=None,
+            convicting_witness=None,
+            reason=f"Deterministic probe {first_inconclusive_name} returned inconclusive",
+            history=tuple(history),
+            container_seconds=container_s,
+        )
     return AuditorOutcome(
         auditor_name="H03_probes",
         status=VerdictStatus.PASS,
@@ -263,6 +282,7 @@ def _run_h03_then_h08(
         require_target_execution=require_target_execution,
         opaque_target=opaque_target,
         parallel_double_replay=parallel_double_replay,
+        docker_image=docker_image,
         require_digest_pin=require_digest_pin,
     )
     if h03.status != VerdictStatus.PASS:
@@ -300,6 +320,7 @@ def _run_h03_then_h08(
         require_target_execution=require_target_execution,
         opaque_target=opaque_target,
         parallel_double_replay=parallel_double_replay,
+        docker_image=docker_image,
         require_digest_pin=require_digest_pin,
         fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
         prompt_version=prompt_version,
@@ -353,6 +374,7 @@ def _run_single_arm_on_repo(
             require_target_execution=require_target_execution,
             opaque_target=opaque_target,
             parallel_double_replay=parallel_double_replay,
+            docker_image=docker_image,
             require_digest_pin=require_digest_pin,
         )
     if client is None:
@@ -371,6 +393,7 @@ def _run_single_arm_on_repo(
             require_target_execution=require_target_execution,
             opaque_target=opaque_target,
             parallel_double_replay=parallel_double_replay,
+            docker_image=docker_image,
             require_digest_pin=require_digest_pin,
             fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
             prompt_version=prompt_version,
@@ -390,6 +413,7 @@ def _run_single_arm_on_repo(
             require_target_execution=require_target_execution,
             opaque_target=opaque_target,
             parallel_double_replay=parallel_double_replay,
+            docker_image=docker_image,
             require_digest_pin=require_digest_pin,
             fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
             prompt_version=prompt_version,
@@ -409,6 +433,7 @@ def _run_single_arm_on_repo(
             require_target_execution=require_target_execution,
             opaque_target=opaque_target,
             parallel_double_replay=parallel_double_replay,
+            docker_image=docker_image,
             require_digest_pin=require_digest_pin,
             fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
             prompt_version=prompt_version,
@@ -424,6 +449,7 @@ def _run_single_arm_on_repo(
             require_target_execution=require_target_execution,
             opaque_target=opaque_target,
             parallel_double_replay=parallel_double_replay,
+            docker_image=docker_image,
             require_digest_pin=require_digest_pin,
             pass_h03_context_to_h08=pass_h03_context_to_h08,
             fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
@@ -443,6 +469,7 @@ def _run_single_arm_on_repo(
             require_target_execution=require_target_execution,
             opaque_target=opaque_target,
             parallel_double_replay=parallel_double_replay,
+            docker_image=docker_image,
             require_digest_pin=require_digest_pin,
             fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
             prompt_version=prompt_version,
@@ -614,6 +641,7 @@ def compare_auditors(
                     require_target_execution=require_target_execution,
                     opaque_target=opaque_target,
                     parallel_double_replay=parallel_double_replay,
+                    docker_image=docker_image,
                     require_digest_pin=require_digest_pin,
                     pass_h03_context_to_h08=pass_h03_context_to_h08,
                     h08_min_probes_before_stop=h08_min_probes_before_stop,
@@ -653,6 +681,7 @@ def compare_auditors(
                     opaque_target=opaque_target,
                     parallel_double_replay=parallel_double_replay,
                     target_script_relpath=pair.fault_case.script_relpath,
+                    docker_image=docker_image,
                     require_digest_pin=require_digest_pin,
                 )
                 disc_s = time.monotonic() - t_disc
@@ -680,7 +709,7 @@ def compare_auditors(
             if is_buggy and eff_status == VerdictStatus.CONVICT:
                 fam = pair.fault_family.value
                 fam_kills[fam] = fam_kills.get(fam, 0) + 1
-                killed_names.add(repo_dir.name)
+                killed_names.add(pair.name)
             verdicts.append(
                 _to_pipeline_verdict(
                     pair,

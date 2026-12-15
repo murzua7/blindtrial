@@ -324,6 +324,7 @@ def verify_witness_discriminates(
     opaque_target: bool = False,
     parallel_double_replay: bool = False,
     target_script_relpath: str = "run.py",
+    docker_image: str = DEFAULT_DOCKER_IMAGE,
     require_digest_pin: bool = False,
 ) -> tuple[bool, VerdictStatus, VerdictStatus]:
     """Check that a convicting witness convicts `buggy_repo` while PASSING `clean_repo`."""
@@ -338,6 +339,7 @@ def verify_witness_discriminates(
         require_target_execution=require_target_execution,
         opaque_target=opaque_target,
         target_script_relpath=target_script_relpath,
+        docker_image=docker_image,
         require_digest_pin=require_digest_pin,
     )
     clean_v = verify_witness(
@@ -351,6 +353,7 @@ def verify_witness_discriminates(
         require_target_execution=require_target_execution,
         opaque_target=opaque_target,
         target_script_relpath=target_script_relpath,
+        docker_image=docker_image,
         require_digest_pin=require_digest_pin,
     )
     discriminates = (bug_v.status == VerdictStatus.CONVICT) and (

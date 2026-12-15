@@ -19,7 +19,7 @@ from blindtrial.auditors.hunters import (
     _run_hunter_loop,
     _validate_max_turns,
 )
-from blindtrial.sandbox import CONVICT_EXIT_CODE, IsolationMode
+from blindtrial.sandbox import CONVICT_EXIT_CODE, DEFAULT_DOCKER_IMAGE, IsolationMode
 from blindtrial.spec import ExperimentContract
 
 _DIFFERENTIAL_SYSTEM_PROMPT = f"""\
@@ -142,7 +142,10 @@ _DIFFERENTIAL_SYSTEM_PROMPT_V08 = (
 
 
 _DIFFERENTIAL_SYSTEM_PROMPT_V09 = (
-    _DIFFERENTIAL_SYSTEM_PROMPT_V08
+    _DIFFERENTIAL_SYSTEM_PROMPT_V08.replace(
+        "RuntimeError(p.stderr.strip()[:300])",
+        "RuntimeError(p.stderr.strip()[-400:])",
+    )
     + """\
 - TAIL-STDERR & NUMERICAL MICRO-CONVENTION DISCIPLINE (v0.9):
   * On non-zero target exit codes, ALWAYS propagate the TAIL of stderr (`p.stderr.strip()[-400:]`)
@@ -168,6 +171,7 @@ def run_differential_auditor(
     require_target_execution: bool = False,
     opaque_target: bool = False,
     parallel_double_replay: bool = False,
+    docker_image: str = DEFAULT_DOCKER_IMAGE,
     require_digest_pin: bool = False,
     fail_loud_on_zero_valid_probes: bool = False,
     prompt_version: str = "v0.2",
@@ -183,6 +187,7 @@ def run_differential_auditor(
         preferred_backend=preferred_backend,
         strict_isolation=strict_isolation,
         opaque_target=opaque_target,
+        docker_image=docker_image,
         require_digest_pin=require_digest_pin,
     )
     if prompt_version == "v0.9":
@@ -214,12 +219,13 @@ def run_differential_auditor(
         script_relpath=script_relpath,
         data_relpath=data_relpath,
         max_turns=max_turns,
-        min_probes_before_stop=1 if prompt_version in {"v0.5", "v0.8"} else 0,
+        min_probes_before_stop=1 if prompt_version in {"v0.5", "v0.8", "v0.9"} else 0,
         preferred_backend=preferred_backend,
         strict_isolation=strict_isolation,
         require_target_execution=require_target_execution,
         opaque_target=opaque_target,
         parallel_double_replay=parallel_double_replay,
+        docker_image=docker_image,
         require_digest_pin=require_digest_pin,
         fail_loud_on_zero_valid_probes=fail_loud_on_zero_valid_probes,
         sanitize_feedback=True,
