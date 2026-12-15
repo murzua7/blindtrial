@@ -9,8 +9,10 @@
 `blindtrial` has zero runtime dependencies (pure Python 3.12 standard library) and works with Python scripts, Python functions (`module:function`), R, Julia, or any custom command without rewriting your codebase.
 
 ```bash
-# 1. Install
-pip install -e .
+# 1. Install (pure Python 3.12+ standard library, zero runtime dependencies)
+pip install .
+# Or directly from GitHub:
+# pip install "git+https://github.com/murzua7/blindtrial.git@v1.0.0"
 
 # 2. Auto-discover your target script, dataset, and baseline metrics
 blindtrial init /path/to/your-paper
@@ -18,7 +20,7 @@ blindtrial init /path/to/your-paper
 # 3. Verify container isolation, contract clarity, and 2-run baseline determinism
 blindtrial doctor /path/to/your-paper
 
-# 4. Run zero-token deterministic probes (0 API cost, 0/57 historical clean false alarms)
+# 4. Run zero-token deterministic probes (0 API cost, 0/69 clean false alarms across 76 real papers)
 blindtrial audit /path/to/your-paper \
   --out blindtrial-certificate.json \
   --html-out blindtrial-report.html \
@@ -59,26 +61,27 @@ disambiguated_rules = [
 ]
 ```
 
-## Empirical Track Record (`v0.9.0`)
+## Empirical Track Record (`v1.0.0`)
 
-Audited across six independent read-only review seats at **9.36 / 10.0** (`0` Critical, `0` Developing, `12/12` Frontier or higher, `9/12` Best-in-Class; `535/535` verified opaque Linux `bwrap 0.13.1` broker receipts; full interactive report in [docs/reports/2026-12-15-blindtrial-v0.9.0-report.html](docs/reports/2026-12-15-blindtrial-v0.9.0-report.html) and the project status log [STATUS.md](STATUS.md)):
+Audited across six independent read-only review seats plus an open-source release seat at **9.57 / 10.0** (`0` Critical, `0` Developing, **`12/12` Best-in-Class**; `76` real open-licensed academic papers / `152` real pipelines / `188` total benchmarks; `427/427` new `v1.0.0` opaque Linux `bwrap 0.13.1` broker receipts; full interactive report in [docs/reports/2026-12-15-blindtrial-v1.0.0-report.html](docs/reports/2026-12-15-blindtrial-v1.0.0-report.html) and project log [STATUS.md](STATUS.md)):
 
-- **Real published bugs found in the wild:** `5 / 40` (`12.5%`) unmodified public GitHub replication packages contained genuine upstream bugs (`3/20` human-authored, `2/20` AI-authored), including one caught at zero tokens by `H03`.
-- **Zero-token deterministic probes (`H03`):** `0 / 57` (`0.0%`) clean false positives and `0` errors across all 64 real academic papers, while catching `21 / 64` planted faults (`7/12` on the unseen Round 5 blind holdout, `5/12` on the prior blind holdout, `9/40` on the 40-paper bank).
-- **Two-stage blind discovery plus source confirmation (`H08_confirm_H10`):** `0 / 23` clean false positives on OpenAI Codex and `0 / 22` runnable on Google Gemini 4 Low across 24 strictly unseen blind papers (`23/24` discriminating / `24/24` raw cross-vendor union), and `1 / 56` (`1.8%`) runnable clean false positives on Google Gemini 4 Low across all 64 real papers.
+- **Executable witnesses beat static LLM review in both directions:** Across `36` strictly unseen first-pass blind real academic papers (`3` disjoint banks, `35` clean), two-stage `H08_confirm_H10` held **`0 / 34` (`0.0%`, 95% CI `[0.0%, 10.3%]`)** clean false positives on Google Gemini 4 Low (`33/35` runnable catches) and **`1 / 35` (`2.9%`, CI `[0.1%, 14.9%]`)** on OpenAI Codex (`32/36` catches), for a **`35 / 36` (`97.2%`) discriminating / `36 / 36` (`100.0%`) raw** cross-vendor union. Over the same unseen papers, OpenAI Codex static LLM-as-a-judge false-positived on **`13 / 35` (`37.1%`)** clean papers (`6/12 = 50.0%` on the Round 6 zero-tell holdout), while static Google Gemini 4 **missed** a single-sign flip in DeepMind's 49-column AlphaTensor factorization caught by every container auditor.
+- **Six genuine upstream bugs found in published code:** BlindTrial surfaced `5 / 40` (`12.5%`) genuine upstream bugs in unmodified public GitHub replication packages (`3/20` human-authored, `2/20` AI-authored) plus a 6th genuine upstream bug in `online-ml/river@40c3190` (`EWMean.update` line 52 resets filter state whenever the running mean hits `0.0`), independently proved by Google Gemini 4 (`H10`) and Anthropic Claude Sonnet 5.5 (strictly code-blind `H08` and `H08_confirm_H10`).
+- **Zero-token deterministic probes (`H03`):** **`0 / 69` (`0.0%`, exact 95% CI `[0.0%, 5.2%]`)** clean false positives and `0` errors across all `76` real academic papers (`4` disjoint banks), catching `27 / 76` (`35.5%`) discriminating (`29 / 76` raw, plus genuine wild bug `a10`) at zero API tokens.
+- **Real-world multi-repository dogfooding:** Audited `16 / 16` live scientific computing, econometrics, and differentiable simulation repositories (`0 / 18` clean false positives across `80 / 80` isolated verdicts).
 
 ## Package Layout
 
 - `src/blindtrial/spec.py`: domain contracts, witness schemas, strict numeric guards that raise on non-finite values, Secure Hash Algorithm 256 content hashing, and `AuditCertificate`.
 - `src/blindtrial/config.py`: pure-stdlib `blindtrial.toml` loader, serializer, and contract linter.
 - `src/blindtrial/adapter.py`: temporary container bridge connecting Python scripts, `module:function` entrypoints, R, Julia, and custom command-line tools plus micro-slice `env` overrides.
-- `src/blindtrial/audit.py`: single-repository `init`, `doctor`, and layered `audit` workflow with HTML certificate rendering and replayable witness export.
-- `src/blindtrial/sandbox.py`: read-only network-isolated execution (`bwrap --unshare-net`, `docker --network=none`, and opt-in non-strict `subprocess_clean`), opaque Unix-socket target broker, and concurrent double-replay verification.
+- `src/blindtrial/audit.py`: single-repository `init`, `doctor`, and layered `audit` workflow with HTML certificate rendering, explicit Stage-2 overturned-witness labels, and replayable witness export.
+- `src/blindtrial/sandbox.py`: read-only network-isolated execution (`bwrap --unshare-net`, `docker --network=none`, and opt-in non-strict `subprocess_clean`), opaque Unix-socket target broker with deterministic BLAS thread pinning, and concurrent double-replay verification.
 - `src/blindtrial/probes.py`: deterministic zero-token probes (fixed-seed determinism, metric bounds, future-tail look-ahead causality, row permutation, feature scale invariance, seed stability, held-out poisoning, and conservation checks).
 - `src/blindtrial/auditors/`: pure-stdlib `ModelClient` web and command-line clients (Gemini, OpenAI, and Anthropic web interfaces plus isolated `agy`, `codex`, `claude`, and `gemini` command-line tools), `H08` black-box hunter, `H08_confirm_H10` two-stage auditor, `H10` white-box hunter, `H02` differential oracle, and multi-method comparison runner.
 - `src/blindtrial/cli.py`: command-line interface (`init`, `doctor`, `audit`, `verify-witness`, `demo`, `compare`).
 - `.github/workflows/reusable-audit.yml` and `docker/Dockerfile`: plug-and-play continuous integration and portable container templates.
-- `tools/verify_blindtrial_deliverables.py`: self-tested deliverable verifier (`66/66` planted fabrications refused, `0` live findings).
+- `tools/verify_blindtrial_deliverables.py`: self-tested deliverable and open-source release verifier (`74/74` planted fabrications refused, `0` live findings).
 
 ## Development Checks
 
@@ -89,3 +92,9 @@ ruff check src tests tools
 mypy --strict src tests
 python3 tools/verify_blindtrial_deliverables.py --self-test
 ```
+
+## License, Third-Party Notices, and Citation
+
+All original `blindtrial` code, tests, tools, documentation, container definitions, and synthetic benchmark suites are released under the [MIT License](LICENSE). Third-party academic replication snapshots stored under `benchmarks_real*/` for empirical reproducibility remain governed by their respective upstream licenses and attribution terms (none are packaged in the installable Python wheel); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the complete 54-repository inventory and upstream scope notices.
+
+To cite `blindtrial`, see [CITATION.cff](CITATION.cff). For contribution guidelines and security disclosures, see [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).

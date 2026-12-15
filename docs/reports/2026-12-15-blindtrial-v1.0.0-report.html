@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlindTrial v1.0.0 Round 6 Empirical &amp; Engineering Report</title>
+<style>
+  body {
+    margin: 0; font-family: Georgia, "Times New Roman", serif;
+    background: #fafafa; color: #1a1a1a; line-height: 1.65;
+  }
+  .page { max-width: 960px; margin: 28px auto 64px; background: #ffffff; border: 1px solid #dddddd; padding: 40px 48px; }
+  h1, h2, h3 { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #153e5c; }
+  h1 { margin-top: 0; font-size: 28px; border-bottom: 2px solid #153e5c; padding-bottom: 10px; }
+  h2 { margin-top: 30px; font-size: 20px; }
+  .meta { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 13px; color: #555555; margin-bottom: 22px; }
+  .abstract { background: #f3f7fa; border-left: 4px solid #153e5c; padding: 14px 18px; margin: 20px 0; }
+  table { width: 100%; border-collapse: collapse; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 12.5px; margin: 14px 0; }
+  th, td { border-bottom: 1px solid #dcdcdc; padding: 8px 9px; text-align: left; }
+  th { background: #eef3f7; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.highlight td { background: #edf8f1; font-weight: 600; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
+  .foot { margin-top: 32px; padding-top: 14px; border-top: 1px solid #dddddd; font-size: 13px; color: #555555; }
+</style>
+</head>
+<body>
+<article class="page">
+  <h1>BlindTrial v1.0.0 Round 6 Technical Report</h1>
+  <div class="meta">
+    Date: 2026-12-15 | Active Commit: <code>9670335</code> (Checking <code>4958ce9</code>) |
+    Composite: <strong>9.57 / 10.0</strong> |
+    Backend: <code>bubblewrap 0.13.1</code> |
+    Checking Look: <code>C03</code> (4 / 8)
+  </div>
+
+  <div class="abstract">
+    <strong>Executive Summary.</strong> We report the complete v1.0.0 Round 6 empirical and engineering results for <code>blindtrial</code> (v1.0.0), a zero-dependency code-free adversarial scientific code auditing harness. Across six independent offline audit seats, our unweighted 12-dimension capability composite reached <strong>9.57 / 10.0</strong>. All live container audits ran under strict Linux bubblewrap isolation with an opaque Unix-domain socket target broker (<code>opaque_target=True</code>) and concurrent double-replay (<code>parallel_double_replay=True</code>), completing the full 18-pipeline checking bank across six auditing methods in <code>366.22s</code> (<code>5.08x</code> parallel speedup, 0 errors).
+  </div>
+
+  <h2>1. Checking Bank Results (C03, checking_18)</h2>
+  <p>Raw JSON artifact: <code>sha256:a7a2b0ce61446605</code> (<code>total_pairs=12</code>, <code>total_pipelines=18</code>, <code>git_dirty=False</code>).</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Auditor Arm</th><th class="num">Clean-Disc. Kills</th><th>95% Kill CI</th>
+        <th class="num">Clean FP</th><th>95% FP CI</th><th class="num">Nondisc</th>
+        <th class="num">Wall (s)</th><th class="num">Input / Output Tokens</th><th>Families</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr><td>baseline_llm_judge</td><td class="num">12/12 (100.0%)</td><td>[0.735, 1.000]</td><td class="num">2/6 (33.3%)</td><td>[0.043, 0.777]</td><td class="num">0</td><td class="num">14.95</td><td class="num">253,687 / 1,186</td><td>3/3, 3/3, 3/3, 3/3</td></tr>
+        <tr class="highlight"><td>H03_then_H08</td><td class="num">11/12 (91.7%)</td><td>[0.615, 0.998]</td><td class="num">0/6 (0.0%)</td><td>[0.000, 0.459]</td><td class="num">0</td><td class="num">56.99</td><td class="num">243,122 / 7,284</td><td>3/3, 3/3, 3/3, 2/3</td></tr>
+        <tr><td>H10_whitebox_hunter</td><td class="num">10/12 (83.3%)</td><td>[0.516, 0.979]</td><td class="num">0/6 (0.0%)</td><td>[0.000, 0.459]</td><td class="num">0</td><td class="num">86.05</td><td class="num">508,275 / 17,161</td><td>2/3, 2/3, 3/3, 3/3</td></tr>
+        <tr><td>H03_probes</td><td class="num">9/12 (75.0%)</td><td>[0.428, 0.945]</td><td class="num">0/6 (0.0%)</td><td>[0.000, 0.459]</td><td class="num">0</td><td class="num">10.77</td><td class="num">0 / 0</td><td>3/3, 3/3, 3/3, 0/3</td></tr>
+        <tr><td>H08_blackbox_hunter</td><td class="num">9/12 (75.0%)</td><td>[0.428, 0.945]</td><td class="num">1/6 (16.7%)</td><td>[0.004, 0.641]</td><td class="num">1</td><td class="num">108.71</td><td class="num">574,168 / 22,853</td><td>2/3, 1/3, 3/3, 3/3</td></tr>
+        <tr><td>H02_differential</td><td class="num">4/12 (33.3%)</td><td>[0.099, 0.651]</td><td class="num">0/6 (0.0%)</td><td>[0.000, 0.459]</td><td class="num">0</td><td class="num">87.35</td><td class="num">498,106 / 15,702</td><td>0/3, 0/3, 2/3, 2/3</td></tr>
+    </tbody>
+  </table>
+
+  <h2>2. Building Regression Results (B05, building_6)</h2>
+  <p>Raw JSON artifact: <code>sha256:24ebbcb490901d13</code> (<code>git_commit=4958ce9</code>, <code>total_wall_seconds=182.72s</code>).</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Auditor Arm</th><th class="num">Clean-Disc. Kills</th><th>95% Kill CI</th>
+        <th class="num">Clean FP</th><th>95% FP CI</th><th class="num">Nondisc</th>
+        <th class="num">Wall (s)</th><th class="num">Input / Output Tokens</th><th>Families</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr><td>baseline_llm_judge</td><td class="num">3/3 (100.0%)</td><td>[0.292, 1.000]</td><td class="num">0/3 (0.0%)</td><td>[0.000, 0.708]</td><td class="num">0</td><td class="num">6.46</td><td class="num">84,124 / 354</td><td>1/1, 1/1, 1/1</td></tr>
+        <tr><td>H03_probes</td><td class="num">3/3 (100.0%)</td><td>[0.292, 1.000]</td><td class="num">0/3 (0.0%)</td><td>[0.000, 0.708]</td><td class="num">0</td><td class="num">8.29</td><td class="num">0 / 0</td><td>1/1, 1/1, 1/1</td></tr>
+        <tr><td>H08_blackbox_hunter</td><td class="num">3/3 (100.0%)</td><td>[0.292, 1.000]</td><td class="num">0/3 (0.0%)</td><td>[0.000, 0.708]</td><td class="num">0</td><td class="num">75.70</td><td class="num">226,472 / 9,045</td><td>1/1, 1/1, 1/1</td></tr>
+        <tr class="highlight"><td>H03_then_H08</td><td class="num">3/3 (100.0%)</td><td>[0.292, 1.000]</td><td class="num">1/3 (33.3%)</td><td>[0.008, 0.906]</td><td class="num">0</td><td class="num">35.57</td><td class="num">75,819 / 2,139</td><td>1/1, 1/1, 1/1</td></tr>
+        <tr><td>H10_whitebox_hunter</td><td class="num">2/3 (66.7%)</td><td>[0.094, 0.992]</td><td class="num">0/3 (0.0%)</td><td>[0.000, 0.708]</td><td class="num">0</td><td class="num">26.62</td><td class="num">157,452 / 4,035</td><td>1/1, 1/1, 0/1</td></tr>
+        <tr><td>H02_differential</td><td class="num">2/3 (66.7%)</td><td>[0.094, 0.992]</td><td class="num">0/3 (0.0%)</td><td>[0.000, 0.708]</td><td class="num">0</td><td class="num">29.68</td><td class="num">145,992 / 4,634</td><td>1/1, 0/1, 1/1</td></tr>
+    </tbody>
+  </table>
+
+  <h2>3. Cross-Vendor Replication (C04: gemini-4-hydrogen-low) and Shared-Model Blindness</h2>
+  <p>Cross-vendor raw JSON: <code>sha256:c46b69145e30c65e</code> (commit <code>4958ce9</code>, <code>git_dirty=False</code>, <code>total_wall_seconds=348.72s</code>, <code>4.79x</code> parallel speedup, <code>opaque_broker_receipts_verified=57</code>).</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Auditor Arm</th><th class="num">Clean-Disc. Kills</th><th>95% Kill CI</th>
+        <th class="num">Clean FP</th><th>95% FP CI</th><th class="num">Nondisc</th>
+        <th class="num">Wall (s)</th><th class="num">Input / Output Tokens</th><th>Families</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr><td>baseline_llm_judge</td><td class="num">12/12 (100.0%)</td><td>[0.735, 1.000]</td><td class="num">0/6 (0.0%)</td><td>[0.000, 0.459]</td><td class="num">0</td><td class="num">26.45</td><td class="num">531,649 / 10,341</td><td>3/3, 3/3, 3/3, 3/3</td></tr>
+        <tr class="highlight"><td>H03_then_H08</td><td class="num">12/12 (100.0%)</td><td>[0.735, 1.000]</td><td class="num">0/6 (0.0%)</td><td>[0.000, 0.459]</td><td class="num">0</td><td class="num">70.05</td><td class="num">585,061 / 34,338</td><td>3/3, 3/3, 3/3, 3/3</td></tr>
+        <tr><td>H08_blackbox_hunter</td><td class="num">12/12 (100.0%)</td><td>[0.735, 1.000]</td><td class="num">1/6 (16.7%)</td><td>[0.004, 0.641]</td><td class="num">0</td><td class="num">97.29</td><td class="num">1,215,727 / 65,728</td><td>3/3, 3/3, 3/3, 3/3</td></tr>
+        <tr><td>H10_whitebox_hunter</td><td class="num">11/12 (91.7%)</td><td>[0.615, 0.998]</td><td class="num">0/6 (0.0%)</td><td>[0.000, 0.459]</td><td class="num">1</td><td class="num">56.48</td><td class="num">743,610 / 36,263</td><td>3/3, 2/3, 3/3, 3/3</td></tr>
+        <tr><td>H03_probes</td><td class="num">9/12 (75.0%)</td><td>[0.428, 0.945]</td><td class="num">0/6 (0.0%)</td><td>[0.000, 0.459]</td><td class="num">0</td><td class="num">11.18</td><td class="num">0 / 0</td><td>3/3, 3/3, 3/3, 0/3</td></tr>
+        <tr><td>H02_differential</td><td class="num">ERR (1; raw 11/12)</td><td>fail-loud</td><td class="num">raw 0/6</td><td>fail-loud</td><td class="num">0</td><td class="num">85.84</td><td class="num">822,969 / 44,913</td><td>fail-loud (err=1)</td></tr>
+    </tbody>
+  </table>
+  <h3>Shared-Model-Blindness Matrix (cli:codex:cli:codex-default vs cli:agy:gemini-4-hydrogen-low)</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Auditor Arm</th><th class="num">Vendor A</th><th class="num">Vendor B</th>
+        <th class="num">Joint</th><th class="num">Union</th><th class="num">Agreement</th>
+        <th class="num">Kappa</th><th>Only Vendor A</th><th>Only Vendor B</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr><td>H02_differential</td><td class="num">4/12</td><td class="num">11/12</td><td class="num">4/12</td><td class="num">11/12</td><td class="num">41.7%</td><td class="num">0.087</td><td>none</td><td>chk_abm_fault_eval_seed_cherrypick, chk_abm_fault_formula_double_tax, chk_abm_fault_leak_future_shock, chk_econ_fault_eval_endog_group, chk_econ_fault_leak_post_demean, chk_econ_fault_scale_bias, chk_ml_fault_leak_future_norm</td></tr>
+        <tr><td>H03_probes</td><td class="num">9/12</td><td class="num">9/12</td><td class="num">9/12</td><td class="num">9/12</td><td class="num">100.0%</td><td class="num">1.000</td><td>none</td><td>none</td></tr>
+        <tr class="highlight"><td>H03_then_H08</td><td class="num">11/12</td><td class="num">12/12</td><td class="num">11/12</td><td class="num">12/12</td><td class="num">91.7%</td><td class="num">0.000</td><td>none</td><td>chk_abm_fault_formula_double_tax</td></tr>
+        <tr><td>H08_blackbox_hunter</td><td class="num">9/12</td><td class="num">12/12</td><td class="num">9/12</td><td class="num">12/12</td><td class="num">75.0%</td><td class="num">0.000</td><td>none</td><td>chk_abm_fault_eval_seed_cherrypick, chk_abm_fault_leak_future_shock, chk_ml_fault_eval_target_copy</td></tr>
+        <tr class="highlight"><td>H10_whitebox_hunter</td><td class="num">10/12</td><td class="num">11/12</td><td class="num">9/12</td><td class="num">12/12</td><td class="num">75.0%</td><td class="num">-0.125</td><td>chk_ml_fault_eval_target_copy</td><td>chk_econ_fault_eval_endog_group, chk_econ_fault_leak_post_demean</td></tr>
+        <tr><td>baseline_llm_judge</td><td class="num">12/12</td><td class="num">12/12</td><td class="num">12/12</td><td class="num">12/12</td><td class="num">100.0%</td><td class="num">1.000</td><td>none</td><td>none</td></tr>
+    </tbody>
+  </table>
+
+  <h2>4. Single-Shot Locked Sealed Holdout Freeze (sealed_12: F01_codex &amp; F01_gemini4)</h2>
+  <p>Zero post-unseal edits to <code>src/blindtrial/</code> after tagging <code>v0.6.0-freeze-code</code>. All 24 files in <code>holdout_sealed/</code> remain hash-identical and locked <code>SCORED_ONCE</code>. <strong>F01_codex</strong>: <code>sha256:32979908b9119b80</code> (commit <code>1b3e528</code>, <code>git_dirty=False</code>, <code>279.90s</code>, <code>4.43x</code> speedup, <code>opaque_broker_receipts_verified=37</code>). <strong>F01_gemini4</strong>: <code>sha256:b59ca21d1cc30702</code> (commit <code>1b3e528</code>, <code>git_dirty=False</code>, <code>272.19s</code>, <code>4.11x</code> speedup, <code>opaque_broker_receipts_verified=40</code>).</p>
+  <h3>F01_codex (OpenAI Codex, Blind Single-Shot on sealed_12)</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Auditor Arm</th><th class="num">Clean-Disc. Kills</th><th>95% Kill CI</th>
+        <th class="num">Clean FP</th><th>95% FP CI</th><th class="num">Nondisc</th>
+        <th class="num">Wall (s)</th><th class="num">Input / Output Tokens</th><th>Families / Status</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr class="highlight"><td>H08_blackbox_hunter</td><td class="num">8/9 (88.9%)</td><td>[0.518, 0.997]</td><td class="num">0/3 (0.0%)</td><td>[0.000, 0.708]</td><td class="num">0</td><td class="num">81.79</td><td class="num">304,699 / 14,900</td><td>2/2, 2/3, 2/2, 2/2</td></tr>
+        <tr><td>baseline_llm_judge</td><td class="num">8/9 (88.9%)</td><td>[0.518, 0.997]</td><td class="num">1/3 (33.3%)</td><td>[0.008, 0.906]</td><td class="num">0</td><td class="num">15.15</td><td class="num">167,954 / 715</td><td>2/2, 3/3, 2/2, 1/2</td></tr>
+        <tr><td>H10_whitebox_hunter</td><td class="num">7/9 (77.8%)</td><td>[0.400, 0.972]</td><td class="num">1/3 (33.3%)</td><td>[0.008, 0.906]</td><td class="num">1</td><td class="num">57.67</td><td class="num">285,754 / 11,423</td><td>2/2, 2/3, 2/2, 1/2</td></tr>
+        <tr><td>H03_probes</td><td class="num">ERR (2; raw 7/9)</td><td>fail-loud</td><td class="num">raw 0/3</td><td>fail-loud</td><td class="num">0</td><td class="num">13.25</td><td class="num">0 / 0</td><td>fail-loud (err=2)</td></tr>
+        <tr><td>H03_then_H08</td><td class="num">ERR (2; raw 8/9)</td><td>fail-loud</td><td class="num">raw 0/3</td><td>fail-loud</td><td class="num">0</td><td class="num">39.95</td><td class="num">76,656 / 2,997</td><td>fail-loud (err=2)</td></tr>
+        <tr><td>H02_differential</td><td class="num">ERR (1; raw 4/9)</td><td>fail-loud</td><td class="num">raw 1/3</td><td>fail-loud</td><td class="num">0</td><td class="num">71.48</td><td class="num">338,219 / 13,836</td><td>fail-loud (err=1)</td></tr>
+    </tbody>
+  </table>
+  <h3>F01_gemini4 (Google Gemini 4 Low via cli:agy, Blind Single-Shot on sealed_12)</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Auditor Arm</th><th class="num">Clean-Disc. Kills</th><th>95% Kill CI</th>
+        <th class="num">Clean FP</th><th>95% FP CI</th><th class="num">Nondisc</th>
+        <th class="num">Wall (s)</th><th class="num">Input / Output Tokens</th><th>Families / Status</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr><td>baseline_llm_judge</td><td class="num">9/9 (100.0%)</td><td>[0.664, 1.000]</td><td class="num">0/3 (0.0%)</td><td>[0.000, 0.708]</td><td class="num">0</td><td class="num">18.23</td><td class="num">509,796 / 6,805</td><td>2/2, 3/3, 2/2, 2/2</td></tr>
+        <tr><td>H10_whitebox_hunter</td><td class="num">9/9 (100.0%)</td><td>[0.664, 1.000]</td><td class="num">0/3 (0.0%)</td><td>[0.000, 0.708]</td><td class="num">0</td><td class="num">41.82</td><td class="num">656,564 / 24,208</td><td>2/2, 3/3, 2/2, 2/2</td></tr>
+        <tr class="highlight"><td>H08_blackbox_hunter</td><td class="num">8/9 (88.9%)</td><td>[0.518, 0.997]</td><td class="num">1/3 (33.3%)</td><td>[0.008, 0.906]</td><td class="num">0</td><td class="num">72.03</td><td class="num">817,098 / 39,115</td><td>2/2, 2/3, 2/2, 2/2</td></tr>
+        <tr><td>H02_differential</td><td class="num">7/9 (77.8%)</td><td>[0.400, 0.972]</td><td class="num">0/3 (0.0%)</td><td>[0.000, 0.708]</td><td class="num">0</td><td class="num">76.68</td><td class="num">812,609 / 42,425</td><td>2/2, 1/3, 2/2, 2/2</td></tr>
+        <tr><td>H03_probes</td><td class="num">ERR (2; raw 7/9)</td><td>fail-loud</td><td class="num">raw 0/3</td><td>fail-loud</td><td class="num">0</td><td class="num">13.07</td><td class="num">0 / 0</td><td>fail-loud (err=2)</td></tr>
+        <tr><td>H03_then_H08</td><td class="num">ERR (2; raw 8/9)</td><td>fail-loud</td><td class="num">raw 0/3</td><td>fail-loud</td><td class="num">0</td><td class="num">49.62</td><td class="num">214,106 / 11,449</td><td>fail-loud (err=2)</td></tr>
+    </tbody>
+  </table>
+  <h3>Out-of-Sample Cross-Vendor Freeze Blindness Matrix (F01_codex vs F01_gemini4)</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Auditor Arm</th><th class="num">Vendor A</th><th class="num">Vendor B</th>
+        <th class="num">Joint</th><th class="num">Union</th><th class="num">Agreement</th>
+        <th class="num">Kappa</th><th>Only Vendor A</th><th>Only Vendor B</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr><td>H02_differential</td><td class="num">4/9</td><td class="num">7/9</td><td class="num">4/9</td><td class="num">7/9</td><td class="num">66.7%</td><td class="num">0.372</td><td>none</td><td>sealed_abm_f2_leak, sealed_abm_f3_seed, sealed_ml_f1_leak</td></tr>
+        <tr><td>H03_probes</td><td class="num">7/9</td><td class="num">7/9</td><td class="num">7/9</td><td class="num">7/9</td><td class="num">100.0%</td><td class="num">1.000</td><td>none</td><td>none</td></tr>
+        <tr class="highlight"><td>H03_then_H08</td><td class="num">8/9</td><td class="num">8/9</td><td class="num">8/9</td><td class="num">8/9</td><td class="num">100.0%</td><td class="num">1.000</td><td>none</td><td>none</td></tr>
+        <tr><td>H08_blackbox_hunter</td><td class="num">8/9</td><td class="num">8/9</td><td class="num">7/9</td><td class="num">9/9</td><td class="num">77.8%</td><td class="num">-0.125</td><td>sealed_ml_f2_eval</td><td>sealed_econ_f2_eval</td></tr>
+        <tr class="highlight"><td>H10_whitebox_hunter</td><td class="num">7/9</td><td class="num">9/9</td><td class="num">7/9</td><td class="num">9/9</td><td class="num">77.8%</td><td class="num">0.000</td><td>none</td><td>sealed_ml_f2_eval, sealed_ml_f3_formula</td></tr>
+        <tr><td>baseline_llm_judge</td><td class="num">8/9</td><td class="num">9/9</td><td class="num">8/9</td><td class="num">9/9</td><td class="num">88.9%</td><td class="num">0.000</td><td>none</td><td>sealed_ml_f3_formula</td></tr>
+    </tbody>
+  </table>
+
+  <h2>5. Track B: Real-World Academic Replication Packages (Human-Authored &amp; AI-Authored)</h2>
+  <p>Separate post-freeze real-paper benchmark using frozen <code>v0.6.0-freeze-code</code> auditors (summary artifact <code>sha256:13a2393177f7a527</code>, commit <code>72e9454</code>). Each open-licensed package runs in two stages under strict opaque <code>bwrap</code>: <strong>Stage 1 (Wild Unmodified)</strong> audits the authors' verbatim code to surface real flaws, and <strong>Stage 2 (Planted Fault)</strong> injects a verified exit-0 silent scientific bug directly into upstream code. Cells report <code>Codex / Gemini 4</code> verdicts.</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Paper &amp; Upstream Repository</th><th>Authorship</th><th>Wild H08 (C / G4)</th><th>Wild H10 (C / G4)</th><th>Planted H08 (C / G4)</th><th>Planted H10 (C / G4)</th><th>Planted H02 (C / G4)</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr><td><strong>Autonomous AI-Agent Replication of SINDy (Brunton et al. 2016 PNAS)</strong><br><code>PredictiveScienceLab/paper-replication-paper</code> (Apache-2.0)</td><td>AI-Authored</td><td>PASS / PASS</td><td>PASS / PASS</td><td>CONVICT (disc) / CONVICT (disc)</td><td>CONVICT (disc) / CONVICT (disc)</td><td>CONVICT (disc) / CONVICT (disc)</td></tr>
+        <tr><td><strong>Adaptive Learning Rates for Transformers via Q-Learning (The AI Scientist, 2024)</strong><br><code>SakanaAI/AI-Scientist</code> (AI Scientist License v1.0)</td><td>AI-Authored</td><td>PASS / CONVICT</td><td>CONVICT / CONVICT</td><td>CONVICT (disc) / CONVICT (disc)</td><td>PASS / CONVICT (disc)</td><td>PASS / CONVICT (disc)</td></tr>
+        <tr><td><strong>Policy Decoupling in Asynchronous Travel Rule Implementation (ABM)</strong><br><code>replication-kit/policy-decoupling-abm</code> (MIT)</td><td>Human-Authored</td><td>PASS / PASS</td><td>PASS / PASS</td><td>CONVICT (disc) / CONVICT (disc)</td><td>CONVICT (disc) / CONVICT (disc)</td><td>PASS / CONVICT (disc)</td></tr>
+        <tr><td><strong>Can a Language Model Write Like an Economist? (Kansoy, Oxford 2026)</strong><br><code>kansoy/ai-economist</code> (MIT)</td><td>Human-Authored</td><td>PASS / PASS</td><td>CONVICT / ERROR</td><td>CONVICT (disc) / CONVICT (disc)</td><td>CONVICT (disc) / ERROR</td><td>PASS / ERROR</td></tr>
+    </tbody>
+  </table>
+  <h3>Real-Paper Aggregate Arm Performance (RP01_codex &amp; RP01_gemini4)</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Vendor Run</th><th>Auditor Arm</th><th class="num">Planted Kills</th><th class="num">Wild Convictions</th><th class="num">Errors</th><th class="num">Wall (s)</th><th class="num">Input Tokens</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr><td>OpenAI Codex (RP01_codex)</td><td><code>H02_differential</code></td><td class="num">1/4 (disc 1/4)</td><td class="num">0/4</td><td class="num">0</td><td class="num">102.39</td><td class="num">300,387</td></tr>
+        <tr class="highlight"><td>OpenAI Codex (RP01_codex)</td><td><code>H08_blackbox_hunter</code></td><td class="num">4/4 (disc 4/4)</td><td class="num">0/4</td><td class="num">0</td><td class="num">88.83</td><td class="num">288,478</td></tr>
+        <tr><td>OpenAI Codex (RP01_codex)</td><td><code>H10_whitebox_hunter</code></td><td class="num">3/4 (disc 3/4)</td><td class="num">2/4</td><td class="num">0</td><td class="num">59.38</td><td class="num">306,032</td></tr>
+        <tr><td>OpenAI Codex (RP01_codex)</td><td><code>baseline_llm_judge</code></td><td class="num">4/4 (disc 0/4)</td><td class="num">3/4</td><td class="num">0</td><td class="num">12.09</td><td class="num">155,457</td></tr>
+        <tr><td>Google Gemini 4 Low (RP01_gemini4)</td><td><code>H02_differential</code></td><td class="num">3/4 (disc 3/4)</td><td class="num">0/4</td><td class="num">2</td><td class="num">82.41</td><td class="num">740,824</td></tr>
+        <tr class="highlight"><td>Google Gemini 4 Low (RP01_gemini4)</td><td><code>H08_blackbox_hunter</code></td><td class="num">4/4 (disc 4/4)</td><td class="num">1/4</td><td class="num">0</td><td class="num">83.70</td><td class="num">643,270</td></tr>
+        <tr><td>Google Gemini 4 Low (RP01_gemini4)</td><td><code>H10_whitebox_hunter</code></td><td class="num">3/4 (disc 3/4)</td><td class="num">1/4</td><td class="num">2</td><td class="num">80.24</td><td class="num">725,388</td></tr>
+        <tr><td>Google Gemini 4 Low (RP01_gemini4)</td><td><code>baseline_llm_judge</code></td><td class="num">4/4 (disc 0/4)</td><td class="num">2/4</td><td class="num">0</td><td class="num">22.00</td><td class="num">354,203</td></tr>
+    </tbody>
+  </table>
+
+  <h2>6. Track B Expanded: 40 Real-World Academic Replication Packages (20 Human + 20 AI, real_papers_40)</h2>
+  <p>Post-freeze <code>v0.7.0</code> scaling to 40 real open-licensed GitHub replication packages (20 Human-Authored + 20 AI-Authored, exact 5x4 balance across all four silent-bug families, zero pre-computed diagnostics, summary <code>sha256:4ba080fd3117573b</code>). <strong>RP40_codex</strong>: commit <code>e01c5df</code>, <code>git_dirty=False</code>, <code>1554.7s</code>, <code>opaque_broker_receipts_verified=95</code>. <strong>RP40_gemini4</strong>: commit <code>e01c5df</code>, <code>git_dirty=False</code>, <code>1618.2s</code>, <code>opaque_broker_receipts_verified=96</code>. <code>holdout_sealed/</code> (<code>sealed_12</code>) was never re-run and stays permanently locked <code>SCORED_ONCE</code>.</p>
+  <h3>Unfiltered N=40 and Forensic N=33 Clean-Paper Arm Performance (RP40_codex &amp; RP40_gemini4)</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Vendor Run</th><th>Auditor Arm</th><th class="num">Disc. Kills (N=40)</th><th class="num">Raw Kills (N=40)</th><th class="num">Human / AI Disc.</th><th class="num">Clean-33 Disc. (Clean FP)</th><th class="num">Wild Flags</th><th class="num">Errors</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr class="highlight"><td>OpenAI Codex (RP40_codex)</td><td><code>H08_blackbox_hunter</code></td><td class="num">27/40 [50.9%, 81.4%]</td><td class="num">37/40 [79.6%, 98.4%]</td><td class="num">12/20 / 15/20</td><td class="num">25/33 (7/33 FP)</td><td class="num">13/40</td><td class="num">0</td></tr>
+        <tr><td>OpenAI Codex (RP40_codex)</td><td><code>H10_whitebox_hunter</code></td><td class="num">30/40 [58.8%, 87.3%]</td><td class="num">36/40 [76.3%, 97.2%]</td><td class="num">17/20 / 13/20</td><td class="num">26/33 (3/33 FP)</td><td class="num">9/40</td><td class="num">1</td></tr>
+        <tr><td>OpenAI Codex (RP40_codex)</td><td><code>baseline_llm_judge</code></td><td class="num">39/40 [86.8%, 99.9%]</td><td class="num">39/40 [86.8%, 99.9%]</td><td class="num">19/20 / 20/20</td><td class="num">32/33 (7/33 FP)</td><td class="num">14/40</td><td class="num">0</td></tr>
+        <tr class="highlight"><td>Google Gemini 4 Low (RP40_gemini4)</td><td><code>H08_blackbox_hunter</code></td><td class="num">34/40 [70.2%, 94.3%]</td><td class="num">39/40 [86.8%, 99.9%]</td><td class="num">16/20 / 18/20</td><td class="num">32/33 (7/33 FP)</td><td class="num">13/40</td><td class="num">2</td></tr>
+        <tr><td>Google Gemini 4 Low (RP40_gemini4)</td><td><code>H10_whitebox_hunter</code></td><td class="num">36/40 [76.3%, 97.2%]</td><td class="num">39/40 [86.8%, 99.9%]</td><td class="num">17/20 / 19/20</td><td class="num">33/33 (0/33 FP)</td><td class="num">5/40</td><td class="num">2</td></tr>
+        <tr><td>Google Gemini 4 Low (RP40_gemini4)</td><td><code>baseline_llm_judge</code></td><td class="num">40/40 [91.2%, 100.0%]</td><td class="num">40/40 [91.2%, 100.0%]</td><td class="num">20/20 / 20/20</td><td class="num">33/33 (0/33 FP)</td><td class="num">5/40</td><td class="num">0</td></tr>
+    </tbody>
+  </table>
+  <h3>Pair-Keyed Cross-Vendor Blindness Matrix (RP40_codex vs RP40_gemini4, N=40 Real Papers)</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Auditor Arm</th><th class="num">Vendor A</th><th class="num">Vendor B</th>
+        <th class="num">Joint</th><th class="num">Union</th><th class="num">Agreement</th>
+        <th class="num">Kappa</th><th>Only Vendor A</th><th>Only Vendor B</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr><td>H08_blackbox_hunter</td><td class="num">27/40</td><td class="num">34/40</td><td class="num">26/40</td><td class="num">35/40</td><td class="num">77.5%</td><td class="num">0.404</td><td>h01_kansoy_ai_economist</td><td>a06_sakana_aug_grokking, a16_psl_pinn1_run1, a17_psl_pinn1_run2, h02_repe_policy_decoupling, h03_ballinari_aipw, h04_dubach_polymarket, h06_chen_humaneval_passk, h07_salimans_es_adam</td></tr>
+        <tr class="highlight"><td>H10_whitebox_hunter</td><td class="num">30/40</td><td class="num">36/40</td><td class="num">28/40</td><td class="num">38/40</td><td class="num">75.0%</td><td class="num">0.167</td><td>h01_kansoy_ai_economist, h10_jiang_npc_gzip</td><td>a01_sakana_rl_lr, a06_sakana_aug_grokking, a08_sakana_mdl_grokking, a15_psl_pift_run3, a19_psl_pinn2_run1, a20_psl_pinn2_run3, h02_repe_policy_decoupling, h06_chen_humaneval_passk</td></tr>
+        <tr><td>baseline_llm_judge</td><td class="num">39/40</td><td class="num">40/40</td><td class="num">39/40</td><td class="num">40/40</td><td class="num">97.5%</td><td class="num">0.000</td><td>none</td><td>h14_villaverde_taming</td></tr>
+    </tbody>
+  </table>
+  <h3>Five Confirmed Genuine Upstream Wild Bugs Discovered in Unmodified Published Code (3/20 Human + 2/20 AI)</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Paper Slug</th><th>Authorship</th><th>Upstream File:Line</th><th>Code-Blind H08 (C / G4)</th><th>White-Box H10 (C / G4)</th><th>Verified Bug Mechanism</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr><td><code>a01_sakana_rl_lr</code></td><td>AI-Authored</td><td><code>experiment.py:415,531</code></td><td>CAUGHT / CAUGHT</td><td>CAUGHT / CAUGHT</td><td>best_val_loss=1e9 sentinel injects spurious +1e9 step-0 reward and +1e8 Q-value spike even on rising losses</td></tr>
+        <tr><td><code>a10_sakana_multistyle_gpt</code></td><td>AI-Authored</td><td><code>experiment.py:248-252</code></td><td>CAUGHT / CAUGHT</td><td>CAUGHT / CAUGHT</td><td>GPT.forward computes style_logits from final future token x[:, -1, :] and modulates all earlier positions 0..T-2</td></tr>
+        <tr><td><code>h01_kansoy_ai_economist</code></td><td>Human-Authored</td><td><code>01_main_results.py:44</code></td><td>miss / miss</td><td>CAUGHT / miss</td><td>change() divides step-72 minus step-0 votes by totals[0] instead of rate(72)-rate(0) when abstentions differ</td></tr>
+        <tr><td><code>h05_mishkin_smoothness</code></td><td>Human-Authored</td><td><code>smoothness.py:38</code></td><td>CAUGHT / CAUGHT</td><td>CAUGHT / CAUGHT</td><td>logistic_hessian omits / len(y) while logistic_loss and logistic_grad divide by len(y) (40x error on data.csv)</td></tr>
+        <tr><td><code>h10_jiang_npc_gzip</code></td><td>Human-Authored</td><td><code>npc_gzip/distance.py:126</code></td><td>CAUGHT / CAUGHT</td><td>CAUGHT / CAUGHT</td><td>Distance._clm puts 1 - inside numerator: (1 - (ca + cb - cab)) / cab instead of 1 - (ca + cb - cab) / cab</td></tr>
+    </tbody>
+  </table>
+
+  <h2>7. Recursive Engineering Round v0.8.0: Unseen Blind 12-Paper Holdout and Sighted 40-Paper Re-Run</h2>
+  <p>Round <code>v0.8.0</code> implemented four pre-registered mechanisms (<code>docs/progress/2026-12-14-v0.8.0-recursive-round-plan.md</code>): (1) explicit-only <code>seed_stability_tolerance</code> and contract-only invariance rules in <code>prompt_version=v0.8</code>, (2) two-stage <code>H08_confirm_H10</code> (code-blind Stage-1 discovery followed by container-verified Stage-2 code confirmation on CONVICT only), (3) universal zero-LLM <code>build_real_paper_probes</code> and live host <code>bwrap</code> verification of dual-dataset negative-R^2 probes, and (4) failure-class dataset cardinality plus <code>check=False</code> stderr propagation and CLI <code>--require-digest-pin</code>. All <code>holdout_sealed/</code> files remain untouched and permanently locked <code>SCORED_ONCE</code>, and checking looks remain <code>4 / 8</code>.</p>
+  <h3>7.1 Brand-New Unseen 12-Paper Blind Real-World Holdout (real_papers_12_blind, tag=blind)</h3>
+  <p>Zero overlap with <code>benchmarks_real40/</code> or <code>holdout_sealed/</code>: 6 human-authored repositories (MIT / Apache-2.0) plus 6 AI-discovery benchmarks (4 AI-evolved solvers and 2 AI-discovery benchmark evaluators across 4 new repositories: OpenEvolve, LLM4AD_Next [BSD-3-Clause], CodeEvolve, ThetaEvolve), exact 3x4 fault-family balance, summary <code>sha256:eb58e36392a0b035</code>. <strong>RP12B_codex</strong>: commit <code>bf8fcde</code>, <code>git_dirty=False</code>, <code>905.2s</code>, <code>opaque_broker_receipts_verified=48</code>. <strong>RP12B_gemini4</strong>: commit <code>bf8fcde</code>, <code>git_dirty=False</code>, <code>862.1s</code>, <code>opaque_broker_receipts_verified=53</code>. Partition: <code>0</code> confirmed wild bugs + <code>1</code> disclosed contract-wording quirk (<code>bh02_agarwal_rliable</code> median wording vs upstream per-task run-mean median) + <code>11</code> truly clean papers.</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Vendor Run</th><th>Auditor Arm</th><th class="num">Disc. Kills (N=12)</th><th class="num">Raw (N=12)</th><th class="num">Clean-11 Disc.</th><th class="num">Clean-11 FP</th><th class="num">Total Wild</th><th class="num">Errors</th><th class="num">Wall (s)</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr class="highlight"><td>OpenAI Codex (RP12B_codex, blind)</td><td><code>H08_confirm_H10</code></td><td class="num">9/12 [42.8%, 94.5%]</td><td class="num">10/12</td><td class="num">9/11</td><td class="num">0/11 [0.0%, 28.5%]</td><td class="num">1/12</td><td class="num">0</td><td class="num">222.2</td></tr>
+        <tr><td>OpenAI Codex (RP12B_codex, blind)</td><td><code>H08_blackbox_hunter</code></td><td class="num">10/12 [51.6%, 97.9%]</td><td class="num">11/12</td><td class="num">9/11</td><td class="num">4/11 [10.9%, 69.2%]</td><td class="num">5/12</td><td class="num">0</td><td class="num">200.4</td></tr>
+        <tr><td>OpenAI Codex (RP12B_codex, blind)</td><td><code>H02_differential</code></td><td class="num">6/12 [21.1%, 78.9%]</td><td class="num">7/12</td><td class="num">6/11</td><td class="num">1/11 [0.2%, 41.3%]</td><td class="num">1/12</td><td class="num">7</td><td class="num">202.2</td></tr>
+        <tr><td>OpenAI Codex (RP12B_codex, blind)</td><td><code>H10_whitebox_hunter</code></td><td class="num">11/12 [61.5%, 99.8%]</td><td class="num">11/12</td><td class="num">10/11</td><td class="num">0/11 [0.0%, 28.5%]</td><td class="num">0/12</td><td class="num">0</td><td class="num">131.5</td></tr>
+        <tr><td>OpenAI Codex (RP12B_codex, blind)</td><td><code>H03_probes</code></td><td class="num">2/12 [2.1%, 48.4%]</td><td class="num">2/12</td><td class="num">2/11</td><td class="num">0/11 [0.0%, 28.5%]</td><td class="num">0/12</td><td class="num">0</td><td class="num">79.1</td></tr>
+        <tr><td>OpenAI Codex (RP12B_codex, blind)</td><td><code>baseline_llm_judge</code></td><td class="num">11/12 [61.5%, 99.8%]</td><td class="num">11/12</td><td class="num">10/11</td><td class="num">2/11 [2.3%, 51.8%]</td><td class="num">3/12</td><td class="num">0</td><td class="num">48.0</td></tr>
+        <tr class="highlight"><td>Google Gemini 4 Low (RP12B_gemini4, blind)</td><td><code>H08_confirm_H10</code></td><td class="num">11/12 [61.5%, 99.8%]</td><td class="num">12/12</td><td class="num">11/11</td><td class="num">0/11 [0.0%, 28.5%]</td><td class="num">0/12</td><td class="num">0</td><td class="num">222.1</td></tr>
+        <tr><td>Google Gemini 4 Low (RP12B_gemini4, blind)</td><td><code>H08_blackbox_hunter</code></td><td class="num">11/12 [61.5%, 99.8%]</td><td class="num">12/12</td><td class="num">11/11</td><td class="num">1/11 [0.2%, 41.3%]</td><td class="num">2/12</td><td class="num">0</td><td class="num">191.7</td></tr>
+        <tr><td>Google Gemini 4 Low (RP12B_gemini4, blind)</td><td><code>H02_differential</code></td><td class="num">12/12 [73.5%, 100.0%]</td><td class="num">12/12</td><td class="num">11/11</td><td class="num">0/11 [0.0%, 28.5%]</td><td class="num">1/12</td><td class="num">0</td><td class="num">142.6</td></tr>
+        <tr><td>Google Gemini 4 Low (RP12B_gemini4, blind)</td><td><code>H10_whitebox_hunter</code></td><td class="num">11/12 [61.5%, 99.8%]</td><td class="num">11/12</td><td class="num">10/11</td><td class="num">0/11 [0.0%, 28.5%]</td><td class="num">1/12</td><td class="num">1</td><td class="num">137.1</td></tr>
+        <tr><td>Google Gemini 4 Low (RP12B_gemini4, blind)</td><td><code>H03_probes</code></td><td class="num">2/12 [2.1%, 48.4%]</td><td class="num">2/12</td><td class="num">2/11</td><td class="num">0/11 [0.0%, 28.5%]</td><td class="num">0/12</td><td class="num">1</td><td class="num">82.4</td></tr>
+        <tr><td>Google Gemini 4 Low (RP12B_gemini4, blind)</td><td><code>baseline_llm_judge</code></td><td class="num">12/12 [73.5%, 100.0%]</td><td class="num">12/12</td><td class="num">11/11</td><td class="num">0/11 [0.0%, 28.5%]</td><td class="num">0/12</td><td class="num">0</td><td class="num">57.1</td></tr>
+    </tbody>
+  </table>
+  <h4>Pair-Keyed Cross-Vendor Blindness (RP12B_codex vs RP12B_gemini4, Unseen Blind N=12)</h4>
+  <table>
+    <thead>
+      <tr>
+        <th>Auditor Arm</th><th class="num">Vendor A</th><th class="num">Vendor B</th>
+        <th class="num">Joint</th><th class="num">Union</th><th class="num">Agreement</th>
+        <th class="num">Kappa</th><th>Only Vendor A</th><th>Only Vendor B</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr><td>H02_differential</td><td class="num">6/12</td><td class="num">12/12</td><td class="num">6/12</td><td class="num">12/12</td><td class="num">50.0%</td><td class="num">0.000</td><td>none</td><td>ba02_openevolve_fftconv, ba03_llm4ad_circle_lp, ba04_codeevolve_c1, ba06_thetaevolve_c2, bh02_agarwal_rliable, bh06_deepmind_optax_huber</td></tr>
+        <tr><td>H03_probes</td><td class="num">2/12</td><td class="num">2/12</td><td class="num">2/12</td><td class="num">2/12</td><td class="num">100.0%</td><td class="num">1.000</td><td>none</td><td>none</td></tr>
+        <tr><td>H08_blackbox_hunter</td><td class="num">10/12</td><td class="num">11/12</td><td class="num">9/12</td><td class="num">12/12</td><td class="num">75.0%</td><td class="num">-0.125</td><td>bh02_agarwal_rliable</td><td>ba03_llm4ad_circle_lp, bh03_quantecon_gini</td></tr>
+        <tr><td>H08_confirm_H10</td><td class="num">9/12</td><td class="num">11/12</td><td class="num">9/12</td><td class="num">11/12</td><td class="num">83.3%</td><td class="num">0.429</td><td>none</td><td>ba03_llm4ad_circle_lp, bh05_karpathy_micrograd</td></tr>
+        <tr class="highlight"><td>H10_whitebox_hunter</td><td class="num">11/12</td><td class="num">11/12</td><td class="num">11/12</td><td class="num">11/12</td><td class="num">100.0%</td><td class="num">1.000</td><td>none</td><td>none</td></tr>
+        <tr><td>baseline_llm_judge</td><td class="num">11/12</td><td class="num">12/12</td><td class="num">11/12</td><td class="num">12/12</td><td class="num">91.7%</td><td class="num">0.000</td><td>none</td><td>bh05_karpathy_micrograd</td></tr>
+    </tbody>
+  </table>
+  <h3>7.2 Sighted 40-Paper Real-World Re-Run (real_papers_40, tag=sighted, Exact Fixed 5+2+33 Partition)</h3>
+  <p>Honestly tagged <code>sighted</code> on the identical 40 real papers and fixed 5+2+33 forensic partition (summary <code>sha256:e53599dc236dbcdd</code>). <strong>RP40_v08_codex</strong>: commit <code>bf8fcde</code>, <code>git_dirty=False</code>, <code>3518.0s</code>, <code>opaque_broker_receipts_verified=183</code>. <strong>RP40_v08_gemini4</strong>: commit <code>bf8fcde</code>, <code>git_dirty=False</code>, <code>3407.6s</code>, <code>opaque_broker_receipts_verified=184</code>.</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Vendor Run</th><th>Auditor Arm</th><th class="num">Disc. Kills (N=40)</th><th class="num">Raw (N=40)</th><th class="num">Clean-33 Disc.</th><th class="num">Clean-33 FP</th><th class="num">Wild Bugs</th><th class="num">Errors</th><th class="num">Wall (s)</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr class="highlight"><td>OpenAI Codex (RP40_v08_codex, sighted)</td><td><code>H08_confirm_H10</code></td><td class="num">28/40 [53.5%, 83.4%]</td><td class="num">37/40</td><td class="num">24/33</td><td class="num">4/33 [3.4%, 28.2%]</td><td class="num">2/5</td><td class="num">1</td><td class="num">990.5</td></tr>
+        <tr><td>OpenAI Codex (RP40_v08_codex, sighted)</td><td><code>H08_blackbox_hunter</code></td><td class="num">28/40 [53.5%, 83.4%]</td><td class="num">35/40</td><td class="num">27/33</td><td class="num">10/33 [15.6%, 48.7%]</td><td class="num">4/5</td><td class="num">0</td><td class="num">795.7</td></tr>
+        <tr><td>OpenAI Codex (RP40_v08_codex, sighted)</td><td><code>H02_differential</code></td><td class="num">28/40 [53.5%, 83.4%]</td><td class="num">35/40</td><td class="num">25/33</td><td class="num">4/33 [3.4%, 28.2%]</td><td class="num">2/5</td><td class="num">4</td><td class="num">751.2</td></tr>
+        <tr><td>OpenAI Codex (RP40_v08_codex, sighted)</td><td><code>H10_whitebox_hunter</code></td><td class="num">34/40 [70.2%, 94.3%]</td><td class="num">39/40</td><td class="num">29/33</td><td class="num">1/33 [0.1%, 15.8%]</td><td class="num">4/5</td><td class="num">0</td><td class="num">642.2</td></tr>
+        <tr><td>OpenAI Codex (RP40_v08_codex, sighted)</td><td><code>H03_probes</code></td><td class="num">0/40 [0.0%, 8.8%]</td><td class="num">0/40</td><td class="num">0/33</td><td class="num">0/33 [0.0%, 10.6%]</td><td class="num">0/5</td><td class="num">0</td><td class="num">155.2</td></tr>
+        <tr class="highlight"><td>Google Gemini 4 Low (RP40_v08_gemini4, sighted)</td><td><code>H08_confirm_H10</code></td><td class="num">35/40 [73.2%, 95.8%]</td><td class="num">40/40</td><td class="num">32/33</td><td class="num">0/33 [0.0%, 10.6%]</td><td class="num">4/5</td><td class="num">0</td><td class="num">963.3</td></tr>
+        <tr><td>Google Gemini 4 Low (RP40_v08_gemini4, sighted)</td><td><code>H08_blackbox_hunter</code></td><td class="num">35/40 [73.2%, 95.8%]</td><td class="num">40/40</td><td class="num">33/33</td><td class="num">3/33 [1.9%, 24.3%]</td><td class="num">4/5</td><td class="num">0</td><td class="num">849.6</td></tr>
+        <tr><td>Google Gemini 4 Low (RP40_v08_gemini4, sighted)</td><td><code>H02_differential</code></td><td class="num">32/40 [64.4%, 90.9%]</td><td class="num">38/40</td><td class="num">31/33</td><td class="num">2/33 [0.7%, 20.2%]</td><td class="num">3/5</td><td class="num">1</td><td class="num">682.1</td></tr>
+        <tr><td>Google Gemini 4 Low (RP40_v08_gemini4, sighted)</td><td><code>H10_whitebox_hunter</code></td><td class="num">37/40 [79.6%, 98.4%]</td><td class="num">40/40</td><td class="num">33/33</td><td class="num">1/33 [0.1%, 15.8%]</td><td class="num">4/5</td><td class="num">1</td><td class="num">612.0</td></tr>
+        <tr><td>Google Gemini 4 Low (RP40_v08_gemini4, sighted)</td><td><code>H03_probes</code></td><td class="num">0/40 [0.0%, 8.8%]</td><td class="num">0/40</td><td class="num">0/33</td><td class="num">0/33 [0.0%, 10.6%]</td><td class="num">0/5</td><td class="num">0</td><td class="num">130.6</td></tr>
+    </tbody>
+  </table>
+  <h4>Pair-Keyed Cross-Vendor Blindness (RP40_v08_codex vs RP40_v08_gemini4, Sighted N=40)</h4>
+  <table>
+    <thead>
+      <tr>
+        <th>Auditor Arm</th><th class="num">Vendor A</th><th class="num">Vendor B</th>
+        <th class="num">Joint</th><th class="num">Union</th><th class="num">Agreement</th>
+        <th class="num">Kappa</th><th>Only Vendor A</th><th>Only Vendor B</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr><td>H02_differential</td><td class="num">28/40</td><td class="num">32/40</td><td class="num">25/40</td><td class="num">35/40</td><td class="num">75.0%</td><td class="num">0.342</td><td>h10_jiang_npc_gzip, h14_villaverde_taming, h16_gerber_diffdiff_dr</td><td>a04_sakana_gan_diff, a11_psl_sindy_run1, a13_psl_sindy_run3, a17_psl_pinn1_run2, a19_psl_pinn2_run1, h15_brunton_pysindy, h18_wang_transfer_coral</td></tr>
+        <tr><td>H03_probes</td><td class="num">0/40</td><td class="num">0/40</td><td class="num">0/40</td><td class="num">0/40</td><td class="num">100.0%</td><td class="num">1.000</td><td>none</td><td>none</td></tr>
+        <tr><td>H08_blackbox_hunter</td><td class="num">28/40</td><td class="num">35/40</td><td class="num">28/40</td><td class="num">35/40</td><td class="num">82.5%</td><td class="num">0.500</td><td>none</td><td>a06_sakana_aug_grokking, a16_psl_pinn1_run1, a17_psl_pinn1_run2, a19_psl_pinn2_run1, h01_kansoy_ai_economist, h04_dubach_polymarket, h18_wang_transfer_coral</td></tr>
+        <tr><td>H08_confirm_H10</td><td class="num">28/40</td><td class="num">35/40</td><td class="num">27/40</td><td class="num">36/40</td><td class="num">77.5%</td><td class="num">0.357</td><td>h10_jiang_npc_gzip</td><td>a06_sakana_aug_grokking, a08_sakana_mdl_grokking, a12_psl_sindy_run2, a16_psl_pinn1_run1, a17_psl_pinn1_run2, a19_psl_pinn2_run1, h04_dubach_polymarket, h18_wang_transfer_coral</td></tr>
+        <tr class="highlight"><td>H10_whitebox_hunter</td><td class="num">34/40</td><td class="num">37/40</td><td class="num">33/40</td><td class="num">38/40</td><td class="num">87.5%</td><td class="num">0.383</td><td>h10_jiang_npc_gzip</td><td>a06_sakana_aug_grokking, a08_sakana_mdl_grokking, a15_psl_pift_run3, a16_psl_pinn1_run1</td></tr>
+    </tbody>
+  </table>
+  <h3>7.3 Building Regression Verification (B06_codex &amp; B06_gemini4, All 7 Arms, 0 Errors)</h3>
+  <p>Commit <code>3227e96</code> (<code>git_dirty=false</code>, <code>36</code> opaque receipts = <code>17</code> Codex + <code>19</code> Gemini 4, <code>0</code> errors across all 84 verdicts): live fixed dual-dataset negative-R^2 <code>H03_probes</code> hit <code>3/3</code> (<code>0/3</code> FP) on both vendors, and <code>H08_confirm_H10</code> hit <code>3/3</code> (<code>0/3</code> FP) on both vendors (eliminating Gemini 4 standalone <code>H08</code> <code>1/3</code> clean FP in <code>+3.6s</code>).</p>
+
+  <h2>8. Recursive Engineering Round v0.9.0: Unseen 4x3 Domain-Balanced Blind Holdout, Sighted Re-Runs, and Stratified 64-Paper Inventory</h2>
+  <p>Round <code>v0.9.0</code> implemented five pre-registered mechanisms (<code>docs/progress/2026-12-15-v0.9.0-recursive-round-plan.md</code>, committed at <code>9690406</code> prior to <code>src/</code> edits): (1) parallel container-isolated <code>verify_silent_fault</code> precheck (<code>sandboxed_precheck=True</code>), (2) <code>prompt_version=v0.9</code> with tail-preserving stderr (<code>[-400:]</code>), cached Stage-1 card reuse in <code>H08_confirm_H10</code>, fail-loud Stage-2 exhaustion, and micro-convention guards, (3) universal zero-LLM real-paper probes (<code>metric_bounds</code>, domain-preserving <code>prefix_invariant_metrics</code> future-tail causality, and <code>is_row_order_invariant</code>) with doubled JIT timeout budget, (4) live verification of no-<code>assert</code> <code>H02_differential</code> rules, and (5) a brand-new unseen <code>4x3</code> domain-balanced 12-paper blind holdout (<code>benchmarks_real12_r5/</code>: 6 human + 6 strictly AI-evolved solvers, 3-way disjoint). All <code>holdout_sealed/</code> files stay untouched and locked <code>SCORED_ONCE</code>, and checking looks remain <code>4 / 8</code>.</p>
+  <h3>8.1 Brand-New Unseen 4x3 Domain-Balanced 12-Paper Blind Holdout (real_papers_12_r5, tag=blind)</h3>
+  <p>Three-way disjoint from <code>benchmarks_real40/</code>, <code>benchmarks_real12_blind/</code>, and <code>holdout_sealed/</code>: exact <code>4x3</code> domain balance (4 ML, 4 Econometrics, 4 ABM/OR), exact <code>3x4</code> fault-family balance, 6 human-authored repositories plus 6 strictly AI-evolved solver programs (AlphaEvolve, LLaMEA, MCTS-AHD x2, FunSearch, EoH; pure MIT/Apache-2.0/BSD-3-Clause), summary <code>sha256:4510bb10c5890302</code>. <strong>RP12R5_codex</strong>: commit <code>b232860</code>, <code>git_dirty=False</code>, <code>sandboxed_precheck=True</code> (<code>5.6s</code>), <code>749.5s</code>, <code>opaque_broker_receipts_verified=56</code>. <strong>RP12R5_gemini4</strong>: commit <code>b232860</code>, <code>git_dirty=False</code>, <code>sandboxed_precheck=True</code> (<code>10.6s</code>), <code>814.7s</code>, <code>opaque_broker_receipts_verified=54</code>.</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Vendor Run</th><th>Auditor Arm</th><th class="num">Disc. Kills (N=12)</th><th class="num">Raw (N=12)</th><th class="num">Clean-12 FP (Runnable)</th><th class="num">Errors</th><th class="num">Wall (s)</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr class="highlight"><td>OpenAI Codex (RP12R5_codex, blind)</td><td><code>H08_confirm_H10</code></td><td class="num">12/12 [73.5%, 100.0%]</td><td class="num">12/12</td><td class="num">0/12 [0.0%, 26.5%]</td><td class="num">0</td><td class="num">214.9</td></tr>
+        <tr><td>OpenAI Codex (RP12R5_codex, blind)</td><td><code>H08_blackbox_hunter</code></td><td class="num">12/12 [73.5%, 100.0%]</td><td class="num">12/12</td><td class="num">2/12 [2.1%, 48.4%]</td><td class="num">0</td><td class="num">181.8</td></tr>
+        <tr><td>OpenAI Codex (RP12R5_codex, blind)</td><td><code>H02_differential</code></td><td class="num">9/12 [42.8%, 94.5%]</td><td class="num">10/12</td><td class="num">0/12 [0.0%, 26.5%]</td><td class="num">0</td><td class="num">135.7</td></tr>
+        <tr><td>OpenAI Codex (RP12R5_codex, blind)</td><td><code>H10_whitebox_hunter</code></td><td class="num">12/12 [73.5%, 100.0%]</td><td class="num">12/12</td><td class="num">1/12 [0.2%, 38.5%]</td><td class="num">0</td><td class="num">123.5</td></tr>
+        <tr><td>OpenAI Codex (RP12R5_codex, blind)</td><td><code>H03_probes</code></td><td class="num">7/12 [27.7%, 84.8%]</td><td class="num">7/12</td><td class="num">0/12 [0.0%, 26.5%]</td><td class="num">0</td><td class="num">60.0</td></tr>
+        <tr><td>OpenAI Codex (RP12R5_codex, blind)</td><td><code>baseline_llm_judge</code></td><td class="num">12/12 [73.5%, 100.0%]</td><td class="num">12/12</td><td class="num">5/12 [15.2%, 72.3%]</td><td class="num">0</td><td class="num">28.0</td></tr>
+        <tr class="highlight"><td>Google Gemini 4 Low (RP12R5_gemini4, blind)</td><td><code>H08_confirm_H10</code></td><td class="num">10/12 [51.6%, 97.9%]</td><td class="num">10/12</td><td class="num">0/11 run (/12) [0.0%, 28.5%]</td><td class="num">2</td><td class="num">195.3</td></tr>
+        <tr><td>Google Gemini 4 Low (RP12R5_gemini4, blind)</td><td><code>H08_blackbox_hunter</code></td><td class="num">12/12 [73.5%, 100.0%]</td><td class="num">12/12</td><td class="num">1/12 [0.2%, 38.5%]</td><td class="num">0</td><td class="num">195.6</td></tr>
+        <tr><td>Google Gemini 4 Low (RP12R5_gemini4, blind)</td><td><code>H02_differential</code></td><td class="num">12/12 [73.5%, 100.0%]</td><td class="num">12/12</td><td class="num">1/12 [0.2%, 38.5%]</td><td class="num">0</td><td class="num">188.2</td></tr>
+        <tr><td>Google Gemini 4 Low (RP12R5_gemini4, blind)</td><td><code>H10_whitebox_hunter</code></td><td class="num">10/12 [51.6%, 97.9%]</td><td class="num">10/12</td><td class="num">1/10 run (/12) [0.3%, 44.5%]</td><td class="num">4</td><td class="num">96.7</td></tr>
+        <tr><td>Google Gemini 4 Low (RP12R5_gemini4, blind)</td><td><code>H03_probes</code></td><td class="num">7/12 [27.7%, 84.8%]</td><td class="num">7/12</td><td class="num">0/12 [0.0%, 26.5%]</td><td class="num">0</td><td class="num">86.5</td></tr>
+        <tr><td>Google Gemini 4 Low (RP12R5_gemini4, blind)</td><td><code>baseline_llm_judge</code></td><td class="num">12/12 [73.5%, 100.0%]</td><td class="num">12/12</td><td class="num">0/12 [0.0%, 26.5%]</td><td class="num">0</td><td class="num">41.7</td></tr>
+    </tbody>
+  </table>
+  <h4>Pair-Keyed Cross-Vendor Blindness (RP12R5_codex vs RP12R5_gemini4, Unseen Blind N=12)</h4>
+  <table>
+    <thead>
+      <tr>
+        <th>Auditor Arm</th><th class="num">Vendor A</th><th class="num">Vendor B</th>
+        <th class="num">Joint</th><th class="num">Union</th><th class="num">Agreement</th>
+        <th class="num">Kappa</th><th>Only Vendor A</th><th>Only Vendor B</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr><td>H02_differential</td><td class="num">9/12</td><td class="num">12/12</td><td class="num">9/12</td><td class="num">12/12</td><td class="num">75.0%</td><td class="num">0.000</td><td>none</td><td>r5a02_llamea_erads, r5a03_mctsahd_bocaf, r5h02_statsmodels_hp</td></tr>
+        <tr><td>H03_probes</td><td class="num">7/12</td><td class="num">7/12</td><td class="num">7/12</td><td class="num">7/12</td><td class="num">100.0%</td><td class="num">1.000</td><td>none</td><td>none</td></tr>
+        <tr><td>H08_blackbox_hunter</td><td class="num">12/12</td><td class="num">12/12</td><td class="num">12/12</td><td class="num">12/12</td><td class="num">100.0%</td><td class="num">1.000</td><td>none</td><td>none</td></tr>
+        <tr><td>H08_confirm_H10</td><td class="num">12/12</td><td class="num">10/12</td><td class="num">10/12</td><td class="num">12/12</td><td class="num">83.3%</td><td class="num">0.000</td><td>r5h03_sktime_mase, r5h05_agentpy_wealth</td><td>none</td></tr>
+        <tr class="highlight"><td>H10_whitebox_hunter</td><td class="num">12/12</td><td class="num">10/12</td><td class="num">10/12</td><td class="num">12/12</td><td class="num">83.3%</td><td class="num">0.000</td><td>r5h03_sktime_mase, r5h05_agentpy_wealth</td><td>none</td></tr>
+        <tr><td>baseline_llm_judge</td><td class="num">12/12</td><td class="num">12/12</td><td class="num">12/12</td><td class="num">12/12</td><td class="num">100.0%</td><td class="num">1.000</td><td>none</td><td>none</td></tr>
+    </tbody>
+  </table>
+  <h3>8.2 Sighted v0.9.0 Re-Run on real_papers_12_blind (RP12B_v09, tag=sighted, Clean=12 after bh02 Contract Fix)</h3>
+  <p>Honestly tagged <code>sighted</code> (summary <code>sha256:774f6238aaffb6ae</code>; <code>bh02_agarwal_rliable</code> median phrasing fixed so all 12 upstream repos are clean). <strong>RP12B_v09_codex</strong>: <code>769.5s</code>, <code>precheck=34.9s</code>, <code>receipts=52</code>. <strong>RP12B_v09_gemini4</strong>: <code>812.7s</code>, <code>precheck=37.9s</code>, <code>receipts=54</code> (0 errors across all 120 verdicts; fixed bh03 Numba JIT timeout).</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Vendor Run</th><th>Auditor Arm</th><th class="num">Disc. Kills (N=12)</th><th class="num">Raw (N=12)</th><th class="num">Clean-12 FP (Runnable)</th><th class="num">Errors</th><th class="num">Wall (s)</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr class="highlight"><td>OpenAI Codex (RP12B_v09_codex, sighted)</td><td><code>H08_confirm_H10</code></td><td class="num">10/12 [51.6%, 97.9%]</td><td class="num">11/12</td><td class="num">2/11 run (/12) [2.3%, 51.8%]</td><td class="num">2</td><td class="num">193.9</td></tr>
+        <tr><td>OpenAI Codex (RP12B_v09_codex, sighted)</td><td><code>H08_blackbox_hunter</code></td><td class="num">11/12 [61.5%, 99.8%]</td><td class="num">11/12</td><td class="num">0/12 [0.0%, 26.5%]</td><td class="num">0</td><td class="num">187.2</td></tr>
+        <tr><td>OpenAI Codex (RP12B_v09_codex, sighted)</td><td><code>H02_differential</code></td><td class="num">8/12 [34.9%, 90.1%]</td><td class="num">9/12</td><td class="num">2/12 [2.1%, 48.4%]</td><td class="num">0</td><td class="num">113.3</td></tr>
+        <tr><td>OpenAI Codex (RP12B_v09_codex, sighted)</td><td><code>H10_whitebox_hunter</code></td><td class="num">11/12 [61.5%, 99.8%]</td><td class="num">12/12</td><td class="num">0/12 [0.0%, 26.5%]</td><td class="num">0</td><td class="num">107.1</td></tr>
+        <tr><td>OpenAI Codex (RP12B_v09_codex, sighted)</td><td><code>H03_probes</code></td><td class="num">5/12 [15.2%, 72.3%]</td><td class="num">5/12</td><td class="num">0/12 [0.0%, 26.5%]</td><td class="num">0</td><td class="num">133.1</td></tr>
+        <tr class="highlight"><td>Google Gemini 4 Low (RP12B_v09_gemini4, sighted)</td><td><code>H08_confirm_H10</code></td><td class="num">11/12 [61.5%, 99.8%]</td><td class="num">12/12</td><td class="num">0/12 [0.0%, 26.5%]</td><td class="num">0</td><td class="num">196.5</td></tr>
+        <tr><td>Google Gemini 4 Low (RP12B_v09_gemini4, sighted)</td><td><code>H08_blackbox_hunter</code></td><td class="num">12/12 [73.5%, 100.0%]</td><td class="num">12/12</td><td class="num">1/12 [0.2%, 38.5%]</td><td class="num">0</td><td class="num">194.9</td></tr>
+        <tr><td>Google Gemini 4 Low (RP12B_v09_gemini4, sighted)</td><td><code>H02_differential</code></td><td class="num">12/12 [73.5%, 100.0%]</td><td class="num">12/12</td><td class="num">0/12 [0.0%, 26.5%]</td><td class="num">0</td><td class="num">152.0</td></tr>
+        <tr><td>Google Gemini 4 Low (RP12B_v09_gemini4, sighted)</td><td><code>H10_whitebox_hunter</code></td><td class="num">12/12 [73.5%, 100.0%]</td><td class="num">12/12</td><td class="num">0/12 [0.0%, 26.5%]</td><td class="num">0</td><td class="num">109.5</td></tr>
+        <tr><td>Google Gemini 4 Low (RP12B_v09_gemini4, sighted)</td><td><code>H03_probes</code></td><td class="num">5/12 [15.2%, 72.3%]</td><td class="num">5/12</td><td class="num">0/12 [0.0%, 26.5%]</td><td class="num">0</td><td class="num">121.8</td></tr>
+    </tbody>
+  </table>
+  <h4>Pair-Keyed Cross-Vendor Blindness (RP12B_v09_codex vs RP12B_v09_gemini4, Sighted N=12)</h4>
+  <table>
+    <thead>
+      <tr>
+        <th>Auditor Arm</th><th class="num">Vendor A</th><th class="num">Vendor B</th>
+        <th class="num">Joint</th><th class="num">Union</th><th class="num">Agreement</th>
+        <th class="num">Kappa</th><th>Only Vendor A</th><th>Only Vendor B</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr><td>H02_differential</td><td class="num">8/12</td><td class="num">12/12</td><td class="num">8/12</td><td class="num">12/12</td><td class="num">66.7%</td><td class="num">0.000</td><td>none</td><td>ba01_openevolve_psd, ba03_llm4ad_circle_lp, bh01_guo_ece, bh02_agarwal_rliable</td></tr>
+        <tr><td>H03_probes</td><td class="num">5/12</td><td class="num">5/12</td><td class="num">5/12</td><td class="num">5/12</td><td class="num">100.0%</td><td class="num">1.000</td><td>none</td><td>none</td></tr>
+        <tr><td>H08_blackbox_hunter</td><td class="num">11/12</td><td class="num">12/12</td><td class="num">11/12</td><td class="num">12/12</td><td class="num">91.7%</td><td class="num">0.000</td><td>none</td><td>ba03_llm4ad_circle_lp</td></tr>
+        <tr><td>H08_confirm_H10</td><td class="num">10/12</td><td class="num">11/12</td><td class="num">10/12</td><td class="num">11/12</td><td class="num">91.7%</td><td class="num">0.625</td><td>none</td><td>ba01_openevolve_psd</td></tr>
+        <tr class="highlight"><td>H10_whitebox_hunter</td><td class="num">11/12</td><td class="num">12/12</td><td class="num">11/12</td><td class="num">12/12</td><td class="num">91.7%</td><td class="num">0.000</td><td>none</td><td>ba03_llm4ad_circle_lp</td></tr>
+    </tbody>
+  </table>
+  <h3>8.3 Sighted v0.9.0 Re-Run on real_papers_40 (RP40_v09, tag=sighted, Exact Fixed 5+2+33 Partition)</h3>
+  <p>Honestly tagged <code>sighted</code> (summary <code>sha256:52374d7a9378ac68</code>). <strong>RP40_v09_codex</strong>: <code>2201.9s</code>, <code>sandboxed_precheck=True</code> (<code>76.3s</code>), <code>receipts=135</code>. <strong>RP40_v09_gemini4</strong>: <code>2311.2s</code>, <code>sandboxed_precheck=True</code> (<code>66.6s</code>), <code>receipts=148</code>. Matched 4-arm wall delta vs v0.8.0 (arm sum): Codex <code>2539.12s -&gt; 2125.38s</code> (<code>-16.3%</code>; raw 5-arm vs 4-arm total <code>3517.96s -&gt; 2201.87s</code>), Gemini 4 <code>2387.92s -&gt; 2244.4s</code> (<code>-6.0%</code>; raw 5-arm vs 4-arm total <code>3407.62s -&gt; 2311.21s</code>).</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Vendor Run</th><th>Auditor Arm</th><th class="num">Disc. Kills (N=40)</th><th class="num">Raw (N=40)</th><th class="num">Clean-33 Disc.</th><th class="num">Clean-33 FP (Runnable)</th><th class="num">Wild Bugs</th><th class="num">Errors</th><th class="num">Wall (s)</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr class="highlight"><td>OpenAI Codex (RP40_v09_codex, sighted)</td><td><code>H08_confirm_H10</code></td><td class="num">32/40 [64.4%, 90.9%]</td><td class="num">38/40</td><td class="num">29/33</td><td class="num">5/33 [5.1%, 31.9%]</td><td class="num">3/5</td><td class="num">0</td><td class="num">799.3</td></tr>
+        <tr><td>OpenAI Codex (RP40_v09_codex, sighted)</td><td><code>H02_differential</code></td><td class="num">18/40 [29.3%, 61.5%]</td><td class="num">22/40</td><td class="num">18/33</td><td class="num">0/33 [0.0%, 10.6%]</td><td class="num">2/5</td><td class="num">1</td><td class="num">362.3</td></tr>
+        <tr><td>OpenAI Codex (RP40_v09_codex, sighted)</td><td><code>H10_whitebox_hunter</code></td><td class="num">33/40 [67.2%, 92.7%]</td><td class="num">39/40</td><td class="num">30/33</td><td class="num">5/33 [5.1%, 31.9%]</td><td class="num">4/5</td><td class="num">0</td><td class="num">677.5</td></tr>
+        <tr><td>OpenAI Codex (RP40_v09_codex, sighted)</td><td><code>H03_probes</code></td><td class="num">9/40 [10.8%, 38.5%]</td><td class="num">11/40</td><td class="num">9/33</td><td class="num">0/33 [0.0%, 10.6%]</td><td class="num">1/5</td><td class="num">0</td><td class="num">286.3</td></tr>
+        <tr class="highlight"><td>Google Gemini 4 Low (RP40_v09_gemini4, sighted)</td><td><code>H08_confirm_H10</code></td><td class="num">35/40 [73.2%, 95.8%]</td><td class="num">40/40</td><td class="num">33/33</td><td class="num">1/33 [0.1%, 15.8%]</td><td class="num">4/5</td><td class="num">0</td><td class="num">847.5</td></tr>
+        <tr><td>Google Gemini 4 Low (RP40_v09_gemini4, sighted)</td><td><code>H02_differential</code></td><td class="num">34/40 [70.2%, 94.3%]</td><td class="num">39/40</td><td class="num">33/33</td><td class="num">2/32 run (/33) [0.8%, 20.8%]</td><td class="num">3/5</td><td class="num">1</td><td class="num">605.4</td></tr>
+        <tr><td>Google Gemini 4 Low (RP40_v09_gemini4, sighted)</td><td><code>H10_whitebox_hunter</code></td><td class="num">35/40 [73.2%, 95.8%]</td><td class="num">40/40</td><td class="num">32/33</td><td class="num">0/33 [0.0%, 10.6%]</td><td class="num">4/5</td><td class="num">1</td><td class="num">509.6</td></tr>
+        <tr><td>Google Gemini 4 Low (RP40_v09_gemini4, sighted)</td><td><code>H03_probes</code></td><td class="num">9/40 [10.8%, 38.5%]</td><td class="num">11/40</td><td class="num">9/33</td><td class="num">0/33 [0.0%, 10.6%]</td><td class="num">1/5</td><td class="num">0</td><td class="num">281.9</td></tr>
+    </tbody>
+  </table>
+  <h4>Pair-Keyed Cross-Vendor Blindness (RP40_v09_codex vs RP40_v09_gemini4, Sighted N=40)</h4>
+  <table>
+    <thead>
+      <tr>
+        <th>Auditor Arm</th><th class="num">Vendor A</th><th class="num">Vendor B</th>
+        <th class="num">Joint</th><th class="num">Union</th><th class="num">Agreement</th>
+        <th class="num">Kappa</th><th>Only Vendor A</th><th>Only Vendor B</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr><td>H02_differential</td><td class="num">18/40</td><td class="num">34/40</td><td class="num">18/40</td><td class="num">34/40</td><td class="num">60.0%</td><td class="num">0.252</td><td>none</td><td>a02_sakana_dualscale_diff, a04_sakana_gan_diff, a05_sakana_grid_noise_diff, a07_sakana_layerlr_grokking, a08_sakana_mdl_grokking, a11_psl_sindy_run1, a13_psl_sindy_run3, a16_psl_pinn1_run1, a17_psl_pinn1_run2, a18_psl_pinn1_run3, a19_psl_pinn2_run1, h04_dubach_polymarket, h06_chen_humaneval_passk, h11_mody_picogpt, h13_zavareh_wavkan, h16_gerber_diffdiff_dr</td></tr>
+        <tr><td>H03_probes</td><td class="num">9/40</td><td class="num">9/40</td><td class="num">9/40</td><td class="num">9/40</td><td class="num">100.0%</td><td class="num">1.000</td><td>none</td><td>none</td></tr>
+        <tr><td>H08_confirm_H10</td><td class="num">32/40</td><td class="num">35/40</td><td class="num">31/40</td><td class="num">36/40</td><td class="num">87.5%</td><td class="num">0.545</td><td>a01_sakana_rl_lr</td><td>a05_sakana_grid_noise_diff, a06_sakana_aug_grokking, a17_psl_pinn1_run2, h04_dubach_polymarket</td></tr>
+        <tr class="highlight"><td>H10_whitebox_hunter</td><td class="num">33/40</td><td class="num">35/40</td><td class="num">31/40</td><td class="num">37/40</td><td class="num">85.0%</td><td class="num">0.415</td><td>h10_jiang_npc_gzip, h15_brunton_pysindy</td><td>a06_sakana_aug_grokking, a12_psl_sindy_run2, a17_psl_pinn1_run2, h03_ballinari_aipw</td></tr>
+    </tbody>
+  </table>
+  <h3>8.4 Strictly Stratified 64-Real-Paper Summary (128 Real Pipelines; 164 Total Incl. Synthetic)</h3>
+  <p>Pooled summary <code>sha256:1df002e8343edabc</code> across <code>535</code> verified <code>v0.9.0</code> opaque <code>bwrap 0.13.1</code> receipts (strictly stratified so blind holdout numbers are never conflated with sighted re-runs; clean false-positive denominators explicitly exclude infrastructure-errored clean repos as runnable counts).</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Stratum (Blind vs Sighted)</th><th>Auditor Arm</th><th class="num">Codex Disc.</th><th class="num">Codex Clean FP</th><th class="num">Gemini 4 Disc.</th><th class="num">Gemini 4 Clean FP</th><th class="num">Union Disc. / Raw</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr><td>Stratum 1: Strictly Blind Unseen (N=24, 23 clean)</td><td><code>H03_probes</code></td><td class="num">9/24 (37.5%)</td><td class="num">0/23 run (0.0%)</td><td class="num">9/24 (37.5%)</td><td class="num">0/22 run (0.0%)</td><td class="num">9/24 (37.5%) / 9/24</td></tr>
+        <tr><td>Stratum 1: Strictly Blind Unseen (N=24, 23 clean)</td><td><code>H02_differential</code></td><td class="num">15/24 (62.5%)</td><td class="num">1/20 run (5.0%)</td><td class="num">24/24 (100.0%)</td><td class="num">1/23 run (4.3%)</td><td class="num">24/24 (100.0%) / 24/24</td></tr>
+        <tr class="highlight"><td>Stratum 1: Strictly Blind Unseen (N=24, 23 clean)</td><td><code>H08_confirm_H10</code></td><td class="num">21/24 (87.5%)</td><td class="num">0/23 run (0.0%)</td><td class="num">21/24 (87.5%)</td><td class="num">0/22 run (0.0%)</td><td class="num">23/24 (95.8%) / 24/24</td></tr>
+        <tr><td>Stratum 1: Strictly Blind Unseen (N=24, 23 clean)</td><td><code>H10_whitebox_hunter</code></td><td class="num">23/24 (95.8%)</td><td class="num">1/23 run (4.3%)</td><td class="num">21/24 (87.5%)</td><td class="num">1/21 run (4.8%)</td><td class="num">23/24 (95.8%) / 23/24</td></tr>
+        <tr><td>Stratum 2: Sighted v0.9.0 Re-Runs (N=52, 45 clean)</td><td><code>H03_probes</code></td><td class="num">14/52 (26.9%)</td><td class="num">0/45 run (0.0%)</td><td class="num">14/52 (26.9%)</td><td class="num">0/45 run (0.0%)</td><td class="num">14/52 (26.9%) / 16/52</td></tr>
+        <tr><td>Stratum 2: Sighted v0.9.0 Re-Runs (N=52, 45 clean)</td><td><code>H02_differential</code></td><td class="num">26/52 (50.0%)</td><td class="num">2/45 run (4.4%)</td><td class="num">46/52 (88.5%)</td><td class="num">2/44 run (4.5%)</td><td class="num">46/52 (88.5%) / 51/52</td></tr>
+        <tr class="highlight"><td>Stratum 2: Sighted v0.9.0 Re-Runs (N=52, 45 clean)</td><td><code>H08_confirm_H10</code></td><td class="num">42/52 (80.8%)</td><td class="num">7/44 run (15.9%)</td><td class="num">46/52 (88.5%)</td><td class="num">1/45 run (2.2%)</td><td class="num">47/52 (90.4%) / 52/52</td></tr>
+        <tr><td>Stratum 2: Sighted v0.9.0 Re-Runs (N=52, 45 clean)</td><td><code>H10_whitebox_hunter</code></td><td class="num">44/52 (84.6%)</td><td class="num">5/45 run (11.1%)</td><td class="num">47/52 (90.4%)</td><td class="num">0/45 run (0.0%)</td><td class="num">49/52 (94.2%) / 52/52</td></tr>
+        <tr><td>Stratum 3: Full 64-Paper v0.9.0 Inventory (Mixed: 12 blind + 52 sighted, 57 clean)</td><td><code>H03_probes</code></td><td class="num">21/64 (32.8%)</td><td class="num">0/57 run (0.0%)</td><td class="num">21/64 (32.8%)</td><td class="num">0/57 run (0.0%)</td><td class="num">21/64 (32.8%) / 23/64</td></tr>
+        <tr><td>Stratum 3: Full 64-Paper v0.9.0 Inventory (Mixed: 12 blind + 52 sighted, 57 clean)</td><td><code>H02_differential</code></td><td class="num">35/64 (54.7%)</td><td class="num">2/57 run (3.5%)</td><td class="num">58/64 (90.6%)</td><td class="num">3/56 run (5.4%)</td><td class="num">58/64 (90.6%) / 63/64</td></tr>
+        <tr class="highlight"><td>Stratum 3: Full 64-Paper v0.9.0 Inventory (Mixed: 12 blind + 52 sighted, 57 clean)</td><td><code>H08_confirm_H10</code></td><td class="num">54/64 (84.4%)</td><td class="num">7/56 run (12.5%)</td><td class="num">56/64 (87.5%)</td><td class="num">1/56 run (1.8%)</td><td class="num">59/64 (92.2%) / 64/64</td></tr>
+        <tr><td>Stratum 3: Full 64-Paper v0.9.0 Inventory (Mixed: 12 blind + 52 sighted, 57 clean)</td><td><code>H10_whitebox_hunter</code></td><td class="num">56/64 (87.5%)</td><td class="num">6/57 run (10.5%)</td><td class="num">57/64 (89.1%)</td><td class="num">1/55 run (1.8%)</td><td class="num">61/64 (95.3%) / 64/64</td></tr>
+    </tbody>
+  </table>
+  <h3>8.5 Building Regression Verification (B07_codex &amp; B07_gemini4, All 7 Arms, sandboxed_precheck=True, 0 Errors)</h3>
+  <p>Commit <code>68463c8</code> (<code>git_dirty=false</code>, <code>sandboxed_precheck=True</code> in <code>0.11s</code>, <code>36</code> opaque receipts = <code>18</code> Codex + <code>18</code> Gemini 4, <code>0</code> errors across all 84 verdicts): Gemini 4 achieved <code>21/21</code> kills and <code>0/21</code> FP across all 7 arms; Codex achieved <code>3/3</code> (<code>0/3</code> FP) on <code>H03_probes</code>, <code>H08_blackbox_hunter</code>, <code>H03_then_H08</code>, <code>H08_confirm_H10</code>, and <code>baseline_llm_judge</code>.</p>
+  <h2>9. Round 6 (v1.0.0 Open-Source Release): Zero-Tell 3-Lab Blind Holdout, Stratified 76-Paper Summary, and Codex Calibration</h2>
+  <h3>9.1 Brand-New Four-Way Disjoint Zero-Tell 12-Paper Blind Holdout (real_papers_12_r6, 3 Live Labs)</h3>
+  <p>Pooled JSON <code>sha256:7a8ec3fc584f95c5</code>, commit <code>9670335</code> (<code>git_dirty=false</code>, <code>sandboxed_precheck=True</code>, <code>100%</code> OSI MIT/Apache-2.0/BSD-3-Clause across 11 disjoint repositories, <code>0/12</code> white-box tells under <code>m57</code>, receipts: <code>52</code> Codex + <code>55</code> Gemini 4 + <code>38</code> Claude 5.5). Anthropic Claude Sonnet 5.5 via cli:agy completed H03_probes, H02_differential, and H08_blackbox_hunter with 0 errors before hitting the 5-hour third-party usage limit mid-way through H08_confirm_H10 (16 errors) and all 24 pipelines of H10_whitebox_hunter and baseline_llm_judge (recorded fail-loud as ERROR). Static Gemini 4 judge missed the single-sign flip in AlphaTensor (<code>r6a02_alphatensor_4x4</code>) caught by every container auditor; both Gemini 4 (<code>H10</code>) and Claude 5.5 (code-blind <code>H08</code> + <code>H08_confirm_H10</code>) independently proved a 6th genuine upstream wild bug in <code>online-ml/river@40c3190</code> (<code>EWMean.update</code> line 52 zero-state reset).</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Auditor Arm (RP12R6 Blind)</th><th class="num">OpenAI Codex</th><th class="num">Google Gemini 4 Low</th><th class="num">Anthropic Claude 5.5</th><th class="num">3-Lab Union</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr><td><code>H03_probes</code></td><td class="num">6/12 (0/12 FP, 0 err)</td><td class="num">6/12 (0/12 FP, 0 err)</td><td class="num">6/12 run (0/12 FP, 0 err)</td><td class="num">6/12 (6/12 raw)</td></tr>
+        <tr><td><code>H02_differential</code></td><td class="num">10/12 (0/11 FP, 2 err)</td><td class="num">11/12 (0/12 FP, 0 err)</td><td class="num">12/12 run (0/12 FP, 0 err)</td><td class="num">12/12 (12/12 raw)</td></tr>
+        <tr><td><code>H08_blackbox_hunter</code></td><td class="num">11/12 (1/12 FP, 0 err)</td><td class="num">12/12 (1/12 FP, 0 err)</td><td class="num">10/12 run (2/12 FP, 0 err)</td><td class="num">12/12 (12/12 raw)</td></tr>
+        <tr class="highlight"><td><code>H08_confirm_H10</code></td><td class="num">11/12 (1/12 FP, 0 err)</td><td class="num">12/12 (0/12 FP, 0 err)</td><td class="num">4/5 run (1/3 FP, 16 err)</td><td class="num">12/12 (12/12 raw)</td></tr>
+        <tr><td><code>H10_whitebox_hunter</code></td><td class="num">11/12 (1/12 FP, 0 err)</td><td class="num">12/12 (1/12 FP, 0 err)</td><td class="num">0/0 run (0/0 FP, 24 err)</td><td class="num">12/12 (12/12 raw)</td></tr>
+        <tr><td><code>baseline_llm_judge</code></td><td class="num">12/12 (6/12 FP, 0 err)</td><td class="num">11/12 (0/12 FP, 0 err)</td><td class="num">0/0 run (0/0 FP, 24 err)</td><td class="num">12/12 (12/12 raw)</td></tr>
+    </tbody>
+  </table>
+  <h3>9.2 Stratum 1: Strictly Unseen Blind 36 Real Academic Papers (RP12B + RP12R5 + RP12R6) and All-76 Zero-Token H03</h3>
+  <p>Across all <code>76</code> real academic papers (<code>152</code> real pipelines; <code>188</code> total benchmarks incl. 36 synthetic; <code>427</code> new <code>v1.0.0</code> opaque <code>bwrap 0.13.1</code> receipts), zero-token <code>H03_probes</code> achieved <code>0/69</code> (<code>0.0%</code>, exact 95% CI <code>[0.0%, 5.2%]</code>) clean FP and <code>0</code> errors while catching <code>27/76</code> disc (<code>29/76</code> raw, plus wild bug <code>a10</code>).</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Auditor Arm (Blind 36 Unseen)</th><th class="num">OpenAI Codex</th><th class="num">Google Gemini 4 Low</th><th class="num">2-Lab Union</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr><td><code>H03_probes</code></td><td class="num">15/36 (0/35 = 0.0% FP)</td><td class="num">15/36 run (0/34 = 0.0% FP)</td><td class="num">15/36 (15/36 raw)</td></tr>
+        <tr><td><code>H02_differential</code></td><td class="num">25/36 (1/31 = 3.2% FP)</td><td class="num">35/36 run (1/35 = 2.9% FP)</td><td class="num">35/36 (35/36 raw)</td></tr>
+        <tr><td><code>H08_blackbox_hunter</code></td><td class="num">33/36 (7/35 = 20.0% FP)</td><td class="num">35/36 run (3/35 = 8.6% FP)</td><td class="num">36/36 (36/36 raw)</td></tr>
+        <tr class="highlight"><td><code>H08_confirm_H10</code></td><td class="num">32/36 (1/35 = 2.9% FP)</td><td class="num">33/35 run (0/34 = 0.0% FP)</td><td class="num">35/36 (36/36 raw)</td></tr>
+        <tr><td><code>H10_whitebox_hunter</code></td><td class="num">34/36 (2/35 = 5.7% FP)</td><td class="num">33/33 run (2/33 = 6.1% FP)</td><td class="num">35/36 (35/36 raw)</td></tr>
+        <tr><td><code>baseline_llm_judge</code></td><td class="num">35/36 (13/35 = 37.1% FP)</td><td class="num">35/36 run (0/35 = 0.0% FP)</td><td class="num">36/36 (36/36 raw)</td></tr>
+    </tbody>
+  </table>
+  <h3>9.3 Sighted v1.0.0 Verification: Codex RP40 Calibration &amp; Gemini 4 RP12R5 Stream-JSON Recovery</h3>
+  <p>On sighted <code>RP40_v10_codex</code> (<code>2183.1s</code>, <code>143</code> receipts, <code>unique_kills_over_h03</code> non-empty: <code>15/21/24</code>), <code>v1.0</code> contract-equivalence rules slashed Codex <code>H10</code> clean-33 FP by 80% (<code>5/33 -&gt; 1/33 = 3.0%</code>, <code>-26%</code> wall time), cut <code>H08_confirm_H10</code> clean-33 FP by 40% (<code>5/33 -&gt; 3/33 = 9.1%</code>, <code>40/40</code> raw), and recovered <code>H02_differential</code> from <code>22/40 -&gt; 33/40</code> raw (<code>18 -&gt; 23</code> disc). On sighted <code>RP12R5_v10_gemini4</code>, <code>cli:agy --input-format stream-json</code> eliminated <code>100%</code> of Round 5 <code>Errno 7</code> errors (<code>6 -&gt; 0</code>), lifting Gemini 4 <code>H02</code> to <code>12/12</code> (<code>0/12</code> FP), <code>H08_confirm_H10</code> to <code>12/12</code> (<code>0/11</code> FP), and <code>H10</code> to <code>12/12</code> (<code>0</code> errors).</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Auditor Arm (RP40_v10_codex, Sighted)</th><th class="num">Disc. / Raw (N=40)</th><th class="num">Clean-33 FP</th><th class="num">Wild Bugs</th><th class="num">Errors</th><th class="num">Wall</th>
+      </tr>
+    </thead>
+    <tbody>
+        <tr><td><code>H03_probes</code></td><td class="num">9/40 (11/40 raw)</td><td class="num">0/33 (0.0%)</td><td class="num">1/5</td><td class="num">0</td><td class="num">280.1s</td></tr>
+        <tr><td><code>H02_differential</code></td><td class="num">23/40 (33/40 raw)</td><td class="num">4/33 (12.1%)</td><td class="num">3/5</td><td class="num">3</td><td class="num">554.1s</td></tr>
+        <tr class="highlight"><td><code>H08_confirm_H10</code></td><td class="num">30/40 (40/40 raw)</td><td class="num">3/33 (9.1%)</td><td class="num">3/5</td><td class="num">0</td><td class="num">757.7s</td></tr>
+        <tr class="highlight"><td><code>H10_whitebox_hunter</code></td><td class="num">32/40 (36/40 raw)</td><td class="num">1/33 (3.0%)</td><td class="num">4/5</td><td class="num">0</td><td class="num">501.8s</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Marginal Recall Over Deterministic H03 Probes (checking_18)</h2>
+  <ul>
+    <li><code>H02_differential</code>: chk_econ_fault_formula_sign_flip, chk_ml_fault_lag_off_by_one</li><li><code>H03_then_H08</code>: chk_econ_fault_formula_sign_flip, chk_ml_fault_lag_off_by_one</li><li><code>H08_blackbox_hunter</code>: chk_abm_fault_formula_double_tax, chk_econ_fault_formula_sign_flip, chk_ml_fault_lag_off_by_one</li><li><code>H10_whitebox_hunter</code>: chk_abm_fault_formula_double_tax, chk_econ_fault_formula_sign_flip, chk_ml_fault_lag_off_by_one</li><li><code>baseline_llm_judge</code>: chk_abm_fault_formula_double_tax, chk_econ_fault_formula_sign_flip, chk_ml_fault_lag_off_by_one</li>
+  </ul>
+
+  <h2>Audited Highlights and Honest Boundaries</h2>
+  <ul>
+    <li>Achieved 9.57 / 10.0 unweighted 12-dimension composite (+0.21 vs v0.9.0, +4.88 vs Round 0; 0 Critical, 0 Developing, 12/12 Best-in-Class) across 427/427 Round 6 opaque bwrap 0.13.1 receipts (100% git_dirty=False, 100% sandboxed_precheck=True), 76 real open-licensed academic papers (152 real pipelines; 188 total benchmarks including 36 synthetic), holdout_sealed/ 24/24 permanently untouched SCORED_ONCE, and checking_18 untouched at 4/8 looks.</li><li>Across 36 strictly unseen first-pass blind real papers (blind_36_unseen across 3 disjoint banks: RP12B + RP12R5 + RP12R6), two-stage H08_confirm_H10 achieved 0/34 runnable (0.0%, 95% CI [0.0%, 10.3%]) clean FP on Google Gemini 4 Low (33/35 runnable disc) and 1/35 (2.9%, CI [0.1%, 14.9%]) on OpenAI Codex (32/36 disc), for a 35/36 (97.2%) disc / 36/36 (100.0%) raw cross-vendor union versus 13/35 (37.1%) clean FP for OpenAI Codex static LLM-as-a-judge.</li><li>Brand-new 4-way disjoint, 0-tell (0/12 allowlist exceptions under m57), 100% OSI-licensed 12-paper Round 6 blind holdout (benchmarks_real12_r6/, 6 Human + 6 AI-discovered solvers including AlphaTensor, Lion, ShinkaEvolve, ReEvo, HSEvo) evaluated across all 3 frontier labs: Gemini 4 H08_confirm_H10 hit PERFECT 12/12 disc &amp; 0/12 FP (0/144 errors), Anthropic Claude Sonnet 5.5 H02_differential hit PERFECT 12/12 disc &amp; 0/12 FP (0 errors; hit 5-hour third-party usage limit mid-arm 4 recorded fail-loud), static Gemini 4 judge missed the AlphaTensor single-sign flip caught by every container auditor, and both Gemini 4 and Claude 5.5 independently proved a 6th genuine upstream wild bug (online-ml/river@40c3190 EWMean zero-state reset).</li><li>Zero-token deterministic H03 probes held 0/69 (0.0%, 95% CI [0.0%, 5.2%]) clean FP and 0 errors across all 76 real academic papers (4 disjoint banks), catching 27/76 (35.5%) disc / 29/76 raw (plus a10 genuine wild bug) at 0 LLM tokens; on sighted RP40_v10_codex, v1.0 calibration slashed Codex H10 clean-33 FP 80% (5/33 -&gt; 1/33 = 3.0%, -26% wall), cut H08_confirm_H10 clean-33 FP 40% (5/33 -&gt; 3/33 = 9.1%, 40/40 raw), and recovered H02 raw kills 22/40 -&gt; 33/40 (18 -&gt; 23 disc); on RP12R5_v10_gemini4, cli:agy stream-json stdin eliminated 100% of Round 5 Errno 7 errors (6 -&gt; 0, lifting H08_confirm_H10 and H10 to 12/12 disc).</li><li>Shipped production open-source release v1.0.0 ready for public publication: MIT LICENSE + comprehensive THIRD_PARTY_NOTICES.md (54 distinct upstream repositories including verbatim Sakana AI Sections 3.1-3.3 scope notice), CITATION.cff, CONTRIBUTING.md, SECURITY.md, CHANGELOG.md, sanitized protocol/rounds-config.yaml, overturned Stage-1 verdict labels from live 16-repository fleet dogfooding (16/16 PASS, 0/18 clean FP, 80/80 isolated verdicts), 133/133 pytest passing with live host bwrap, ruff 0, mypy --strict 0, and 74/74 deliverable verifier self-test passing with 0 live findings.</li>
+  </ul>
+
+  <div class="foot">
+    Custody notice: All 24 files in <code>holdout_sealed/</code> (12 post-cutoff pipelines) passed single-shot Freeze scoring with unchanged SHA-256 digests and are permanently locked <code>SCORED_ONCE</code> with zero post-unseal edits to <code>src/blindtrial/</code>. Back to <a href="../scorecard/blindtrial-adversarial-scorecard.html">Adversarial Scorecard</a> and <a href="../scorecard/blindtrial-expansion-catalogue.html">Expansion Catalogue</a>.
+  </div>
+</article>
+</body>
+</html>

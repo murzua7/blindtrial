@@ -1,13 +1,49 @@
-<!-- mechanism-card:not-a-mechanism-proposal: living engineering playbook summarizing completed BlindTrial rounds 0 to v0.9.0 Round 5 -->
-# BlindTrial Recursive Engineering Rounds Playbook (`v0.9.0`)
+<!-- mechanism-card:not-a-mechanism-proposal: living engineering playbook summarizing completed BlindTrial rounds 0 to v1.0.0 Round 6 -->
+# BlindTrial Recursive Engineering Rounds Playbook (`v1.0.0`)
 
 **Updated:** 2026-12-15
-**Active Milestone:** Round 5 Recursive Engineering (`v0.9.0`, pre-registered plan `9690406`, core fixes `68463c8`, brand-new unseen `4x3` domain-balanced 12-paper blind holdout + sighted re-runs at `b232860`, post-audit `sandbox.py`/`client.py`/`differential.py`/`runner.py`/`cli.py` hardening; `holdout_sealed/` permanently locked `SCORED_ONCE` at `v0.6.0-freeze-code` `24aafa1` / `1b3e528`)
-**Audited Composite Progression:** `4.69` (Round 0) -> `7.45` (Round 1) -> `8.26` (Round 2) -> `8.73` (Round 3) -> `8.84` (Freeze `v0.6.0`) -> `8.88` (`v0.7.0` Real-40) -> `9.13` (`v0.8.0` Round 4) -> **`9.36 / 10.0`** (`v0.9.0` Round 5; `0` Critical, `0` Developing, `12/12` Frontier or higher, **`9` Best-in-Class [Dimensions 1, 2, 3, 7, 8, 9, 10, 11, 12]**)
+**Active Milestone:** Round 6 Final Recursive Engineering & Public Open-Source Release (`v1.0.0`, pre-registered plan `364d63d`, core release & open-source scaffolding `67e1cb5`, brand-new 4-way disjoint `0`-tell `4x3` 12-paper blind holdout `9670335`; all 9 live opaque `bwrap 0.13.1` campaigns harvested at `git_dirty=false`, `427` new receipts; `holdout_sealed/` permanently locked `SCORED_ONCE` at `v0.6.0-freeze-code` `24aafa1` / `1b3e528`)
+**Audited Composite Progression:** `4.69` (Round 0) -> `7.45` (Round 1) -> `8.26` (Round 2) -> `8.73` (Round 3) -> `8.84` (Freeze `v0.6.0`) -> `8.88` (`v0.7.0` Real-40) -> `9.13` (`v0.8.0` Round 4) -> `9.36` (`v0.9.0` Round 5) -> **`9.57 / 10.0`** (`v1.0.0` Round 6; `0` Critical, `0` Developing, **`12/12` Best-in-Class [Dimensions 1-12]**)
 **Checking Looks Spent:** `4 / 8` (`C01` blind in Round 1; `C02` sighted in Round 2; `C03` OpenAI Codex sighted and `C04` Google Gemini 4 Low sighted in Round 3)
 **Sealed Holdout Custody:** `24 / 24` files in `holdout_sealed/` (`sealed_12`) scored once at `1b3e528` (`F01_codex` + `F01_gemini4`) with all 24 cryptographic file digests unchanged and permanently locked `SCORED_ONCE`. Throughout this playbook, CI means exact 95% Clopper-Pearson confidence interval, FP means clean false positives, JSON means JavaScript Object Notation, and Nondisc means raw convictions stripped by paired clean-twin verification.
 
-## 1. Round 5 (`v0.9.0`): Unseen `4x3` Blind 12-Paper Holdout (`RP12R5`), Sighted Re-Runs (`RP12B_v09`, `RP40_v09`), and Stratified 64-Paper Summary (`535` Opaque Receipts)
+## 1. Round 6 (`v1.0.0` Public Open-Source Release): Zero-Tell 3-Lab Blind Holdout (`RP12R6`), Stratified 76-Paper Summary, and Codex Calibration (`427` Opaque Receipts)
+
+### R6.1 Brand-New Four-Way Disjoint Zero-Tell 12-Paper Blind Holdout (`real_papers_12_r6`, `tag=blind`, `9670335`, 3 Live Frontier Labs, `145` Opaque Receipts)
+
+Four-way disjoint from `benchmarks_real40/`, `benchmarks_real12_blind/`, `benchmarks_real12_r5/`, and `holdout_sealed/`: `11` newly cloned repositories (`100%` Open Source Initiative [OSI] MIT, Apache-2.0, and BSD-3-Clause licenses), exact `4x3` domain balance, exact `3x4` fault-family balance, `6` human-authored packages (`ffn`, `river`, `quantstats`, `darts`, `mesa`, `scikit-learn`) + `6` AI-discovered/evolved solvers (`google/automl` Lion, DeepMind AlphaTensor 4x4, `ShinkaEvolve` circle packing, `ReEvo` online bin packing & TSP ACO, `HSEvo` constructive TSP), **`0/12` white-box tells** verified by strict `m57` with zero allowlist exceptions, and `24/24` live `bwrap` smoke pass in `4.08s`.
+
+Three headline blind discoveries: (1) static Gemini 4 `baseline_llm_judge` **missed** the single-sign flip in DeepMind's 49-column AlphaTensor factorization (`r6a02_alphatensor_4x4`) whereas every container auditor caught it (`11/12` vs `12/12`), (2) both Gemini 4 (`H10`) and Anthropic Claude Sonnet 5.5 (code-blind `H08` + `H08_confirm_H10`) independently proved a **6th genuine upstream wild bug** in `online-ml/river@40c3190` (`EWMean.update` line 52 `if self.mean else x` resets filter state when the running mean hits `0.0`), and (3) Claude Sonnet 5.5 via `cli:agy` completed `H03`, `H02` (**PERFECT `12/12`, `0/12` FP**), and `H08` (`12/12` raw / `10/12` disc) with `0` errors before hitting the 5-hour third-party usage limit mid-way through `H08_confirm_H10` (16 errors; `H10` and `judge` 24 errors each, all recorded fail-loud as `ERROR`).
+
+| Auditor Method (`RP12R6`, blind) | Codex Disc (`N=12`) | Codex Clean-12 FP | Gemini 4 Disc (`N=12`) | Gemini 4 Clean-12 FP | Claude 5.5 Disc / Run | Claude 5.5 Clean FP | 3-Lab Union Disc |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `H08_confirm_H10` | **11/12** (`0` err) | 1/12 (`8.3%`) | **12/12** (`0` err) | **0/12** (`0.0%`) | 4/5 run (`16` quota err) | 1/3 run (`r6h02` wild) | **12/12** |
+| `H08_blackbox_hunter` | **11/12** (`0` err) | 1/12 (`8.3%`) | **12/12** (`0` err) | 1/12 (`8.3%`) | 10/12 (`12/12` raw, `0` err) | 2/12 (incl. `r6h02` wild) | **12/12** |
+| `H02_differential` | 10/12 (`2` err) | **0/11** run (`0.0%`) | **11/12** (`0` err) | **0/12** (`0.0%`) | **12/12** (`0` err) | **0/12** (`0.0%`) | **12/12** |
+| `H10_whitebox_hunter` | **11/12** (`0` err) | 1/12 (`8.3%`) | **12/12** (`0` err) | 1/12 (`r6h02` wild) | quota err (`24` err) | `0/0` run | **12/12** |
+| `H03_probes` | **6/12** (`0` err, `0` tok) | **0/12** (`0.0%`) | **6/12** (`0` err, `0` tok) | **0/12** (`0.0%`) | **6/12** (`0` err, `0` tok) | **0/12** (`0.0%`) | **6/12** |
+| `baseline_llm_judge` | 12/12 (`0` err) | **6/12** (`50.0%`) | 11/12 (missed AlphaTensor!) | 0/12 (`0.0%`) | quota err (`24` err) | `0/0` run | 12/12 |
+
+### R6.2 Stratum 1: Strictly Unseen Blind 36 Real Academic Papers (`RP12B + RP12R5 + RP12R6`, `35` Clean) and All-76 Zero-Token `H03`
+
+Pooled from `results/v10/pooled_summary_76_real_papers.json` (`76` real academic papers / `152` real pipelines / `188` total benchmarks incl. 36 synthetic): zero-token `H03_probes` held **`0/69` (`0.0%`, 95% CI `[0.0%, 5.2%]`) clean FP and `0` errors** across all 76 real papers while catching `27/76` disc (`29/76` raw, plus genuine wild bug `a10`).
+
+| Auditor Method (`blind_36_unseen`, `N=36`, `35` clean) | Codex Disc | Codex Clean FP (Runnable) | Gemini 4 Disc / Run | Gemini 4 Clean FP (Runnable) | 2-Lab Union Disc / Raw |
+|---|---:|---:|---:|---:|---:|
+| `H08_confirm_H10` | **32/36** (`88.9%`) | **1/35** (`2.9%`, CI `[0.1%, 14.9%]`) | **33/35** run (`94.3%`) | **0/34** (`0.0%`, CI `[0.0%, 10.3%]`) | **35/36** / **36/36** |
+| `H10_whitebox_hunter` | **34/36** (`94.4%`) | 2/35 (`5.7%`) | **33/33** run (`100.0%`) | 2/33 (`6.1%`, incl. `r6h02` wild) | **35/36** / **35/36** |
+| `H02_differential` | 25/36 (`25/31` run) | **1/31** (`3.2%`) | **35/36** (`97.2%`) | **1/35** (`2.9%`) | **35/36** / **35/36** |
+| `H08_blackbox_hunter` | 33/36 (`91.7%`) | 7/35 (`20.0%`) | 35/36 (`97.2%`) | 3/35 (`8.6%`) | **36/36** / **36/36** |
+| `H03_probes` | 15/36 (`41.7%`, `0` tok) | **0/35** (`0.0%`) | 15/36 (`41.7%`, `0` tok) | **0/34** (`0.0%`) | 15/36 / 15/36 |
+| `baseline_llm_judge` | 35/36 (no proof) | **13/35** (`37.1%`, CI `[21.5%, 55.1%]`) | 35/36 (missed AlphaTensor) | 0/35 (`0.0%`) | 36/36 / 36/36 |
+
+### R6.3 Sighted `v1.0.0` Verification: Codex `RP40_v10_codex`, `RP12R5_v10`, and 3-Lab `B08` (`282` Opaque Receipts)
+
+- **`RP40_v10_codex` (`2183.1s`, `143` receipts, `unique_kills_over_h03` counts `15/21/24`):** `v1.0` contract-equivalence calibration slashed Codex `H10` clean-33 FP by **80%** (`5/33 -> 1/33 = 3.0%`, `32/40` disc, `4/5` wild, `0` err, `-26%` wall `677.5s -> 501.8s`), cut `H08_confirm_H10` clean-33 FP by **40%** (`5/33 -> 3/33 = 9.1%`, `30/40` disc / `40/40` raw, `0` err), and recovered `H02_differential` from `22/40 -> 33/40` raw (`18 -> 23` disc, `4/33` FP, `3` err).
+- **`RP12R5_v10` (`42` Codex + `44` Gemini 4 receipts):** `cli:agy --input-format stream-json` eliminated **100%** of Round 5 `Errno 7` errors (`6 -> 0`), lifting Gemini 4 `H02` to `12/12` (`0/12` FP), `H08_confirm_H10` to `12/12` (`0/11` FP), and `H10` to `12/12` (`0` errors); Codex `H10` hit `10/12` (`0/12` FP, `0` errors) and `H08_confirm_H10` hit `11/12` (`12/12` raw, `2/11` FP).
+- **3-Lab `B08` Regression (`53` receipts, `0/126` errors):** Claude 5.5 hit `0/21` clean FP across all 7 arms (`3/3` on `H03`, `H08`, `H03_then_H08`, `H08_confirm_H10`, `H10`, `judge`; `2/3` on `H02`); Gemini 4 hit `3/3 0/3` FP on `H03`, `H08`, `H08_confirm_H10`, `H10`, `judge`; Codex hit `3/3 0/3` FP on `H03`, `H03_then_H08`, `H08`, `H08_confirm_H10`, `judge`.
+
+## 2. Round 5 (`v0.9.0`) Archive: Unseen `4x3` Blind 12-Paper Holdout (`RP12R5`), Sighted Re-Runs (`RP12B_v09`, `RP40_v09`), and Stratified 64-Paper Summary (`535` Opaque Receipts)
 
 ### 1.1 Brand-New Unseen `4x3` Domain-Balanced 12-Paper Blind Holdout (`real_papers_12_r5`, `tag=blind`, `b232860`, `110` Opaque Receipts)
 
@@ -102,9 +138,9 @@ Primary building regression (`B05`, `results/round_3/building6_round3_codex.json
 | `H10_whitebox_hunter` | 2/3 | 0/3 | 26.62 |
 | `baseline_llm_judge` | 3/3 | 0/3 | 6.46 |
 
-## 6. Durable `v0.9.0` Lessons and Round 6 (`v1.0.0`) Backlog
+## 7. Durable `v1.0.0` Public Release Lessons
 
-1. **Zero-token probes scale to published research code when driven by neutral contract invariants:** Declaring mathematical invariants (`metric_bounds`, `prefix_invariant_metrics`, `is_row_order_invariant`) with zero knowledge of planted bugs lifted `H03_probes` from `0/40 -> 9/40` disc (catching genuine upstream wild bug `a10_sakana_multistyle_gpt` at `0` tokens!), `2/12 -> 5/12` on `RP12B_v09`, and `7/12` (`58.3%`) on unseen `RP12R5` with **`0/57` (`0.0%`) clean FP and `0` errors** across all 64 real papers.
-2. **Never pass multi-file source bundles via command-line interface (CLI) `argv`:** Passing `sktime`/`agentpy` source via `agy -p` hit Linux's `128 KiB` `MAX_ARG_STRLEN` cliff (`[Errno 7]`). Switching `cli:agy` to `--input-format stream-json` over `stdin` removes the `argv` size limit permanently (verified live at `160 KB`).
-3. **Never add a new `prompt_version` without an explicit version-set invariant test:** Omitting `"v0.9"` from `differential.py:217`'s `{"v0.5", "v0.8"}` set silently reset `min_probes_before_stop=0` and cost Codex `H02` 20 Turn-1 stops (`28/40 -> 18/40`). Closed and guarded by both `tests/test_differential.py` and `verify_blindtrial_deliverables.py` (`m61`).
-4. **Queued Round 6 (`v1.0.0`) items:** (a) live-verify recovered Codex `H02`, `agy` stream-json stdin on `r5h03`/`r5h05`, `pair.name` `unique_kills_over_h03`, and `H03` continue-past-`INCONCLUSIVE` (+ escalate `INCONCLUSIVE` inside `_run_h03_then_h08`), (b) tighten Codex Stage-2 `H08_confirm_H10` & `H10` clean FP from `15.2%` (`5/33`) down to `<= 5%` without losing recall, (c) add Docker `OMP/OPENBLAS/MKL_NUM_THREADS=1` inside `_OpaqueTargetBroker` and log `docker_image` in `BenchmarkComparisonReport`, and (d) add a `0`-tell blind bank verified by `m57` plus a 3rd live vendor (Anthropic Claude) once billing resumes.
+1. **Zero-token deterministic probes scale to published research code when driven by neutral contract invariants:** Across all 76 real academic papers (`4` disjoint banks), `H03_probes` held **`0/69` (`0.0%`, 95% CI `[0.0%, 5.2%]`) clean FP and `0` errors** while catching `27/76` disc (`29/76` raw, plus genuine upstream wild bug `a10`) at `0` LLM tokens.
+2. **Executable witnesses beat static LLM visual review in both directions:** Across 36 strictly unseen blind real papers (`blind_36_unseen`), static OpenAI Codex LLM-as-a-judge false-positived on **`13/35` (`37.1%`)** clean papers (`6/12 = 50.0%` on unseen `RP12R6`), while static Google Gemini 4 missed the single-sign flip in DeepMind's 49-column AlphaTensor factorization (`r6a02_alphatensor_4x4`) caught by every container auditor. Two-stage `H08_confirm_H10` achieved **`0/34` (`0.0%`)** clean FP on Gemini 4 and **`1/35` (`2.9%`)** on Codex (`35/36` disc / `36/36` raw cross-vendor union).
+3. **Wild bugs hide in heavily downloaded open-source scientific libraries too:** BlindTrial surfaced `6` genuine upstream bugs across `76` real papers (`5/40` in `real_papers_40` plus `online-ml/river@40c3190` `EWMean.update` line 52 zero-state reset in `RP12R6`), independently proved by multiple frontier labs without reading target code in Stage 1.
+4. **Opt-in prompt versions and explicit release gates protect backward compatibility and open-source provenance:** Shipping `prompt_version="v1.0"` alongside untouched `v0.9`/`v0.8`, maintaining a `74/74` self-tested deliverable and open-source release verifier (checking MIT `LICENSE`, `THIRD_PARTY_NOTICES.md` across all 54 upstream repos + Sakana Sections 3.1-3.3 scope, zero secrets, zero workstation paths, and `0`-tell `m57`), and verifying clean zero-dependency wheel installs make `v1.0.0` publication-ready.

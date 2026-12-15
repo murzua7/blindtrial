@@ -1,10 +1,10 @@
-<!-- mechanism-card:not-a-mechanism-proposal: factual project status report synced to verified Round 3, Freeze, real_papers_8, v0.7.0 real_papers_40, v0.8.0, and v0.9.0 artifacts -->
+<!-- mechanism-card:not-a-mechanism-proposal: factual project status report synced to verified Round 3, Freeze, real_papers_8, v0.7.0 real_papers_40, v0.8.0, v0.9.0, and v1.0.0 artifacts -->
 # blindtrial Status
 
 **Updated:** 2026-12-15
-**Stage:** `v0.9.0` Round 5 Recursive Engineering Closeout (`real_papers_12_r5` unseen `4x3` domain-balanced blind holdout + `real_papers_12_blind` sighted v0.9 re-run + `real_papers_40` sighted v0.9 re-run + `building_6` 7-auditor regression; `535/535` verified opaque `bwrap 0.13.1` receipts at `git_dirty: false`, `100%` `sandboxed_precheck: true`; `64` real open-licensed academic papers / `128` real pipelines / `164` total benchmarks; `holdout_sealed/` `24/24` files untouched and permanently locked `SCORED_ONCE`; `4/8` checking looks spent)
+**Stage:** `v1.0.0` Round 6 Final Recursive Engineering & Public Open-Source Release (`real_papers_12_r6` brand-new 4-way disjoint `0`-tell `4x3` 12-paper blind holdout across 3 frontier labs + `real_papers_12_r5` sighted v1.0 re-run + `real_papers_40` sighted v1.0 Codex calibration + 3-lab `building_6` regression; `427/427` new verified opaque `bwrap 0.13.1` receipts at `git_dirty: false`, `100%` `sandboxed_precheck: true`; `76` real open-licensed academic papers / `152` real pipelines / `188` total benchmarks; `16/16` live workspace fleet dogfooding audit; MIT open-source release with `THIRD_PARTY_NOTICES.md` covering 54 upstream repos; `holdout_sealed/` `24/24` files untouched and permanently locked `SCORED_ONCE`; `4/8` checking looks spent)
 
-## Audited Capability Scorecard Progression (Six-Seat Offline Panel)
+## Audited Capability Scorecard Progression (Six-Seat + Seat-7 Open-Source Offline Panel)
 
 - **Round 0 Baseline (`75707f0`, `v0.2.0`):** Unweighted 12-dimension composite `4.69 / 10.0` (`7` Critical, `5` Developing, `0` Frontier, `0` Best-in-Class). Audit: `docs/progress/2026-12-14-round0-adversarial-panel.md`.
 - **Round 1 (`505bca3`, `v0.3.0`):** Unweighted 12-dimension composite `7.45 / 10.0` (`+2.76`; `0` Critical, `3` Developing, `9` Frontier, `0` Best-in-Class). Audit: `docs/progress/2026-12-14-round1-adversarial-panel.md`.
@@ -13,16 +13,47 @@
 - **Freeze and 4 Real Papers (`v0.6.0`, frozen code `24aafa1`, Freeze `1b3e528`, real papers `72e9454`):** Unweighted 12-dimension composite `8.84 / 10.0` (`+0.11`; `0` Critical, `1` Developing [Dimension 5 `6.4`], `11` Frontier or higher, `8` Best-in-Class). Audit: `docs/progress/2026-12-14-freeze-and-real-papers-panel.md`.
 - **`v0.7.0` Post-Freeze Fixes and 40 Real Papers (`59a7f1c`, `e01c5df`, `92056e3`):** Unweighted 12-dimension composite `8.88 / 10.0` (`+0.04`; `0` Critical, `0` Developing, `12/12` Frontier or higher, `9` Best-in-Class). Audit: `docs/progress/2026-12-14-v0.7.0-real40-panel.md`.
 - **`v0.8.0` Round 4 Recursive Engineering (`3227e96`, `bf8fcde`, `fe1a0bd`):** Unweighted 12-dimension composite `9.13 / 10.0` (`+0.25` vs `v0.7.0`; `0` Critical, `0` Developing, `12/12` Frontier or higher, `9` Best-in-Class). Audit: `docs/progress/2026-12-14-v0.8.0-panel.md`.
-- **`v0.9.0` Round 5 Recursive Engineering (`9690406`, `68463c8`, `b232860`, post-audit hardened):** Unweighted 12-dimension composite **`9.36 / 10.0`** (**`+0.23` vs `v0.8.0`, `+4.67` vs Round 0; `0` Critical, `0` Developing, `12/12` Frontier or higher, `9` Best-in-Class [Dimensions 1, 2, 3, 7, 8, 9, 10, 11, 12]; all 3 remaining Frontier dimensions at `8.6`, `8.7`, `8.8`**). Audit: `docs/progress/2026-12-15-v0.9.0-panel.md`.
+- **`v0.9.0` Round 5 Recursive Engineering (`9690406`, `68463c8`, `b232860`, post-audit hardened):** Unweighted 12-dimension composite `9.36 / 10.0` (`+0.23` vs `v0.8.0`; `0` Critical, `0` Developing, `12/12` Frontier or higher, `9` Best-in-Class). Audit: `docs/progress/2026-12-15-v0.9.0-panel.md`.
+- **`v1.0.0` Round 6 Public Open-Source Release (`364d63d`, `67e1cb5`, `9670335`):** Unweighted 12-dimension composite **`9.57 / 10.0`** (**`+0.21` vs `v0.9.0`, `+4.88` vs Round 0; `0` Critical, `0` Developing, `12/12` Best-in-Class [Dimensions 1-12]**). Audit: `docs/progress/2026-12-15-v1.0.0-panel.md`.
 - **Auto-Generated Deliverables (Zero-Touch JavaScript Object Notation (JSON) Driven):**
   - Adversarial Scorecard HTML: `docs/scorecard/blindtrial-adversarial-scorecard.html`
-  - `v0.9.0` Round 5 Publication Report HTML: `docs/reports/2026-12-15-blindtrial-v0.9.0-report.html`
+  - `v1.0.0` Round 6 Publication Report HTML: `docs/reports/2026-12-15-blindtrial-v1.0.0-report.html`
+  - `v0.9.0` Round 5 Archival Report HTML: `docs/reports/2026-12-15-blindtrial-v0.9.0-report.html`
   - `v0.8.0` Round 4 Archival Report HTML: `docs/reports/2026-12-14-blindtrial-v0.8.0-report.html`
   - `v0.7.0` Real-40 Archival Report HTML: `docs/reports/2026-12-14-blindtrial-v0.7.0-real40-report.html`
   - Freeze and 4-Paper Archival Report HTML: `docs/reports/2026-12-14-blindtrial-freeze-and-real-papers-report.html`
   - Expansion Catalogue HTML: `docs/scorecard/blindtrial-expansion-catalogue.html`
   - Living Playbook: `docs/blindtrial-rounds-playbook.md`
-  - Self-Tested Deliverable Verifier: `tools/verify_blindtrial_deliverables.py` (`66/66` planted fabrications refused, `0` live findings).
+  - Self-Tested Deliverable & Open-Source Verifier: `tools/verify_blindtrial_deliverables.py` (`74/74` planted fabrications refused, `0` live findings).
+
+## Round 6 (`v1.0.0`) Public Open-Source Release Upgrades & Live Empirical Results (`427 / 427` New Opaque `bwrap 0.13.1` Receipts)
+
+Pre-registered plan with four 5-line Economic Mechanism Cards: `docs/progress/2026-12-15-v1.0.0-recursive-round-plan.md` (`364d63d`). Core release & open-source files (`67e1cb5`): opt-in `prompt_version="v1.0"` contract-equivalence and unstated-convention rejection guards (`hunters.py`, `differential.py` `_is_active_prompt_version`), `_run_h03_then_h08` `INCONCLUSIVE` escalation (`runner.py`), Docker `OMP/OPENBLAS/MKL_NUM_THREADS=1` inside `_OpaqueTargetBroker` (`sandbox.py`) + `docker_image` in `BenchmarkComparisonReport`, explicit `overturned_witness_names` Stage-2 labels in CLI/HTML audit certificates (`audit.py`, `cli.py`), `LICENSE` (MIT + third-party scope), `THIRD_PARTY_NOTICES.md` (54 distinct upstream repos + verbatim Sakana Sections 3.1-3.3), `CITATION.cff`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`, and sanitized `protocol/rounds-config.yaml`.
+
+### 1. Brand-New Four-Way Disjoint Zero-Tell 12-Paper Blind Holdout (`real_papers_12_r6`, `tag=blind`, commit `9670335`, 3 Live Frontier Labs)
+
+Four-way disjoint from `benchmarks_real40/`, `benchmarks_real12_blind/`, `benchmarks_real12_r5/`, and `holdout_sealed/`: `11` pure OSI MIT/Apache-2.0/BSD-3-Clause repos (`ffn`, `river`, `quantstats`, `darts`, `mesa`, `scikit-learn`; `google/automl` Lion, AlphaTensor 4x4, `ShinkaEvolve`, `ReEvo`, `HSEvo`), exact `4x3` domain & `3x4` family balance, **`0/12` white-box tells** under `m57` with zero allowlist exceptions, and `24/24` live `bwrap` smoke pass in `4.08s`. Artifacts: `results/v10/real_papers_12_r6/real_papers12_r6_{codex,gemini4,claude55}.json` (`52` Codex + `55` Gemini 4 + `38` Claude 5.5 = `145` receipts) and `results/v10/pooled_summary_76_real_papers.json`.
+
+- **6th Genuine Upstream Wild Bug Discovered (`online-ml/river@40c3190`):** Both Google Gemini 4 Low (`H10`) and Anthropic Claude Sonnet 5.5 (code-blind `H08` + Stage-2 `H08_confirm_H10`) independently proved `river/stats/ewmean.py:52` (`if self.mean else x`) resets filter state to `x` whenever running mean reaches `0.0` mid-stream.
+- **Static Judge Visual-Review Blindspot vs High False Alarm Rate:** Static Gemini 4 judge **missed** the single-sign flip in DeepMind's 49-column AlphaTensor factorization (`r6a02_alphatensor_4x4`, `11/12`) caught by every container auditor (`12/12`), while static OpenAI Codex judge false-positived on **`6/12` (`50.0%`)** of clean `RP12R6` papers.
+- **Claude Quota Disclosure:** Anthropic Claude Sonnet 5.5 via `cli:agy` completed `H03`, `H02` (**PERFECT `12/12`, `0/12` FP**), and `H08` (`12/12` raw / `10/12` disc) with `0` errors before hitting the 5-hour third-party usage limit mid-way through `H08_confirm_H10` (16 errors; `H10` and `judge` 24 errors each, recorded fail-loud as `ERROR`).
+
+| Auditor Arm (`RP12R6`, blind) | Codex Disc (`N=12`) | Codex Clean-12 FP | Gemini 4 Disc (`N=12`) | Gemini 4 Clean-12 FP | Claude 5.5 Disc / Run | Claude 5.5 Clean FP | 3-Lab Union Disc |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `H08_confirm_H10` | **11/12** (`0` err) | 1/12 (`8.3%`) | **12/12** (`0` err) | **0/12** (`0.0%`) | 4/5 run (`16` quota err) | 1/3 run (`r6h02` wild) | **12/12** |
+| `H08_blackbox_hunter` | **11/12** (`0` err) | 1/12 (`8.3%`) | **12/12** (`0` err) | 1/12 (`8.3%`) | 10/12 (`12/12` raw, `0` err) | 2/12 (incl. `r6h02` wild) | **12/12** |
+| `H02_differential` | 10/12 (`2` err) | **0/11** run (`0.0%`) | **11/12** (`0` err) | **0/12** (`0.0%`) | **12/12** (`0` err) | **0/12** (`0.0%`) | **12/12** |
+| `H10_whitebox_hunter` | **11/12** (`0` err) | 1/12 (`8.3%`) | **12/12** (`0` err) | 1/12 (`r6h02` wild) | quota err (`24` err) | `0/0` run | **12/12** |
+| `H03_probes` | **6/12** (`0` err, `0` tok) | **0/12** (`0.0%`) | **6/12** (`0` err, `0` tok) | **0/12** (`0.0%`) | **6/12** (`0` err, `0` tok) | **0/12** (`0.0%`) | **6/12** |
+| `baseline_llm_judge` | 12/12 (`0` err) | **6/12** (`50.0%`) | 11/12 (missed AlphaTensor) | 0/12 (`0.0%`) | quota err (`24` err) | `0/0` run | 12/12 |
+
+### 2. Stratum 1 Strictly Unseen Blind 36 Real Papers (`RP12B + RP12R5 + RP12R6`), All-76 Zero-Token `H03`, and Sighted `v1.0.0` Verification
+
+- **Stratum 1 (`blind_36_unseen`, `N=36`, `35` clean):** `H08_confirm_H10` achieved **`0/34` (`0.0%`, CI `[0.0%, 10.3%]`)** clean FP on Google Gemini 4 Low (`33/35` runnable disc) and **`1/35` (`2.9%`, CI `[0.1%, 14.9%]`)** on OpenAI Codex (`32/36` disc), for a **`35/36` (`97.2%`) disc / `36/36` (`100.0%`) raw** cross-vendor union versus **`13/35` (`37.1%`, CI `[21.5%, 55.1%]`)** clean FP for OpenAI Codex static `baseline_llm_judge`.
+- **All-76 Zero-Token `H03_probes` (`4` disjoint banks, `152` real pipelines):** **`0/69` (`0.0%`, exact 95% CI `[0.0%, 5.2%]`)** clean FP and `0` errors across all `76` real academic papers while catching **`27/76` (`35.5%`) disc / `29/76` raw** (plus genuine upstream wild bug `a10`) at `0` LLM tokens.
+- **Sighted `RP40_v10_codex` (`2183.1s`, `143` receipts, `unique_kills_over_h03` counts `15/21/24`):** Codex `H10` clean-33 FP slashed **80%** (`5/33 -> 1/33 = 3.0%`, `32/40` disc, `4/5` wild, `0` err, `-26%` wall `677.5s -> 501.8s`); `H08_confirm_H10` clean-33 FP cut **40%** (`5/33 -> 3/33 = 9.1%`, `30/40` disc / `40/40` raw, `0` err); `H02_differential` recovered `22/40 -> 33/40` raw (`18 -> 23` disc, `4/33` FP, `3` err).
+- **Sighted `RP12R5_v10` (`42` Codex + `44` Gemini 4 receipts):** `cli:agy --input-format stream-json` eliminated **100%** of Round 5 `Errno 7` errors (`6 -> 0`), lifting Gemini 4 `H02` to `12/12` (`0/12` FP), `H08_confirm_H10` to `12/12` (`0/11` FP), and `H10` to `12/12` (`0` err).
+- **3-Lab `B08` Regression (`53` receipts, `0/126` errors) & 16-Repo Workspace Fleet Dogfooding:** `B08` completed cleanly across OpenAI Codex (`18` receipts), Google Gemini 4 (`18` receipts), and Anthropic Claude 5.5 (`17` receipts, `0/21` clean FP across all 7 arms). Prior live workspace dogfooding across 16 personal research repositories passed `16/16` (`0/18` clean FP, `80/80` isolated verdicts).
 
 ## Round 5 (`v0.9.0`) Engineering Upgrades and Post-Audit Closures
 

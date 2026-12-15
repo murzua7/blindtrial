@@ -1198,6 +1198,124 @@ def _render_v09_section(
     return "".join(blocks)
 
 
+def _render_v10_section(
+    v10_pooled: dict[str, Any] | None,
+    v10_pooled_sha: str,
+) -> str:
+    if v10_pooled is None:
+        return ""
+    blocks: list[str] = [
+        "  <h2>9. Round 6 (v1.0.0 Open-Source Release): Zero-Tell 3-Lab Blind Holdout, Stratified 76-Paper Summary, and Codex Calibration</h2>\n"
+    ]
+    r6 = v10_pooled["rp12_r6_blind_3lab"]
+    r6_rows: list[str] = []
+    for aname in (
+        "H03_probes",
+        "H02_differential",
+        "H08_blackbox_hunter",
+        "H08_confirm_H10",
+        "H10_whitebox_hunter",
+        "baseline_llm_judge",
+    ):
+        rec = r6["arms"][aname]
+        c, g, a = rec["codex"], rec["gemini4"], rec["claude55"]
+        cls = ' class="highlight"' if aname == "H08_confirm_H10" else ""
+        r6_rows.append(
+            f"        <tr{cls}><td><code>{html.escape(aname)}</code></td>"
+            f'<td class="num">{c["disc_kills"]}/12 ({c["clean_fp"]}/{c["clean_runnable"]} FP, {c["error_count"]} err)</td>'
+            f'<td class="num">{g["disc_kills"]}/12 ({g["clean_fp"]}/{g["clean_runnable"]} FP, {g["error_count"]} err)</td>'
+            f'<td class="num">{a["disc_kills"]}/{a["bug_runnable"]} run ({a["clean_fp"]}/{a["clean_runnable"]} FP, {a["error_count"]} err)</td>'
+            f'<td class="num">{rec["union_3lab_disc"]}/12 ({rec["union_3lab_raw"]}/12 raw)</td></tr>'
+        )
+    blocks.append(
+        "  <h3>9.1 Brand-New Four-Way Disjoint Zero-Tell 12-Paper Blind Holdout (real_papers_12_r6, 3 Live Labs)</h3>\n"
+        f"  <p>Pooled JSON <code>sha256:{html.escape(v10_pooled_sha)}</code>, commit <code>{html.escape(str(r6['git_commit']))}</code> "
+        f"(<code>git_dirty=false</code>, <code>sandboxed_precheck=True</code>, <code>100%</code> OSI MIT/Apache-2.0/BSD-3-Clause across 11 disjoint repositories, "
+        f"<code>0/12</code> white-box tells under <code>m57</code>, receipts: <code>{r6['receipts_codex']}</code> Codex + <code>{r6['receipts_gemini4']}</code> Gemini 4 + "
+        f"<code>{r6['receipts_claude55']}</code> Claude 5.5). {html.escape(str(r6['claude_quota_disclosure']))} "
+        "Static Gemini 4 judge missed the single-sign flip in AlphaTensor (<code>r6a02_alphatensor_4x4</code>) caught by every container auditor; "
+        "both Gemini 4 (<code>H10</code>) and Claude 5.5 (code-blind <code>H08</code> + <code>H08_confirm_H10</code>) independently proved a 6th genuine upstream wild bug in "
+        "<code>online-ml/river@40c3190</code> (<code>EWMean.update</code> line 52 zero-state reset).</p>\n"
+        "  <table>\n    <thead>\n      <tr>\n"
+        "        <th>Auditor Arm (RP12R6 Blind)</th><th class=\"num\">OpenAI Codex</th>"
+        "<th class=\"num\">Google Gemini 4 Low</th><th class=\"num\">Anthropic Claude 5.5</th>"
+        "<th class=\"num\">3-Lab Union</th>\n"
+        "      </tr>\n    </thead>\n    <tbody>\n"
+        f"{chr(10).join(r6_rows)}\n"
+        "    </tbody>\n  </table>\n"
+    )
+
+    s1 = v10_pooled["stratum_1_blind_36_unseen"]
+    s1_rows: list[str] = []
+    for aname in (
+        "H03_probes",
+        "H02_differential",
+        "H08_blackbox_hunter",
+        "H08_confirm_H10",
+        "H10_whitebox_hunter",
+        "baseline_llm_judge",
+    ):
+        st = s1[aname]
+        c, g = st["codex"], st["gemini4"]
+        cls = ' class="highlight"' if aname == "H08_confirm_H10" else ""
+        s1_rows.append(
+            f"        <tr{cls}><td><code>{html.escape(aname)}</code></td>"
+            f'<td class="num">{c["disc_kills"]}/36 ({c["clean_fp"]}/{c["clean_runnable"]} = {c["clean_fp_runnable_pct"]:.1f}% FP)</td>'
+            f'<td class="num">{g["disc_kills"]}/{g["bug_runnable"]} run ({g["clean_fp"]}/{g["clean_runnable"]} = {g["clean_fp_runnable_pct"]:.1f}% FP)</td>'
+            f'<td class="num">{st["union_2lab_disc"]}/36 ({st["union_2lab_raw"]}/36 raw)</td></tr>'
+        )
+    h76 = v10_pooled["h03_zero_token_all_76_real_papers"]
+    blocks.append(
+        "  <h3>9.2 Stratum 1: Strictly Unseen Blind 36 Real Academic Papers (RP12B + RP12R5 + RP12R6) and All-76 Zero-Token H03</h3>\n"
+        f"  <p>Across all <code>{v10_pooled['total_real_papers']}</code> real academic papers (<code>{v10_pooled['total_real_pipelines']}</code> real pipelines; "
+        f"<code>{v10_pooled['total_benchmarks_including_synthetic']}</code> total benchmarks incl. 36 synthetic; <code>{v10_pooled['v10_verified_opaque_receipts']}</code> "
+        f"new <code>v1.0.0</code> opaque <code>bwrap 0.13.1</code> receipts), zero-token <code>H03_probes</code> achieved "
+        f"<code>{h76['clean_fp']}/{h76['clean_count']}</code> (<code>{h76['clean_fp_pct']:.1f}%</code>, exact 95% CI <code>[{h76['clean_fp_ci_pct'][0]:.1f}%, {h76['clean_fp_ci_pct'][1]:.1f}%]</code>) "
+        f"clean FP and <code>{h76['errors']}</code> errors while catching <code>{h76['disc_kills']}/76</code> disc (<code>{h76['raw_kills']}/76</code> raw, plus wild bug <code>a10</code>).</p>\n"
+        "  <table>\n    <thead>\n      <tr>\n"
+        "        <th>Auditor Arm (Blind 36 Unseen)</th><th class=\"num\">OpenAI Codex</th>"
+        "<th class=\"num\">Google Gemini 4 Low</th><th class=\"num\">2-Lab Union</th>\n"
+        "      </tr>\n    </thead>\n    <tbody>\n"
+        f"{chr(10).join(s1_rows)}\n"
+        "    </tbody>\n  </table>\n"
+    )
+
+    r40 = v10_pooled["rp40_v10_codex_sighted"]
+    r40_rows: list[str] = []
+    for aname in ("H03_probes", "H02_differential", "H08_confirm_H10", "H10_whitebox_hunter"):
+        rec = r40["arms_codex_v10"][aname]
+        cls = ' class="highlight"' if aname in {"H08_confirm_H10", "H10_whitebox_hunter"} else ""
+        r40_rows.append(
+            f"        <tr{cls}><td><code>{html.escape(aname)}</code></td>"
+            f'<td class="num">{rec["disc_kills"]}/40 ({rec["raw_kills"]}/40 raw)</td>'
+            f'<td class="num">{rec["clean_fp"]}/{rec["clean_count"]} ({rec["clean_fp_pct"]:.1f}%)</td>'
+            f'<td class="num">{rec["wild_caught_count"]}/5</td>'
+            f'<td class="num">{rec["error_count"]}</td>'
+            f'<td class="num">{rec["wall_seconds"]:.1f}s</td></tr>'
+        )
+    r5g = v10_pooled["rp12_r5_v10_sighted"]["arms"]
+    blocks.append(
+        "  <h3>9.3 Sighted v1.0.0 Verification: Codex RP40 Calibration &amp; Gemini 4 RP12R5 Stream-JSON Recovery</h3>\n"
+        f"  <p>On sighted <code>RP40_v10_codex</code> (<code>{r40['wall_seconds_codex']:.1f}s</code>, <code>{r40['receipts_codex']}</code> receipts, "
+        f"<code>unique_kills_over_h03</code> non-empty: <code>15/21/24</code>), <code>v1.0</code> contract-equivalence rules slashed Codex <code>H10</code> clean-33 FP "
+        "by 80% (<code>5/33 -&gt; 1/33 = 3.0%</code>, <code>-26%</code> wall time), cut <code>H08_confirm_H10</code> clean-33 FP by 40% (<code>5/33 -&gt; 3/33 = 9.1%</code>, "
+        "<code>40/40</code> raw), and recovered <code>H02_differential</code> from <code>22/40 -&gt; 33/40</code> raw (<code>18 -&gt; 23</code> disc). On sighted "
+        f"<code>RP12R5_v10_gemini4</code>, <code>cli:agy --input-format stream-json</code> eliminated <code>100%</code> of Round 5 <code>Errno 7</code> errors "
+        f"(<code>6 -&gt; 0</code>), lifting Gemini 4 <code>H02</code> to <code>{r5g['H02_differential']['gemini4']['disc_kills']}/12</code> "
+        f"(<code>{r5g['H02_differential']['gemini4']['clean_fp']}/12</code> FP), <code>H08_confirm_H10</code> to <code>{r5g['H08_confirm_H10']['gemini4']['disc_kills']}/12</code> "
+        f"(<code>{r5g['H08_confirm_H10']['gemini4']['clean_fp']}/{r5g['H08_confirm_H10']['gemini4']['clean_runnable']}</code> FP), and <code>H10</code> to "
+        f"<code>{r5g['H10_whitebox_hunter']['gemini4']['disc_kills']}/12</code> (<code>0</code> errors).</p>\n"
+        "  <table>\n    <thead>\n      <tr>\n"
+        "        <th>Auditor Arm (RP40_v10_codex, Sighted)</th><th class=\"num\">Disc. / Raw (N=40)</th>"
+        "<th class=\"num\">Clean-33 FP</th><th class=\"num\">Wild Bugs</th>"
+        "<th class=\"num\">Errors</th><th class=\"num\">Wall</th>\n"
+        "      </tr>\n    </thead>\n    <tbody>\n"
+        f"{chr(10).join(r40_rows)}\n"
+        "    </tbody>\n  </table>\n"
+    )
+    return "".join(blocks)
+
+
 def render_publication_report_html(
     scores_doc: dict[str, Any],
     checking_report: dict[str, Any],
@@ -1239,6 +1357,8 @@ def render_publication_report_html(
     v09_rp40_blindness: dict[str, Any] | None = None,
     v09_pooled_summary: dict[str, Any] | None = None,
     v09_pooled_summary_sha: str = "",
+    v10_pooled_summary: dict[str, Any] | None = None,
+    v10_pooled_summary_sha: str = "",
 ) -> str:
     active_round = str(scores_doc["active_round"])
     version_tag = str(scores_doc["version_tag"])
@@ -1418,6 +1538,7 @@ def render_publication_report_html(
         else "Custody notice: All 24 files in <code>holdout_sealed/</code> (12 post-cutoff pipelines) remain strictly <code>SEALED</code> and unopened under SHA-256 verification."
     )
 
+    v10_section = _render_v10_section(v10_pooled_summary, v10_pooled_summary_sha)
     report_date = html.escape(
         str(scores_doc.get("date") or str(checking_report.get("timestamp_utc", ""))[:10])
     )
@@ -1500,7 +1621,7 @@ def render_publication_report_html(
 {bld_rows}
     </tbody>
   </table>
-{xv_section}{freeze_section}{rp_section}{rp40_section}{v08_section}{v09_section}
+{xv_section}{freeze_section}{rp_section}{rp40_section}{v08_section}{v09_section}{v10_section}
   <h2>Marginal Recall Over Deterministic H03 Probes (checking_18)</h2>
   <ul>
     {unique_items}
@@ -1532,6 +1653,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--real-papers-40-dir", type=Path, default=None)
     parser.add_argument("--v08-dir", type=Path, default=None)
     parser.add_argument("--v09-dir", type=Path, default=None)
+    parser.add_argument("--v10-dir", type=Path, default=None)
     parser.add_argument(
         "--scorecard-out",
         type=Path,
@@ -1660,6 +1782,14 @@ def main(argv: list[str] | None = None) -> int:
             v09_pool_sum = json.loads(pool_p.read_text(encoding="utf-8"))
             v09_pool_sha = _sha256_prefix(pool_p)
 
+    v10_pool_sum = None
+    v10_pool_sha = ""
+    if args.v10_dir is not None:
+        p10 = args.v10_dir / "pooled_summary_76_real_papers.json"
+        if p10.is_file():
+            v10_pool_sum = json.loads(p10.read_text(encoding="utf-8"))
+            v10_pool_sha = _sha256_prefix(p10)
+
     rel_link = Path(
         os.path.relpath(args.report_out.resolve(), args.scorecard_out.resolve().parent)
     ).as_posix()
@@ -1706,6 +1836,8 @@ def main(argv: list[str] | None = None) -> int:
         v09_rp40_blindness=v09_r40_blind,
         v09_pooled_summary=v09_pool_sum,
         v09_pooled_summary_sha=v09_pool_sha,
+        v10_pooled_summary=v10_pool_sum,
+        v10_pooled_summary_sha=v10_pool_sha,
     )
     args.scorecard_out.parent.mkdir(parents=True, exist_ok=True)
     args.scorecard_out.write_text(sc_html, encoding="utf-8")
