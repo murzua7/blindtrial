@@ -33,6 +33,7 @@ import sys
 import tempfile
 import threading
 import time
+from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import StrEnum
@@ -178,6 +179,71 @@ def _is_safe_extra_ro_bind(cand: Path) -> bool:
     if len(resolved.parts) < 3:
         return False
     return cand.exists()
+
+
+def _is_safe_rw_cache_dir(cand: Path) -> bool:
+    """Allow dedicated writable cache directories (e.g. XLA compile cache) while blocking roots."""
+    try:
+        resolved = cand.resolve()
+    except OSError:
+        return False
+    norm = str(resolved)
+    if norm in _BWRAP_FORBIDDEN_RO_ROOTS or norm.startswith("/usr"):
+        return False
+    try:
+        home = Path.home().resolve()
+        if resolved == home or resolved == home.parent or home.is_relative_to(resolved):
+            return False
+        if resolved.is_relative_to(home):
+            rel_parts = resolved.relative_to(home).parts
+            denied = {".ssh", ".gnupg", ".aws", ".config"}
+            if rel_parts and rel_parts[0] in denied:
+                return False
+    except (OSError, RuntimeError):
+        pass
+    return len(resolved.parts) >= 2 and cand.is_dir()
+
+
+_PROTECTED_ENV_KEYS: frozenset[str] = frozenset(
+    {"BLINDTRIAL_TARGET_DIR", "BLINDTRIAL_BROKER_SOCK", "PYTHONHASHSEED"}
+)
+
+
+def _merge_extra_env(
+    base_env: dict[str, str], extra_env: Mapping[str, str] | None
+) -> dict[str, str]:
+    merged = dict(base_env)
+    if extra_env:
+        for k, v in extra_env.items():
+            ks = str(k)
+            if ks in _PROTECTED_ENV_KEYS:
+                raise ValueError(f"extra_env cannot override protected key {ks!r}")
+            merged[ks] = str(v)
+    return merged
+
+
+def _build_extra_bwrap_mounts(
+    extra_ro_binds: Sequence[Path],
+    extra_rw_binds: Sequence[tuple[Path, str]],
+) -> list[str]:
+    args: list[str] = []
+    seen_ro: set[str] = set()
+    for p in extra_ro_binds:
+        resolved = p.resolve()
+        if not _is_safe_extra_ro_bind(resolved):
+            raise ValueError(f"Unsafe or missing extra_ro_bind directory: {p}")
+        s = str(resolved)
+        if s not in seen_ro:
+            seen_ro.add(s)
+            args.extend(["--ro-bind", s, s])
+    for host_dir, container_dst in extra_rw_binds:
+        resolved = host_dir.resolve()
+        if not _is_safe_rw_cache_dir(resolved):
+            raise ValueError(f"Unsafe or missing extra_rw_bind directory: {host_dir}")
+        if not container_dst.startswith("/") or container_dst in _BWRAP_FORBIDDEN_RO_ROOTS:
+            raise ValueError(f"Unsafe container mount destination: {container_dst!r}")
+        args.extend(["--bind", str(resolved), container_dst])
+    return args
 
 
 def _bwrap_extra_ro_binds(python_bin: str) -> list[str]:
@@ -816,6 +882,10 @@ def _execute_once(
     opaque_target: bool = False,
     target_script_relpath: str = "run.py",
     docker_image: str = DEFAULT_DOCKER_IMAGE,
+    extra_ro_binds: Sequence[Path] = (),
+    extra_rw_binds: Sequence[tuple[Path, str]] = (),
+    extra_env: Mapping[str, str] | None = None,
+    memory_mb: int = 512,
 ) -> SingleRunResult:
     with tempfile.TemporaryDirectory(prefix="bt_") as tmp_str:
         tmp = Path(tmp_str)
@@ -863,15 +933,18 @@ def _execute_once(
                         str(receipts_host_file),
                         str(real_host_dir / "entry_script.py"),
                     )
-                env = {
-                    "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-                    "PYTHONDONTWRITEBYTECODE": "1",
-                    "PYTHONHASHSEED": "0",
-                    "OMP_NUM_THREADS": "1",
-                    "OPENBLAS_NUM_THREADS": "1",
-                    "MKL_NUM_THREADS": "1",
-                    "BLINDTRIAL_TARGET_DIR": str(witness_target_dir),
-                }
+                env = _merge_extra_env(
+                    {
+                        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                        "PYTHONDONTWRITEBYTECODE": "1",
+                        "PYTHONHASHSEED": "0",
+                        "OMP_NUM_THREADS": "1",
+                        "OPENBLAS_NUM_THREADS": "1",
+                        "MKL_NUM_THREADS": "1",
+                        "BLINDTRIAL_TARGET_DIR": str(witness_target_dir),
+                    },
+                    extra_env,
+                )
                 if use_broker:
                     env["BLINDTRIAL_BROKER_SOCK"] = str(sock_host_path)
                 cmd = [python_bin, "-I", str(witness_file)]
@@ -883,7 +956,9 @@ def _execute_once(
                 container_rcpt_dir = f"/work/.bt_r_{receipt_nonce}"
                 container_real_dir = f"/work/.bt_t_{receipt_nonce}"
                 container_sock_dir = f"/work/.bt_s_{receipt_nonce}"
-                extra_binds: list[str] = []
+                extra_binds: list[str] = _build_extra_bwrap_mounts(
+                    extra_ro_binds, extra_rw_binds
+                )
                 if use_broker:
                     extra_binds.extend(["--bind", str(sock_dir), container_sock_dir])
                 elif require_target_execution:
@@ -906,15 +981,18 @@ def _execute_once(
                                 container_real_dir,
                             ]
                         )
-                env = {
-                    "PATH": "/usr/bin:/bin",
-                    "PYTHONDONTWRITEBYTECODE": "1",
-                    "PYTHONHASHSEED": "0",
-                    "OMP_NUM_THREADS": "1",
-                    "OPENBLAS_NUM_THREADS": "1",
-                    "MKL_NUM_THREADS": "1",
-                    "BLINDTRIAL_TARGET_DIR": container_target,
-                }
+                env = _merge_extra_env(
+                    {
+                        "PATH": "/usr/bin:/bin",
+                        "PYTHONDONTWRITEBYTECODE": "1",
+                        "PYTHONHASHSEED": "0",
+                        "OMP_NUM_THREADS": "1",
+                        "OPENBLAS_NUM_THREADS": "1",
+                        "MKL_NUM_THREADS": "1",
+                        "BLINDTRIAL_TARGET_DIR": container_target,
+                    },
+                    extra_env,
+                )
                 if use_broker:
                     env["BLINDTRIAL_BROKER_SOCK"] = f"{container_sock_dir}/b.sock"
                 cmd = [
@@ -992,6 +1070,21 @@ def _execute_once(
                                 f"{real_host_dir}:{container_real_dir}:ro",
                             ]
                         )
+                for p_ro in extra_ro_binds:
+                    res_ro = p_ro.resolve()
+                    if not _is_safe_extra_ro_bind(res_ro):
+                        raise ValueError(f"Unsafe or missing extra_ro_bind directory: {p_ro}")
+                    docker_extra.extend(["-v", f"{res_ro}:{res_ro}:ro"])
+                for p_rw, dst_rw in extra_rw_binds:
+                    res_rw = p_rw.resolve()
+                    if not _is_safe_rw_cache_dir(res_rw):
+                        raise ValueError(f"Unsafe or missing extra_rw_bind directory: {p_rw}")
+                    docker_extra.extend(["-v", f"{res_rw}:{dst_rw}:rw"])
+                if extra_env:
+                    for ek, ev in extra_env.items():
+                        if str(ek) in _PROTECTED_ENV_KEYS:
+                            raise ValueError(f"extra_env cannot override protected key {ek!r}")
+                        docker_extra.extend(["-e", f"{ek}={ev}"])
                 env = {}
                 cmd = [
                     "docker",
@@ -1000,7 +1093,7 @@ def _execute_once(
                     "--network=none",
                     "--read-only",
                     "--pids-limit=128",
-                    "--memory=512m",
+                    f"--memory={int(memory_mb)}m",
                     "--cpus=1",
                     "--tmpfs",
                     "/tmp:rw,noexec,nosuid,size=256m",
@@ -1298,6 +1391,194 @@ def run_target_script_isolated(
         return assert_finite_mapping(raw, context=f"metrics({repo_dir.name})")
 
 
+def run_isolated_python_task(
+    script_path: Path,
+    *,
+    ro_mounts: Mapping[str, Path] | None = None,
+    io_dir: Path,
+    args: Sequence[str] = (),
+    timeout_seconds: float = 120.0,
+    preferred_backend: IsolationMode | None = None,
+    strict_isolation: bool = True,
+    docker_image: str = DEFAULT_DOCKER_IMAGE,
+    require_digest_pin: bool = False,
+    python_bin: str = sys.executable,
+    extra_ro_binds: Sequence[Path] = (),
+    extra_rw_binds: Sequence[tuple[Path, str]] = (),
+    extra_env: Mapping[str, str] | None = None,
+    memory_mb: int = 4096,
+) -> SingleRunResult:
+    """Execute one standalone Python script inside OS-level read-only network isolation.
+
+    Designed for split-isolated simulator execution (for example mounting strictly
+    building-split data read-only while holding checking/locked splits outside the
+    container). Raises ``IsolationUnavailableError`` if ``strict_isolation=True`` and
+    neither ``bwrap`` nor ``docker`` is available.
+    """
+    timeout_val = _validate_timeout_seconds(timeout_seconds)
+    if not script_path.is_file():
+        raise FileNotFoundError(f"Task script does not exist: {script_path}")
+    if not io_dir.is_dir():
+        raise FileNotFoundError(f"Task io_dir does not exist: {io_dir}")
+    if isinstance(memory_mb, bool) or not isinstance(memory_mb, int) or memory_mb < 128:
+        raise ValueError(f"memory_mb must be an integer >= 128, got {memory_mb!r}")
+    if require_digest_pin and preferred_backend == IsolationMode.DOCKER:
+        validate_docker_digest_pin(docker_image)
+    mode, _net_iso = select_backend(
+        preferred_backend,
+        strict_isolation=strict_isolation,
+        python_bin=python_bin,
+    )
+    if require_digest_pin and mode == IsolationMode.DOCKER:
+        validate_docker_digest_pin(docker_image)
+
+    mounts = {} if ro_mounts is None else dict(ro_mounts)
+    for dst_mount, src_path in mounts.items():
+        if not dst_mount.startswith("/") or dst_mount in _BWRAP_FORBIDDEN_RO_ROOTS:
+            raise ValueError(f"Unsafe container mount target: {dst_mount!r}")
+        if not src_path.exists():
+            raise FileNotFoundError(f"Mount source does not exist: {src_path}")
+
+    base_env = {
+        "PATH": "/usr/bin:/bin"
+        if mode != IsolationMode.SUBPROCESS_CLEAN
+        else os.environ.get("PATH", "/usr/bin:/bin"),
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONHASHSEED": "0",
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "MKL_NUM_THREADS": "1",
+    }
+    env_map: dict[str, str] = _merge_extra_env(base_env, extra_env)
+    run_env: dict[str, str] | None = env_map
+
+    if mode == IsolationMode.BWRAP:
+        real_py = _bwrap_python_exec(python_bin)
+        extra_binds = _build_extra_bwrap_mounts(extra_ro_binds, extra_rw_binds)
+        for dst_mount, src_path in sorted(mounts.items()):
+            extra_binds.extend(["--ro-bind", str(src_path.resolve()), dst_mount])
+        cmd = [
+            "bwrap",
+            "--ro-bind",
+            "/usr",
+            "/usr",
+            "--symlink",
+            "usr/bin",
+            "/bin",
+            "--symlink",
+            "usr/lib",
+            "/lib",
+            "--symlink",
+            "usr/lib64",
+            "/lib64",
+            "--ro-bind-try",
+            "/etc/alternatives",
+            "/etc/alternatives",
+            *_bwrap_extra_ro_binds(python_bin),
+            "--dev",
+            "/dev",
+            "--tmpfs",
+            "/tmp",
+            "--ro-bind",
+            str(script_path.resolve()),
+            "/work/task.py",
+            "--bind",
+            str(io_dir.resolve()),
+            "/work/io",
+            *extra_binds,
+            "--unshare-net",
+            "--unshare-pid",
+            "--unshare-ipc",
+            "--unshare-uts",
+            "--new-session",
+            "--die-with-parent",
+            "--chdir",
+            "/work/io",
+            "--",
+            real_py,
+            "-I",
+            "/work/task.py",
+            *[str(a) for a in args],
+        ]
+        cwd: str | None = None
+    elif mode == IsolationMode.DOCKER:
+        docker_extra: list[str] = []
+        for dst_mount, src_path in sorted(mounts.items()):
+            docker_extra.extend(["-v", f"{src_path.resolve()}:{dst_mount}:ro"])
+        for p_ro in extra_ro_binds:
+            res_ro = p_ro.resolve()
+            if not _is_safe_extra_ro_bind(res_ro):
+                raise ValueError(f"Unsafe or missing extra_ro_bind directory: {p_ro}")
+            docker_extra.extend(["-v", f"{res_ro}:{res_ro}:ro"])
+        for p_rw, dst_rw in extra_rw_binds:
+            res_rw = p_rw.resolve()
+            if not _is_safe_rw_cache_dir(res_rw):
+                raise ValueError(f"Unsafe or missing extra_rw_bind directory: {p_rw}")
+            docker_extra.extend(["-v", f"{res_rw}:{dst_rw}:rw"])
+        for ek, ev in sorted(env_map.items()):
+            docker_extra.extend(["-e", f"{ek}={ev}"])
+        cmd = [
+            "docker",
+            "run",
+            "--rm",
+            "--network=none",
+            "--read-only",
+            "--pids-limit=256",
+            f"--memory={int(memory_mb)}m",
+            "--cpus=2",
+            "--tmpfs",
+            "/tmp:rw,noexec,nosuid,size=512m",
+            "-v",
+            f"{script_path.resolve()}:/work/task.py:ro",
+            "-v",
+            f"{io_dir.resolve()}:/work/io:rw",
+            *docker_extra,
+            "-w",
+            "/work/io",
+            docker_image,
+            "python",
+            "-I",
+            "/work/task.py",
+            *[str(a) for a in args],
+        ]
+        run_env = None
+        cwd = None
+    else:
+        cmd = [python_bin, "-I", str(script_path.resolve()), *[str(a) for a in args]]
+        cwd = str(io_dir.resolve())
+
+    t0 = time.monotonic()
+    try:
+        proc = subprocess.run(
+            cmd,
+            cwd=cwd,
+            env=run_env,
+            capture_output=True,
+            text=True,
+            timeout=timeout_val,
+            check=False,
+        )
+        return SingleRunResult(
+            exit_code=proc.returncode,
+            stdout=proc.stdout,
+            stderr=proc.stderr,
+            wall_seconds=time.monotonic() - t0,
+            timed_out=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        return SingleRunResult(
+            exit_code=-1,
+            stdout=exc.stdout.decode("utf-8", errors="replace")
+            if isinstance(exc.stdout, bytes)
+            else (exc.stdout or ""),
+            stderr=exc.stderr.decode("utf-8", errors="replace")
+            if isinstance(exc.stderr, bytes)
+            else (exc.stderr or ""),
+            wall_seconds=time.monotonic() - t0,
+            timed_out=True,
+        )
+
+
 def verify_witness(
     repo_dir: Path,
     witness: WitnessScript,
@@ -1313,6 +1594,10 @@ def verify_witness(
     docker_image: str = DEFAULT_DOCKER_IMAGE,
     require_digest_pin: bool = False,
     python_bin: str = sys.executable,
+    extra_ro_binds: Sequence[Path] = (),
+    extra_rw_binds: Sequence[tuple[Path, str]] = (),
+    extra_env: Mapping[str, str] | None = None,
+    memory_mb: int = 512,
 ) -> ReplayVerdict:
     """Execute a witness in clean isolation and require deterministic replay to convict."""
     timeout_val = _validate_timeout_seconds(timeout_seconds)
@@ -1339,6 +1624,10 @@ def verify_witness(
             opaque_target=opaque_target,
             target_script_relpath=target_script_relpath,
             docker_image=docker_image,
+            extra_ro_binds=extra_ro_binds,
+            extra_rw_binds=extra_rw_binds,
+            extra_env=extra_env,
+            memory_mb=memory_mb,
         )
 
     t_all = time.monotonic()

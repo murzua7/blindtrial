@@ -240,6 +240,75 @@ class ReplayVerdict:
 
 
 @dataclass(frozen=True)
+class SimulatorTargetSpec:
+    """Typed contract parameters for auditing a stateful conserving simulator in isolation."""
+
+    script_relpath: str = "run_sim.py"
+    data_relpath: str = "building_data.json"
+    t_cut: int = 1
+    exogenous_keys: tuple[str, ...] = ()
+    extensive_obs_keys: tuple[str, ...] = ()
+    intensive_obs_keys: tuple[str, ...] = ()
+    seeding_scales: tuple[float, ...] = (0.5, 2.0)
+    dt_refinement_factor: int = 2
+    conservation_rtol: float = 1e-9
+    restoration_max_rel_gap: float = 0.05
+    dt_max_rel_diff: float = 0.15
+    min_exogenous_sensitivity: float = 1e-9
+    seed: int = 0
+    xla_cache_dir: str | None = None
+    memory_mb: int = 4096
+    timeout_seconds: float = 120.0
+
+    def __post_init__(self) -> None:
+        if not self.script_relpath.strip():
+            raise ValueError("script_relpath must be non-empty")
+        if not self.data_relpath.strip():
+            raise ValueError("data_relpath must be non-empty")
+        if isinstance(self.t_cut, bool) or not isinstance(self.t_cut, int) or self.t_cut < 1:
+            raise ValueError(f"t_cut must be an integer >= 1, got {self.t_cut!r}")
+        for key in (*self.exogenous_keys, *self.extensive_obs_keys, *self.intensive_obs_keys):
+            if not key.strip():
+                raise ValueError("SimulatorTargetSpec keys must be non-empty strings")
+        for s_val in self.seeding_scales:
+            if not _is_finite_real(s_val) or float(s_val) <= 0.0 or math.isclose(float(s_val), 1.0):
+                raise ValueError(
+                    f"seeding_scales entries must be finite, > 0, and != 1.0, got {s_val!r}"
+                )
+        if (
+            isinstance(self.dt_refinement_factor, bool)
+            or not isinstance(self.dt_refinement_factor, int)
+            or self.dt_refinement_factor < 2
+        ):
+            raise ValueError(
+                f"dt_refinement_factor must be an integer >= 2, got {self.dt_refinement_factor!r}"
+            )
+        if not _is_finite_real(self.conservation_rtol) or self.conservation_rtol <= 0.0:
+            raise ValueError("conservation_rtol must be a finite real number > 0")
+        if not _is_finite_real(self.restoration_max_rel_gap) or self.restoration_max_rel_gap < 0.0:
+            raise ValueError("restoration_max_rel_gap must be a finite real number >= 0")
+        if not _is_finite_real(self.dt_max_rel_diff) or self.dt_max_rel_diff < 0.0:
+            raise ValueError("dt_max_rel_diff must be a finite real number >= 0")
+        if (
+            not _is_finite_real(self.min_exogenous_sensitivity)
+            or self.min_exogenous_sensitivity < 0.0
+        ):
+            raise ValueError("min_exogenous_sensitivity must be a finite real number >= 0")
+        if (
+            isinstance(self.memory_mb, bool)
+            or not isinstance(self.memory_mb, int)
+            or self.memory_mb < 128
+        ):
+            raise ValueError(f"memory_mb must be an integer >= 128, got {self.memory_mb!r}")
+        if not _is_finite_real(self.timeout_seconds) or self.timeout_seconds <= 0.0:
+            raise ValueError("timeout_seconds must be a finite real number > 0")
+
+    def content_hash(self) -> str:
+        payload = json.dumps(asdict(self), sort_keys=True, separators=(",", ":"), allow_nan=False)
+        return hash_text(payload)
+
+
+@dataclass(frozen=True)
 class AuditCertificate:
     """Machine-readable audit record binding contract, repo hash, verdicts, and known limits."""
 
