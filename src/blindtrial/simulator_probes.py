@@ -112,7 +112,10 @@ base_obs = require_series_map(base_raw)
 pert_obs = require_series_map(pert_raw)
 
 max_prefix_diff = 0.0
-max_prefix_scale = 1.0
+worst_ratio = 0.0
+worst_obs_diff = 0.0
+worst_obs_tol = TOL
+violated = False
 for k, b_seq in sorted(base_obs.items()):
     if k not in pert_obs:
         raise ValueError(f"Observable {{k!r}} missing in causal_tail output")
@@ -120,18 +123,31 @@ for k, b_seq in sorted(base_obs.items()):
     n_pre = min(T_CUT, len(b_seq), len(p_seq))
     if n_pre < 1:
         raise ValueError(f"Observable {{k!r}} shorter than t_cut={{T_CUT}}")
+    scale_k = 1.0
+    diff_k = 0.0
     for idx in range(n_pre):
-        max_prefix_scale = max(max_prefix_scale, abs(b_seq[idx]))
-        max_prefix_diff = max(max_prefix_diff, abs(p_seq[idx] - b_seq[idx]))
+        scale_k = max(scale_k, abs(b_seq[idx]))
+        diff_k = max(diff_k, abs(p_seq[idx] - b_seq[idx]))
+    tol_k = max(TOL, 1e-12 * scale_k)
+    ratio_k = diff_k / tol_k if tol_k > 0.0 else (float("inf") if diff_k > 0.0 else 0.0)
+    if diff_k > max_prefix_diff:
+        max_prefix_diff = diff_k
+    if diff_k > tol_k:
+        violated = True
+    if ratio_k >= worst_ratio:
+        worst_ratio = ratio_k
+        worst_obs_diff = diff_k
+        worst_obs_tol = tol_k
 
-eff_tol = max(TOL, 1e-12 * max_prefix_scale)
 evidence = {{
     "max_prefix_diff": float(max_prefix_diff),
-    "effective_tol": float(eff_tol),
+    "worst_obs_diff": float(worst_obs_diff),
+    "effective_tol": float(worst_obs_tol),
+    "max_tol_ratio": float(worst_ratio),
     "t_cut": float(T_CUT),
 }}
 print(json.dumps(evidence, sort_keys=True, allow_nan=False))
-sys.exit({CONVICT_EXIT_CODE} if max_prefix_diff > eff_tol else {PASS_EXIT_CODE})
+sys.exit({CONVICT_EXIT_CODE} if violated else {PASS_EXIT_CODE})
 """
     )
     return WitnessScript(

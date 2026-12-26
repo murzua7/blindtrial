@@ -79,14 +79,18 @@ def check_look_budget(
     if bank_key == "building_6":
         return
     clean_look_id = look_id.strip()
-    if bank_key == "checking_18" and not clean_look_id:
+    if bank_key in ("checking_18", "sealed_12") and not clean_look_id:
         raise ValueError(
-            "Checking bank runs with --enforce-look-budget require non-empty --look-id"
+            f"Bank {bank_name!r} with --enforce-look-budget requires non-empty --look-id"
+        )
+    if bank_key == "checking_18" and not round_name.strip():
+        raise ValueError(
+            "Checking bank runs with --enforce-look-budget require non-empty --round-name"
         )
     if not ledger_path.is_file():
-        if bank_key == "checking_18":
-            raise ValueError(f"Look ledger not found at {ledger_path}")
-        return
+        raise ValueError(
+            f"Look ledger not found at {ledger_path} (required for non-building bank {bank_name!r})"
+        )
     with ledger_path.open("r", encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh, delimiter="\t"))
     existing_ids = {str(r.get("look_id", "")).strip() for r in rows}
@@ -431,11 +435,20 @@ def _cmd_audit(args: argparse.Namespace) -> int:
         if rep.provider and rep.provider != "none":
             print(f"  Provider: {rep.provider} ({rep.model_name})")
         print(f"  Repo SHA-256: {rep.certificate.repo_hash[:16]}...")
-        overturned_set = set(rep.overturned_witness_names)
-        for v in rep.certificate.verdicts:
+        overturned_idx_set = set(rep.overturned_verdict_indices)
+        overturned_hash_set = set(rep.overturned_witness_hashes)
+        overturned_name_set = set(rep.overturned_witness_names)
+        for idx, v in enumerate(rep.certificate.verdicts):
             v_lbl = v.status.value.upper()
-            if v.status == VerdictStatus.CONVICT and v.witness_name in overturned_set:
-                v_lbl = "CONVICT (overturned by Stage 2)"
+            if v.status == VerdictStatus.CONVICT:
+                if overturned_idx_set:
+                    is_overturned = idx in overturned_idx_set
+                elif overturned_hash_set:
+                    is_overturned = v.witness_hash in overturned_hash_set
+                else:
+                    is_overturned = v.witness_name in overturned_name_set
+                if is_overturned:
+                    v_lbl = "CONVICT (overturned by Stage 2)"
             print(
                 f"  - {v.witness_name} ({v.failure_class.value}): "
                 f"{v_lbl} [2x={v.reproducible_double_replay}, "

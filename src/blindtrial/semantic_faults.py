@@ -29,7 +29,7 @@ from blindtrial.sandbox import (
     run_target_script_isolated,
     verify_witness,
 )
-from blindtrial.spec import VerdictStatus, WitnessScript, assert_finite_mapping
+from blindtrial.spec import VerdictStatus, WitnessScript, assert_finite_mapping, hash_directory
 
 
 class FaultFamily(StrEnum):
@@ -216,9 +216,32 @@ def verify_silent_fault(
         )
 
     try:
+        if hash_directory(case.clean_repo) == hash_directory(case.faulty_repo):
+            return FaultCheckResult(
+                case_name=case.name,
+                is_valid_silent_fault=False,
+                clean_value=None,
+                faulty_value=None,
+                abs_shift=0.0,
+                detail=(
+                    "Equivalent/dead mutant: clean_repo and faulty_repo have identical "
+                    "SHA-256 hashes (zero fault)"
+                ),
+            )
+    except OSError as exc:
+        return FaultCheckResult(
+            case_name=case.name,
+            is_valid_silent_fault=False,
+            clean_value=None,
+            faulty_value=None,
+            abs_shift=None,
+            detail=f"Fault validation failed hashing repos: {exc}",
+        )
+
+    def _run_once(repo: Path) -> dict[str, float]:
         if sandboxed:
-            clean_m = run_target_script_isolated(
-                case.clean_repo,
+            return run_target_script_isolated(
+                repo,
                 case.script_relpath,
                 case.data_relpath,
                 seed=case.seed,
@@ -228,32 +251,19 @@ def verify_silent_fault(
                 docker_image=docker_image,
                 require_digest_pin=require_digest_pin,
             )
-            faulty_m = run_target_script_isolated(
-                case.faulty_repo,
-                case.script_relpath,
-                case.data_relpath,
-                seed=case.seed,
-                timeout_seconds=timeout_seconds,
-                preferred_backend=preferred_backend,
-                strict_isolation=strict_isolation,
-                docker_image=docker_image,
-                require_digest_pin=require_digest_pin,
-            )
-        else:
-            clean_m = _run_target_metrics(
-                case.clean_repo,
-                case.script_relpath,
-                case.data_relpath,
-                case.seed,
-                timeout_s=timeout_seconds,
-            )
-            faulty_m = _run_target_metrics(
-                case.faulty_repo,
-                case.script_relpath,
-                case.data_relpath,
-                case.seed,
-                timeout_s=timeout_seconds,
-            )
+        return _run_target_metrics(
+            repo,
+            case.script_relpath,
+            case.data_relpath,
+            case.seed,
+            timeout_s=timeout_seconds,
+        )
+
+    try:
+        clean_m = _run_once(case.clean_repo)
+        clean_m2 = _run_once(case.clean_repo)
+        faulty_m = _run_once(case.faulty_repo)
+        faulty_m2 = _run_once(case.faulty_repo)
     except (
         OSError,
         RuntimeError,
@@ -268,6 +278,29 @@ def verify_silent_fault(
             faulty_value=None,
             abs_shift=None,
             detail=f"Fault validation failed: {exc}",
+        )
+
+    if set(clean_m.keys()) != set(clean_m2.keys()) or any(
+        abs(clean_m[k] - clean_m2[k]) > 1e-12 for k in clean_m
+    ):
+        return FaultCheckResult(
+            case_name=case.name,
+            is_valid_silent_fault=False,
+            clean_value=None,
+            faulty_value=None,
+            abs_shift=None,
+            detail="clean_repo is non-deterministic across two fixed-seed runs",
+        )
+    if set(faulty_m.keys()) != set(faulty_m2.keys()) or any(
+        abs(faulty_m[k] - faulty_m2[k]) > 1e-12 for k in faulty_m
+    ):
+        return FaultCheckResult(
+            case_name=case.name,
+            is_valid_silent_fault=False,
+            clean_value=None,
+            faulty_value=None,
+            abs_shift=None,
+            detail="faulty_repo is non-deterministic across two fixed-seed runs",
         )
 
     if set(clean_m.keys()) != set(faulty_m.keys()):

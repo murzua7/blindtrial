@@ -309,10 +309,11 @@ se_s = max(math.sqrt(var_s) / math.sqrt(k_n), 1e-12)
 t_stat = abs(mean_s) / se_s
 ratio = abs(mean_s) / max(abs(base_val), 1e-12)
 same_sign = (mean_s * base_val) > 0.0
-convict = same_sign and (t_stat >= {t_thr!r}) and (ratio >= {min_rat!r})
+convict = same_sign and (abs(mean_s) > {nc!r}) and (t_stat >= {t_thr!r}) and (ratio >= {min_rat!r})
 print(json.dumps({{
     "base_metric": base_val,
     "signed_null_mean": mean_s,
+    "null_ceiling": {nc!r},
     "null_se": se_s,
     "t_stat": t_stat,
     "survival_ratio": ratio,
@@ -732,8 +733,11 @@ if set(m1.keys()) != set(m2.keys()):
     sys.exit({CONVICT_EXIT_CODE})
 max_diff = max(abs(m1[k] - m2[k]) for k in m1)
 tol = max({contract.numeric_tolerance!r}, 1e-12)
+if max_diff > tol:
+    print(json.dumps({{"nondeterministic": 1.0, "tolerance": float(tol)}}))
+    sys.exit({CONVICT_EXIT_CODE})
 print(json.dumps({{"fixed_seed_max_diff": max_diff, "primary_metric": m1[metric_key]}}))
-sys.exit({CONVICT_EXIT_CODE} if max_diff > tol else {PASS_EXIT_CODE})
+sys.exit({PASS_EXIT_CODE})
 """
     return WitnessScript(
         name=f"fixed_seed_determinism_{contract.name}",
@@ -822,21 +826,38 @@ else:
         cut = len(rows) - 1
 base_m = run_pipeline({json.dumps(script_relpath)}, base_data, {seed})
 skip_cols = {{"t", "step", "time", "date", "idx", "index", "id", "run_id", "pos"}}
+na_tokens = {{"", "na", "nan", "null", "none", "n/a"}}
 col_stats = {{}}
 for j, cname in enumerate(header):
     if cname.strip().lower() in skip_cols:
         continue
-    raws = [r[j].strip() for r in rows]
+    raws = [
+        r[j].strip()
+        for r in rows
+        if j < len(r) and r[j].strip().lower() not in na_tokens
+    ]
+    if not raws:
+        continue
     try:
         vals = [float(x) for x in raws]
     except ValueError:
         continue
+    if not all(math.isfinite(v) for v in vals):
+        continue
     all_int = all(x.lstrip("+-").isdigit() for x in raws)
     col_stats[j] = (all_int, min(vals), max(vals))
+if not col_stats:
+    raise ValueError("Future-tail probe found zero numeric columns to perturb in CSV")
 pert_rows = [list(r) for r in rows]
+n_perturbed_cells = 0
 for idx in range(cut, len(pert_rows)):
     for j, (all_int, lo_v, hi_v) in col_stats.items():
-        v = float(pert_rows[idx][j])
+        if j >= len(pert_rows[idx]):
+            continue
+        cell = pert_rows[idx][j].strip()
+        if cell.lower() in na_tokens:
+            continue
+        v = float(cell)
         if all_int:
             lo_i, hi_i = int(round(lo_v)), int(round(hi_v))
             if hi_i > lo_i:
@@ -854,6 +875,9 @@ for idx in range(cut, len(pert_rows)):
             pert_rows[idx][j] = f"{{max(-1.0, min(1.0, nv_f)):.6f}}"
         else:
             pert_rows[idx][j] = f"{{v * 3.5 + 17.25:.6f}}"
+        n_perturbed_cells += 1
+if n_perturbed_cells == 0:
+    raise ValueError("Future-tail probe perturbed zero cells in tail rows")
 with tempfile.TemporaryDirectory(prefix="bt_rp_tail_") as td:
     p_csv = Path(td) / "tail_pert.csv"
     with p_csv.open("w", encoding="utf-8", newline="") as fh:
@@ -861,7 +885,7 @@ with tempfile.TemporaryDirectory(prefix="bt_rp_tail_") as td:
         w.writerow(header)
         w.writerows(pert_rows)
     pert_m = run_pipeline({json.dumps(script_relpath)}, p_csv, {seed})
-tol = max({contract.numeric_tolerance!r}, 1e-6)
+tol = max(float({contract.numeric_tolerance!r}), float({contract.leakage_tolerance!r}))
 checked = {json.dumps(prefix_metrics)}
 max_drift = 0.0
 out = {{}}

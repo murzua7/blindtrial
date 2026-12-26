@@ -14,12 +14,12 @@ import os
 import shutil
 import tempfile
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
 from blindtrial import __version__
-from blindtrial.adapter import prepare_staged_target
+from blindtrial.adapter import ADAPTER_FILENAME, build_adapter_source, prepare_staged_target
 from blindtrial.auditors.client import DEFAULT_AGY_MODEL, ModelClient, build_model_client
 from blindtrial.auditors.differential import run_differential_auditor
 from blindtrial.auditors.hunters import run_h08_confirm_h10
@@ -260,6 +260,8 @@ class SingleRepoAuditReport:
     lint_findings: tuple[LintFinding, ...] = ()
     stage_history: tuple[str, ...] = ()
     overturned_witness_names: tuple[str, ...] = ()
+    overturned_witness_hashes: tuple[str, ...] = ()
+    overturned_verdict_indices: tuple[int, ...] = ()
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), indent=2, sort_keys=True, allow_nan=False) + "\n"
@@ -803,6 +805,56 @@ def diagnose_repository(
     )
 
 
+def _self_contain_adapter_witness(witness_code: str, target: TargetSpec) -> str:
+    """Wrap an exported witness referencing `_blindtrial_adapter.py` so it replays standalone."""
+    if not target.needs_adapter or ADAPTER_FILENAME not in witness_code:
+        return witness_code
+    adapter_src = build_adapter_source(target)
+    bootstrap = (
+        "# BlindTrial self-contained adapter bootstrap (recreates ephemeral adapter in /tmp)\n"
+        "import atexit as _bt_atexit\n"
+        "import os as _bt_os\n"
+        "import shutil as _bt_shutil\n"
+        "import tempfile as _bt_tempfile\n"
+        "from pathlib import Path as _bt_Path\n\n"
+        f"_BT_ADAPTER_SRC = {adapter_src!r}\n"
+        "_bt_orig_dir = _bt_Path(_bt_os.environ['BLINDTRIAL_TARGET_DIR'])\n"
+        f"if not (_bt_orig_dir / {ADAPTER_FILENAME!r}).is_file():\n"
+        "    _bt_stage_dir = _bt_Path(_bt_tempfile.mkdtemp(prefix='bt_replay_adp_'))\n"
+        "    _bt_atexit.register(_bt_shutil.rmtree, _bt_stage_dir, True)\n"
+        "    for _bt_child in _bt_orig_dir.iterdir():\n"
+        "        _bt_dst = _bt_stage_dir / _bt_child.name\n"
+        "        try:\n"
+        "            _bt_dst.symlink_to(_bt_child.resolve())\n"
+        "        except OSError:\n"
+        "            if _bt_child.is_dir():\n"
+        "                _bt_shutil.copytree(_bt_child, _bt_dst)\n"
+        "            else:\n"
+        "                _bt_shutil.copy2(_bt_child, _bt_dst)\n"
+        f"    (_bt_stage_dir / {ADAPTER_FILENAME!r}).write_text(\n"
+        "        _BT_ADAPTER_SRC, encoding='utf-8'\n"
+        "    )\n"
+        "    _bt_os.environ['BLINDTRIAL_TARGET_DIR'] = str(_bt_stage_dir)\n\n"
+    )
+    # Place bootstrap AFTER any leading `from __future__ import ...` lines
+    lines = witness_code.splitlines(keepends=True)
+    insert_at = 0
+    for idx, ln in enumerate(lines):
+        stripped = ln.strip()
+        if idx == 0 and stripped.startswith("#!"):
+            insert_at = idx + 1
+            continue
+        if stripped.startswith("from __future__ import "):
+            insert_at = idx + 1
+            continue
+        if stripped == "" or stripped.startswith("#"):
+            if insert_at > 0:
+                continue
+            continue
+        break
+    return "".join(lines[:insert_at]) + bootstrap + "".join(lines[insert_at:])
+
+
 def _run_h03_stage(
     eff_repo: Path,
     eff_script: str,
@@ -841,7 +893,7 @@ def _run_h03_stage(
         verdicts.append(verdict)
         if verdict.status == VerdictStatus.CONVICT:
             return verdicts, probe, tuple(passed_names)
-        if verdict.status == VerdictStatus.ERROR:
+        if verdict.status in (VerdictStatus.ERROR, VerdictStatus.INCONCLUSIVE):
             return verdicts, None, tuple(passed_names)
         if verdict.status == VerdictStatus.PASS:
             passed_names.append(probe.name)
@@ -924,6 +976,8 @@ def audit_repository(
     stages_run: list[str] = []
     stage_history: list[str] = []
     overturned_witness_names: list[str] = []
+    overturned_witness_hashes: list[str] = []
+    overturned_verdict_indices: list[int] = []
     total_in = 0
     total_out = 0
     overall = VerdictStatus.PASS
@@ -960,6 +1014,11 @@ def audit_repository(
             overall = VerdictStatus.ERROR
             failing_stage = "H03_probes"
             summary = f"H03 probe {err_v.witness_name!r} errored: {err_v.detail[:240]}"
+        elif any(v.status == VerdictStatus.INCONCLUSIVE for v in h03_verdicts):
+            inc_v = next(v for v in h03_verdicts if v.status == VerdictStatus.INCONCLUSIVE)
+            overall = VerdictStatus.INCONCLUSIVE
+            failing_stage = "H03_probes"
+            summary = f"H03 probe {inc_v.witness_name!r} was inconclusive: {inc_v.detail[:240]}"
 
         # Layer 2: Two-stage H08_confirm_H10 (strictly blind discovery + source confirmation)
         if overall == VerdictStatus.PASS and mode in {"standard", "deep"}:
@@ -989,12 +1048,15 @@ def audit_repository(
             )
             total_in += out_h08.input_tokens
             total_out += out_h08.output_tokens
+            base_idx = len(all_verdicts)
             if out_h08.executed_verdicts:
                 all_verdicts.extend(out_h08.executed_verdicts)
                 if out_h08.status == VerdictStatus.PASS:
-                    for ev in out_h08.executed_verdicts:
+                    for offset, ev in enumerate(out_h08.executed_verdicts):
                         if ev.status == VerdictStatus.CONVICT:
                             overturned_witness_names.append(ev.witness_name)
+                            overturned_witness_hashes.append(ev.witness_hash)
+                            overturned_verdict_indices.append(base_idx + offset)
             elif out_h08.convicting_verdict is not None:
                 all_verdicts.append(out_h08.convicting_verdict)
             stage_history.extend(f"[H08_confirm_H10] {line}" for line in out_h08.history)
@@ -1007,6 +1069,10 @@ def audit_repository(
                 overall = VerdictStatus.ERROR
                 failing_stage = "H08_confirm_H10"
                 summary = out_h08.reason or "H08_confirm_H10 encountered an error."
+            elif out_h08.status == VerdictStatus.INCONCLUSIVE:
+                overall = VerdictStatus.INCONCLUSIVE
+                failing_stage = "H08_confirm_H10"
+                summary = out_h08.reason or "H08_confirm_H10 produced an inconclusive verdict."
 
         # Layer 3: Cross-paradigm differential oracle (H02) in --mode deep
         if overall == VerdictStatus.PASS and mode == "deep":
@@ -1045,11 +1111,23 @@ def audit_repository(
                 overall = VerdictStatus.ERROR
                 failing_stage = "H02_differential"
                 summary = out_h02.reason or "H02_differential encountered an error."
+            elif out_h02.status == VerdictStatus.INCONCLUSIVE:
+                overall = VerdictStatus.INCONCLUSIVE
+                failing_stage = "H02_differential"
+                summary = out_h02.reason or "H02_differential produced an inconclusive verdict."
 
+    if config.target.needs_adapter:
+        all_verdicts = [replace(v, repo_hash=real_repo_hash) for v in all_verdicts]
+
+    exported_witness_code = (
+        _self_contain_adapter_witness(failing_witness.code, config.target)
+        if failing_witness is not None
+        else ""
+    )
     saved_witness_str = ""
     if failing_witness is not None and save_witness_path is not None:
         save_witness_path.parent.mkdir(parents=True, exist_ok=True)
-        save_witness_path.write_text(failing_witness.code, encoding="utf-8")
+        save_witness_path.write_text(exported_witness_code, encoding="utf-8")
         saved_witness_str = str(save_witness_path)
 
     cert = AuditCertificate(
@@ -1078,12 +1156,14 @@ def audit_repository(
         output_tokens=total_out,
         failing_stage=failing_stage,
         failing_witness_name=failing_witness.name if failing_witness is not None else "",
-        failing_witness_code=failing_witness.code if failing_witness is not None else "",
+        failing_witness_code=exported_witness_code,
         saved_witness_path=saved_witness_str,
         summary=summary,
         lint_findings=lint_findings,
         stage_history=tuple(stage_history),
         overturned_witness_names=tuple(overturned_witness_names),
+        overturned_witness_hashes=tuple(overturned_witness_hashes),
+        overturned_verdict_indices=tuple(overturned_verdict_indices),
     )
 
 
@@ -1091,13 +1171,22 @@ def render_audit_report_html(report: SingleRepoAuditReport) -> str:
     """Render a clean, self-contained HTML certificate report for one audited repository."""
     st = report.overall_status.value.upper()
     badge_bg = "#1e8449" if st == "PASS" else ("#b03a2e" if st == "CONVICT" else "#b7950b")
-    overturned_set = set(report.overturned_witness_names)
+    overturned_idx_set = set(report.overturned_verdict_indices)
+    overturned_hash_set = set(report.overturned_witness_hashes)
+    overturned_name_set = set(report.overturned_witness_names)
     rows: list[str] = []
-    for v in report.certificate.verdicts:
+    for idx, v in enumerate(report.certificate.verdicts):
         m_str = ", ".join(f"{k}={val:.6g}" for k, val in sorted(v.metrics.items())[:6]) or "none"
         status_label = v.status.value.upper()
-        if v.status == VerdictStatus.CONVICT and v.witness_name in overturned_set:
-            status_label = "CONVICT (overturned by Stage 2)"
+        if v.status == VerdictStatus.CONVICT:
+            if overturned_idx_set:
+                is_overturned = idx in overturned_idx_set
+            elif overturned_hash_set:
+                is_overturned = v.witness_hash in overturned_hash_set
+            else:
+                is_overturned = v.witness_name in overturned_name_set
+            if is_overturned:
+                status_label = "CONVICT (overturned by Stage 2)"
         rows.append(
             "<tr>"
             f"<td><code>{html.escape(v.witness_name)}</code></td>"
