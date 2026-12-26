@@ -627,11 +627,17 @@ def _collect_source_bundle(
 ) -> str:
     """Collect Python source files for H10/Stage 2, prioritizing AST-traced local imports."""
     root = repo_dir.resolve()
-    py_files = sorted(
-        p.resolve()
-        for p in root.rglob("*.py")
-        if p.is_file() and not (set(p.relative_to(root).parts) & _BUNDLE_SKIP_DIRS)
-    )
+    py_files_set: set[Path] = set()
+    for p in root.rglob("*.py"):
+        if set(p.relative_to(root).parts) & _BUNDLE_SKIP_DIRS:
+            continue
+        try:
+            resolved = p.resolve()
+        except OSError:
+            continue
+        if resolved.is_file() and resolved.is_relative_to(root):
+            py_files_set.add(resolved)
+    py_files = sorted(py_files_set)
     if not py_files:
         return ""
 

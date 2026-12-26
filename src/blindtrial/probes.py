@@ -504,7 +504,10 @@ def build_seed_stability_witness(
     max_rel_spread: float = 0.25,
 ) -> WitnessScript:
     """Run target across multiple seeds to detect seed cherry-picking or fragile RNG collapse."""
-    if len(seeds) < 2:
+    for s in seeds:
+        if isinstance(s, bool) or not isinstance(s, int):
+            raise ValueError(f"seeds must contain integers (not bool), got {s!r}")
+    if len(set(seeds)) < 2:
         raise ValueError("seeds must contain at least 2 distinct integers")
     spread_cap = _require_finite_real(max_rel_spread, "max_rel_spread")
     if spread_cap <= 0.0:

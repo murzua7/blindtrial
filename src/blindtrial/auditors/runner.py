@@ -906,8 +906,11 @@ def compute_cross_vendor_blindness(
         both = sorted(ka & kb)
         only_a = sorted((ka - kb) & valid_set)
         only_b = sorted((kb - ka) & valid_set)
+        only_a_peer_invalid = sorted((ka - kb) - valid_set)
+        only_b_peer_invalid = sorted((kb - ka) - valid_set)
         neither = sorted(valid_set - (ka | kb))
         n11 = len(both)
+        union_valid = len((ka | kb) & valid_set)
         # Jointly valid agreement & Cohen's kappa (excludes error/inconclusive faults;
         # returns 0.0 instead of 1.0 when valid_fault_count == 0)
         if n_valid > 0:
@@ -941,8 +944,11 @@ def compute_cross_vendor_blindness(
             "vendor_b_inconclusive_faults": inconc_b,
             "joint_kills": n11,
             "union_kills": len(ka | kb),
+            "union_kills_valid": union_valid,
             "only_vendor_a": only_a,
             "only_vendor_b": only_b,
+            "only_vendor_a_with_peer_invalid": only_a_peer_invalid,
+            "only_vendor_b_with_peer_invalid": only_b_peer_invalid,
             "shared_misses": neither,
             "observed_agreement": round(p_o, 4),
             "cohens_kappa": round(kappa, 4),

@@ -223,12 +223,41 @@ def _merge_extra_env(
     return merged
 
 
+_FORBIDDEN_CONTAINER_WORK_EXACT: frozenset[str] = frozenset(
+    {
+        "/work",
+        "/work/target",
+        "/work/io",
+        "/work/witness.py",
+        "/work/task.py",
+        "/work/real_entry",
+        "/work/receipts",
+        "/work/sock",
+    }
+)
+_FORBIDDEN_CONTAINER_WORK_PREFIXES: tuple[str, ...] = (
+    "/work/target/",
+    "/work/io/",
+    "/work/real_entry/",
+    "/work/receipts/",
+    "/work/sock/",
+    "/work/.bt_",
+)
+
+
 def _validate_container_mount_dst(dst: str) -> str:
-    """Canonicalize container mount destination and forbid mounting over system roots."""
+    """Canonicalize container mount destination and forbid system or reserved /work paths."""
     if not isinstance(dst, str) or not dst.startswith("/"):
         raise ValueError(f"Unsafe container mount destination: {dst!r}")
     norm = "/" + posixpath.normpath(dst).lstrip("/")
-    if norm in _BWRAP_FORBIDDEN_RO_ROOTS:
+    if norm == "/" or norm in _BWRAP_FORBIDDEN_RO_ROOTS:
+        raise ValueError(f"Unsafe container mount destination: {dst!r}")
+    for root in _BWRAP_FORBIDDEN_RO_ROOTS:
+        if root != "/" and norm.startswith(root + "/"):
+            raise ValueError(f"Unsafe container mount destination: {dst!r}")
+    if norm in _FORBIDDEN_CONTAINER_WORK_EXACT or norm.startswith(
+        _FORBIDDEN_CONTAINER_WORK_PREFIXES
+    ):
         raise ValueError(f"Unsafe container mount destination: {dst!r}")
     return norm
 
@@ -515,25 +544,59 @@ def main():
     data_path = None
     out_path = None
     seed_val = "0"
+    mode_val = None
+    config_path = None
     extra = []
     i = 0
     while i < len(args):
-        if args[i] == "--data" and i + 1 < len(args):
+        a = args[i]
+        if a == "--data" and i + 1 < len(args):
             data_path = args[i + 1]
             i += 2
-        elif args[i] == "--out" and i + 1 < len(args):
+        elif a.startswith("--data="):
+            data_path = a.split("=", 1)[1]
+            i += 1
+        elif a == "--out" and i + 1 < len(args):
             out_path = args[i + 1]
             i += 2
-        elif args[i] == "--seed" and i + 1 < len(args):
+        elif a.startswith("--out="):
+            out_path = a.split("=", 1)[1]
+            i += 1
+        elif a == "--seed" and i + 1 < len(args):
             seed_val = str(args[i + 1])
             i += 2
+        elif a.startswith("--seed="):
+            seed_val = a.split("=", 1)[1]
+            i += 1
+        elif a == "--mode" and i + 1 < len(args):
+            mode_val = str(args[i + 1])
+            i += 2
+        elif a.startswith("--mode="):
+            mode_val = a.split("=", 1)[1]
+            i += 1
+        elif a == "--config" and i + 1 < len(args):
+            config_path = args[i + 1]
+            i += 2
+        elif a.startswith("--config="):
+            config_path = a.split("=", 1)[1]
+            i += 1
         else:
-            extra.append(args[i])
+            extra.append(a)
             i += 1
     data_b64 = None
     if data_path is not None and Path(data_path).is_file():
         data_b64 = base64.b64encode(Path(data_path).read_bytes()).decode("ascii")
-    req = json.dumps({"data_b64": data_b64, "seed": seed_val, "extra": extra}).encode("utf-8")
+    config_b64 = None
+    if config_path is not None and Path(config_path).is_file():
+        config_b64 = base64.b64encode(Path(config_path).read_bytes()).decode("ascii")
+    payload = {
+        "data_b64": data_b64,
+        "seed": seed_val,
+        "mode": mode_val,
+        "config_b64": config_b64,
+        "extra": extra,
+    }
+    req = json.dumps(payload).encode("utf-8")
     sock_path = os.environ["BLINDTRIAL_BROKER_SOCK"]
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
         s.connect(sock_path)
@@ -642,15 +705,24 @@ class _OpaqueTargetBroker:
             return self.invocations, len(self.input_hashes)
 
     def _run_target_once(
-        self, data_bytes: bytes | None, seed_val: str, extra_args: list[str]
+        self,
+        data_bytes: bytes | None,
+        seed_val: str,
+        extra_args: list[str],
+        *,
+        mode_val: str | None = None,
+        config_bytes: bytes | None = None,
     ) -> dict[str, Any]:
         remaining = max(0.5, self.deadline - time.monotonic())
         with tempfile.TemporaryDirectory(prefix="bt_tcall_") as call_tmp:
             call_dir = Path(call_tmp)
             in_file = call_dir / "input.csv"
             out_file = call_dir / "out.json"
+            cfg_file = call_dir / "config.json"
             if data_bytes is not None:
                 in_file.write_bytes(data_bytes)
+            if config_bytes is not None:
+                cfg_file.write_bytes(config_bytes)
             if self.mode == IsolationMode.SUBPROCESS_CLEAN:
                 target_root = str(self.staged_repo)
                 target_entry = str(self.staged_repo / self.target_script_relpath)
@@ -660,6 +732,11 @@ class _OpaqueTargetBroker:
                     f"sys.argv = [{target_entry!r}, *sys.argv[1:]]; "
                     f"runpy.run_path({target_entry!r}, run_name='__main__')"
                 )
+                sim_args: list[str] = []
+                if mode_val is not None:
+                    sim_args.extend(["--mode", mode_val])
+                if config_bytes is not None:
+                    sim_args.extend(["--config", str(cfg_file)])
                 cmd = [
                     self.python_bin,
                     "-I",
@@ -671,6 +748,7 @@ class _OpaqueTargetBroker:
                     str(out_file),
                     "--seed",
                     seed_val,
+                    *sim_args,
                     *extra_args,
                 ]
                 env: dict[str, str] | None = {
@@ -691,6 +769,11 @@ class _OpaqueTargetBroker:
                     f"sys.argv = [{container_entry!r}, *sys.argv[1:]]; "
                     f"runpy.run_path({container_entry!r}, run_name='__main__')"
                 )
+                sim_args_c: list[str] = []
+                if mode_val is not None:
+                    sim_args_c.extend(["--mode", mode_val])
+                if config_bytes is not None:
+                    sim_args_c.extend(["--config", "/work/io/config.json"])
                 cmd = [
                     "bwrap",
                     "--ro-bind",
@@ -738,6 +821,7 @@ class _OpaqueTargetBroker:
                     "/work/io/out.json",
                     "--seed",
                     seed_val,
+                    *sim_args_c,
                     *extra_args,
                 ]
                 env = {
@@ -757,6 +841,11 @@ class _OpaqueTargetBroker:
                     f"sys.argv = [{container_entry!r}, *sys.argv[1:]]; "
                     f"runpy.run_path({container_entry!r}, run_name='__main__')"
                 )
+                sim_args_d: list[str] = []
+                if mode_val is not None:
+                    sim_args_d.extend(["--mode", mode_val])
+                if config_bytes is not None:
+                    sim_args_d.extend(["--config", "/work/io/config.json"])
                 cmd = [
                     "docker",
                     "run",
@@ -795,6 +884,7 @@ class _OpaqueTargetBroker:
                     "/work/io/out.json",
                     "--seed",
                     seed_val,
+                    *sim_args_d,
                     *extra_args,
                 ]
                 env = None
@@ -840,6 +930,10 @@ class _OpaqueTargetBroker:
             data_b64 = req.get("data_b64")
             data_bytes = base64.b64decode(data_b64) if isinstance(data_b64, str) else None
             seed_val = str(req.get("seed", "0"))
+            raw_mode = req.get("mode")
+            mode_val = str(raw_mode) if isinstance(raw_mode, str) and raw_mode else None
+            cfg_b64 = req.get("config_b64")
+            config_bytes = base64.b64decode(cfg_b64) if isinstance(cfg_b64, str) else None
             raw_extra = req.get("extra", [])
             extra_args = [str(x) for x in raw_extra] if isinstance(raw_extra, list) else []
             arg_err = _validate_broker_extra_args(extra_args)
@@ -849,7 +943,13 @@ class _OpaqueTargetBroker:
                     {"returncode": 2, "stdout": "", "stderr": arg_err, "out_b64": None},
                 )
                 return
-            resp = self._run_target_once(data_bytes, seed_val, extra_args)
+            resp = self._run_target_once(
+                data_bytes,
+                seed_val,
+                extra_args,
+                mode_val=mode_val,
+                config_bytes=config_bytes,
+            )
             out_b64 = resp.get("out_b64")
             has_valid_out = isinstance(out_b64, str) and len(out_b64) > 0
             if int(resp.get("returncode", 1)) == 0 and has_valid_out:
@@ -857,11 +957,13 @@ class _OpaqueTargetBroker:
                     self.invocations += 1
                     if data_bytes is not None:
                         h = hashlib.sha256(data_bytes).hexdigest()
-                        if extra_args:
-                            extra_h = hashlib.sha256(
-                                json.dumps(extra_args).encode("utf-8")
-                            ).hexdigest()
-                            self.input_hashes.add(f"{h}:{seed_val}:{extra_h}")
+                        if mode_val or config_bytes is not None:
+                            cfg_h = (
+                                hashlib.sha256(config_bytes).hexdigest()
+                                if config_bytes is not None
+                                else ""
+                            )
+                            self.input_hashes.add(f"{h}:{seed_val}:{mode_val or ''}:{cfg_h}")
                         else:
                             self.input_hashes.add(f"{h}:{seed_val}")
             _send_framed_json(conn, resp)
@@ -912,11 +1014,15 @@ def _install_receipt_wrapper(
         "_seed_val = '0'\n"
         "_mode_val = ''\n"
         "_cfg_hash = ''\n"
+        "_has_short_circuit = False\n"
         "_argv = sys.argv[1:]\n"
         "_idx = 0\n"
         "while _idx < len(_argv):\n"
         "    _arg = _argv[_idx]\n"
-        "    if _arg == '--data' and _idx + 1 < len(_argv):\n"
+        "    if _arg in ('-h', '--help', '-V', '--version'):\n"
+        "        _has_short_circuit = True\n"
+        "        _idx += 1\n"
+        "    elif _arg == '--data' and _idx + 1 < len(_argv):\n"
         "        _dp = Path(_argv[_idx + 1])\n"
         "        if _dp.is_file():\n"
         "            _data_hash = hashlib.sha256(_dp.read_bytes()).hexdigest()\n"
@@ -956,6 +1062,13 @@ def _install_receipt_wrapper(
         "        _idx += 1\n"
         "    else:\n"
         "        _idx += 1\n"
+        "if not _has_short_circuit and _out_path is not None:\n"
+        "    _pre_op = Path(_out_path)\n"
+        "    if _pre_op.is_file():\n"
+        "        try:\n"
+        "            _pre_op.unlink()\n"
+        "        except OSError:\n"
+        "            pass\n"
         f"_src = Path({real_script_container_path!r}).read_text(encoding='utf-8')\n"
         "_ns = {\n"
         "    '__name__': '__main__',\n"
@@ -972,11 +1085,9 @@ def _install_receipt_wrapper(
         "except SystemExit as _se:\n"
         "    _exit_exc = _se\n"
         "    _rc_ok = _se.code in (None, 0)\n"
-        "if _rc_ok:\n"
-        "    _out_ok = True\n"
-        "    if _out_path is not None:\n"
-        "        _op = Path(_out_path)\n"
-        "        _out_ok = _op.is_file() and _op.stat().st_size > 0\n"
+        "if _rc_ok and not _has_short_circuit and _out_path is not None:\n"
+        "    _op = Path(_out_path)\n"
+        "    _out_ok = _op.is_file() and _op.stat().st_size > 0\n"
         "    if _out_ok:\n"
         "        if _data_hash == 'none':\n"
         "            _key = 'none'\n"

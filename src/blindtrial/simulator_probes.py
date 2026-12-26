@@ -120,9 +120,12 @@ for k, b_seq in sorted(base_obs.items()):
     if k not in pert_obs:
         raise ValueError(f"Observable {{k!r}} missing in causal_tail output")
     p_seq = pert_obs[k]
-    n_pre = min(T_CUT, len(b_seq), len(p_seq))
-    if n_pre < 1:
-        raise ValueError(f"Observable {{k!r}} shorter than t_cut={{T_CUT}}")
+    if len(b_seq) < T_CUT or len(p_seq) < T_CUT or len(p_seq) != len(b_seq):
+        raise ValueError(
+            f"Observable {{k!r}} truncated or length mismatch for t_cut={{T_CUT}}: "
+            f"baseline={{len(b_seq)}}, causal_tail={{len(p_seq)}}"
+        )
+    n_pre = T_CUT
     scale_k = 1.0
     diff_k = 0.0
     for idx in range(n_pre):
@@ -267,8 +270,21 @@ for g_name, g_payload in sorted(groups.items()):
         raise ValueError(
             f"conserved_groups[{{g_name!r}}].cumulative_boundary_flows length mismatch"
         )
-    f_totals = [float(x) for x in totals]
-    f_flows = [float(x) for x in flows]
+    f_totals = []
+    for idx, x in enumerate(totals):
+        if isinstance(x, bool) or not isinstance(x, (int, float)):
+            raise ValueError(
+                f"conserved_groups[{{g_name!r}}].stock_totals[{{idx}}] is not numeric: {{x!r}}"
+            )
+        f_totals.append(float(x))
+    f_flows = []
+    for idx, x in enumerate(flows):
+        if isinstance(x, bool) or not isinstance(x, (int, float)):
+            raise ValueError(
+                f"conserved_groups[{{g_name!r}}].cumulative_boundary_flows[{{idx}}] "
+                f"is not numeric: {{x!r}}"
+            )
+        f_flows.append(float(x))
     if any(not math.isfinite(v) for v in f_totals + f_flows):
         raise ValueError(f"Non-finite value in conserved_groups[{{g_name!r}}]")
     scale = max(1.0, max(abs(v) for v in f_totals), max(abs(v) for v in f_flows))
@@ -331,7 +347,18 @@ for k, b_seq in sorted(base_obs.items()):
         raise ValueError(f"Observable {{k!r}} missing in dt_refined or exact_restoration output")
     d_seq = dt_obs[k]
     e_seq = exact_obs[k]
-    n_chk = min(T_CUT, len(b_seq), len(d_seq), len(e_seq))
+    if (
+        len(b_seq) < T_CUT
+        or len(d_seq) < T_CUT
+        or len(e_seq) < T_CUT
+        or len(d_seq) != len(b_seq)
+        or len(e_seq) != len(b_seq)
+    ):
+        raise ValueError(
+            f"Observable {{k!r}} truncated or length mismatch for t_cut={{T_CUT}}: "
+            f"baseline={{len(b_seq)}}, dt_refined={{len(d_seq)}}, exact={{len(e_seq)}}"
+        )
+    n_chk = T_CUT
     denom = max(1.0, max(abs(b_seq[i]) for i in range(n_chk)))
     max_dt_rel = max(max_dt_rel, max(abs(d_seq[i] - b_seq[i]) for i in range(n_chk)) / denom)
     max_rest_rel = max(max_rest_rel, max(abs(e_seq[i] - b_seq[i]) for i in range(n_chk)) / denom)
@@ -398,7 +425,12 @@ for k, b_seq in sorted(base_obs.items()):
     if k not in pert_obs:
         raise ValueError(f"Observable {{k!r}} missing in exogenous_probe output")
     p_seq = pert_obs[k]
-    n_chk = min(T_CUT, len(b_seq), len(p_seq))
+    if len(b_seq) < T_CUT or len(p_seq) < T_CUT or len(p_seq) != len(b_seq):
+        raise ValueError(
+            f"Observable {{k!r}} truncated or length mismatch for t_cut={{T_CUT}}: "
+            f"baseline={{len(b_seq)}}, exogenous_probe={{len(p_seq)}}"
+        )
+    n_chk = T_CUT
     for i in range(n_chk):
         max_delta = max(max_delta, abs(p_seq[i] - b_seq[i]))
 

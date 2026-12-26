@@ -87,12 +87,23 @@ def check_look_budget(
         raise ValueError(
             "Checking bank runs with --enforce-look-budget require non-empty --round-name"
         )
+    tag_key = tag.strip().lower()
+    if tag_key not in {"blind", "sighted"}:
+        raise ValueError(f"tag must be 'blind' or 'sighted', got {tag!r}")
     if not ledger_path.is_file():
         raise ValueError(
             f"Look ledger not found at {ledger_path} (required for non-building bank {bank_name!r})"
         )
     with ledger_path.open("r", encoding="utf-8") as fh:
-        rows = list(csv.DictReader(fh, delimiter="\t"))
+        reader = csv.DictReader(fh, delimiter="\t")
+        fieldnames = set(reader.fieldnames or ())
+        required_cols = {"look_id", "bank", "round", "tag"}
+        if not required_cols.issubset(fieldnames):
+            raise ValueError(
+                f"Malformed look ledger header in {ledger_path}: missing required tab-separated "
+                f"columns {sorted(required_cols - fieldnames)}"
+            )
+        rows = list(reader)
     existing_ids = {str(r.get("look_id", "")).strip() for r in rows}
     if clean_look_id and clean_look_id in existing_ids:
         raise ValueError(f"Duplicate look_id {clean_look_id!r} already recorded in {ledger_path}")
@@ -108,14 +119,15 @@ def check_look_budget(
                 f"Total checking look cap ({MAX_CHECKING_LOOKS_TOTAL}) reached "
                 f"({len(bank_rows)} spent)"
             )
-    if tag.strip().lower() == "blind" and len(bank_rows) >= 1 and not allow_post_edit_blind:
+    if tag_key == "blind" and len(bank_rows) >= 1 and not allow_post_edit_blind:
         raise ValueError(
             f"Refusing --tag blind after {len(bank_rows)} prior {bank_name} look(s) in "
             f"{ledger_path}; pass --tag sighted (or explicit --allow-post-edit-blind)"
         )
     if bank_key == "checking_18" and round_name.strip():
+        round_key = round_name.strip().lower()
         rnd_cnt = sum(
-            1 for r in bank_rows if str(r.get("round", "")).strip() == round_name.strip()
+            1 for r in bank_rows if str(r.get("round", "")).strip().lower() == round_key
         )
         if rnd_cnt >= MAX_CHECKING_LOOKS_PER_ROUND:
             raise ValueError(

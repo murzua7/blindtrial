@@ -7,6 +7,7 @@ replayable failing witness export, and self-contained HTML certificate reports.
 
 from __future__ import annotations
 
+import ast
 import html
 import json
 import math
@@ -836,22 +837,42 @@ def _self_contain_adapter_witness(witness_code: str, target: TargetSpec) -> str:
         "    )\n"
         "    _bt_os.environ['BLINDTRIAL_TARGET_DIR'] = str(_bt_stage_dir)\n\n"
     )
-    # Place bootstrap AFTER any leading `from __future__ import ...` lines
+    # Place bootstrap AFTER any leading shebang, module docstring, and `from __future__` imports
     lines = witness_code.splitlines(keepends=True)
     insert_at = 0
-    for idx, ln in enumerate(lines):
-        stripped = ln.strip()
-        if idx == 0 and stripped.startswith("#!"):
-            insert_at = idx + 1
-            continue
-        if stripped.startswith("from __future__ import "):
-            insert_at = idx + 1
-            continue
-        if stripped == "" or stripped.startswith("#"):
-            if insert_at > 0:
+    try:
+        tree = ast.parse(witness_code)
+    except SyntaxError:
+        tree = None
+    if tree is not None and tree.body:
+        body_idx = 0
+        first = tree.body[0]
+        if (
+            isinstance(first, ast.Expr)
+            and isinstance(first.value, ast.Constant)
+            and isinstance(first.value.value, str)
+        ):
+            insert_at = getattr(first, "end_lineno", 0) or insert_at
+            body_idx = 1
+        while body_idx < len(tree.body):
+            stmt = tree.body[body_idx]
+            if isinstance(stmt, ast.ImportFrom) and stmt.module == "__future__":
+                insert_at = getattr(stmt, "end_lineno", insert_at) or insert_at
+                body_idx += 1
+            else:
+                break
+    if insert_at == 0:
+        for idx, ln in enumerate(lines):
+            stripped = ln.strip()
+            if idx == 0 and stripped.startswith("#!"):
+                insert_at = idx + 1
                 continue
-            continue
-        break
+            if stripped.startswith("from __future__ import "):
+                insert_at = idx + 1
+                continue
+            if stripped == "" or stripped.startswith("#"):
+                continue
+            break
     return "".join(lines[:insert_at]) + bootstrap + "".join(lines[insert_at:])
 
 
