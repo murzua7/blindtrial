@@ -32,9 +32,11 @@ from __future__ import annotations
 
 import hashlib
 import math
+import numbers
 import re
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 from typing import Any
 
 DEFAULT_READONLY_SECTIONS: tuple[str, ...] = (
@@ -61,7 +63,7 @@ ALL_SIX_DEFECT_CODES: tuple[str, ...] = (
 
 _TAG_LINE_RE = re.compile(r"^[ \t]*--[ \t]*<(/?)([A-Za-z0-9_-]+)>[ \t]*$")
 _DECL_SIGNATURE_RE = re.compile(
-    r"^\s*(?:private\s+|protected\s+|noncomputable\s+|partial\s+)*"
+    r"^\s*(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|noncomputable|partial|scoped|local)\s+)*"
     r"(def|theorem|lemma|abbrev|structure|inductive|axiom|opaque)\s+"
     r"([A-Za-z_][A-Za-z0-9_']*)\b",
     re.MULTILINE,
@@ -70,7 +72,13 @@ _FORBIDDEN_ALWAYS_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("axiom", re.compile(r"\baxiom\b")),
     ("admit", re.compile(r"\badmit\b")),
     ("unsafe", re.compile(r"\bunsafe\b")),
+    ("sorryAx", re.compile(r"\bsorryAx\b")),
+    ("native_decide", re.compile(r"\bnative_decide\b")),
+    ("ofReduceBool", re.compile(r"\b(?:Lean\.)?ofReduceBool\b")),
+    ("ofReduceNat", re.compile(r"\b(?:Lean\.)?ofReduceNat\b")),
+    ("trustCompiler", re.compile(r"\btrustCompiler\b")),
     ("implemented_by", re.compile(r"@\[[^\]]*\bimplemented_by\b")),
+    ("extern", re.compile(r"@\[[^\]]*\bextern\b")),
 )
 _SORRY_RE = re.compile(r"\bsorry\b")
 
@@ -190,13 +198,14 @@ def _parse_sectioned_document(text: str) -> tuple[_ParsedDocument | None, list[s
     return _ParsedDocument(preamble="".join(preamble_parts), sections=tuple(sections)), errors
 
 
-def _strip_lean_comments_and_strings(source: str) -> str:
-    """Replace Lean comments (-- ..., /- ... -/) and strings with spaces, keeping newlines."""
+def _strip_lean_comments_and_strings_with_state(source: str) -> tuple[str, int, bool, bool]:
+    """Strip Lean comments, strings, and char literals; report unclosed/unmatched lexical state."""
     out: list[str] = []
     n = len(source)
     i = 0
     block_depth = 0
     in_string = False
+    unmatched_close = False
 
     while i < n:
         ch = source[i]
@@ -237,11 +246,34 @@ def _strip_lean_comments_and_strings(source: str) -> str:
             out.extend((" ", " "))
             i += 2
             continue
+        if ch == "-" and nxt == "/":
+            unmatched_close = True
+            out.extend((" ", " "))
+            i += 2
+            continue
         if ch == "-" and nxt == "-":
             while i < n and source[i] != "\n":
                 out.append(" ")
                 i += 1
             continue
+        if ch == "'":
+            prev_ch = source[i - 1] if i > 0 else ""
+            if not (prev_ch.isalnum() or prev_ch in ("_", "'")):
+                # Handle Lean 4 char literals like '"', '\'', '\n', '\x22', '\u0022'
+                if nxt == "\\" and i + 2 < n:
+                    j = i + 2
+                    if j < n and source[j] != "\n":
+                        j += 1
+                        while j < n and source[j] not in ("'", "\n") and (j - i) <= 10:
+                            j += 1
+                        if j < n and source[j] == "'":
+                            out.extend(" " * (j - i + 1))
+                            i = j + 1
+                            continue
+                elif i + 2 < n and nxt != "\n" and source[i + 2] == "'":
+                    out.extend((" ", " ", " "))
+                    i += 3
+                    continue
         if ch == '"':
             in_string = True
             out.append(" ")
@@ -251,7 +283,15 @@ def _strip_lean_comments_and_strings(source: str) -> str:
         out.append(ch)
         i += 1
 
-    return "".join(out)
+    return "".join(out), block_depth, in_string, unmatched_close
+
+
+def _strip_lean_comments_and_strings(source: str) -> str:
+    """Replace Lean comments (-- ..., /- ... -/) and strings with spaces, keeping newlines."""
+    cleaned, _block_depth, _in_string, _unmatched_close = (
+        _strip_lean_comments_and_strings_with_state(source)
+    )
+    return cleaned
 
 
 @dataclass(frozen=True)
@@ -480,7 +520,15 @@ def check_b_readonly_integrity(
 
     fixed_sig_set = set(template.fixed_signature_names)
     for sec_name in template.editable_sections:
-        clean_edit = _strip_lean_comments_and_strings(cand_map[sec_name].body)
+        clean_edit, block_depth, in_string, unmatched_close = (
+            _strip_lean_comments_and_strings_with_state(cand_map[sec_name].body)
+        )
+        if block_depth > 0:
+            violations.append(f"unclosed_block_comment_in_editable_section({sec_name})")
+        if unmatched_close:
+            violations.append(f"unmatched_block_comment_close_in_editable_section({sec_name})")
+        if in_string:
+            violations.append(f"unclosed_string_literal_in_editable_section({sec_name})")
         for label, pattern in _FORBIDDEN_ALWAYS_PATTERNS:
             if pattern.search(clean_edit):
                 violations.append(f"forbidden_{label}_in_editable_section({sec_name})")
@@ -615,14 +663,30 @@ def run_abc_compliance_audit(
 
 
 def _validate_witness_values_finite(obj: Any, path: str = "witness") -> None:
-    """Recursively reject NaN and Inf floats inside witness inputs or outputs."""
+    """Recursively reject NaN and Inf across floats, complex, Decimal, sets, and arrays."""
     if isinstance(obj, bool):
         return
     if isinstance(obj, float):
         if not math.isfinite(obj):
             raise ValueError(f"non-finite witness value at {path}: {obj!r}")
         return
-    if isinstance(obj, (tuple, list)):
+    if isinstance(obj, complex):
+        if not (math.isfinite(obj.real) and math.isfinite(obj.imag)):
+            raise ValueError(f"non-finite witness value at {path}: {obj!r}")
+        return
+    if isinstance(obj, Decimal):
+        if not obj.is_finite():
+            raise ValueError(f"non-finite witness value at {path}: {obj!r}")
+        return
+    if isinstance(obj, numbers.Real):
+        if not math.isfinite(float(obj)):
+            raise ValueError(f"non-finite witness value at {path}: {obj!r}")
+        return
+    if isinstance(obj, numbers.Complex):
+        if not (math.isfinite(float(obj.real)) and math.isfinite(float(obj.imag))):
+            raise ValueError(f"non-finite witness value at {path}: {obj!r}")
+        return
+    if isinstance(obj, (tuple, list, set, frozenset)):
         for idx, item in enumerate(obj):
             _validate_witness_values_finite(item, f"{path}[{idx}]")
         return
@@ -630,6 +694,9 @@ def _validate_witness_values_finite(obj: Any, path: str = "witness") -> None:
         for k, v in obj.items():
             _validate_witness_values_finite(k, f"{path}.key({k!r})")
             _validate_witness_values_finite(v, f"{path}[{k!r}]")
+        return
+    if hasattr(obj, "tolist") and callable(obj.tolist) and not isinstance(obj, (str, bytes)):
+        _validate_witness_values_finite(obj.tolist(), f"{path}.tolist()")
         return
 
 
@@ -854,7 +921,8 @@ class _DeclBlock:
 
 
 _TOP_DECL_START_RE = re.compile(
-    r"^(?:[ \t]*(?:private|protected|noncomputable|partial)\s+)*"
+    r"^(?:[ \t]*@\[[^\]]*\][ \t]*\n?)*"
+    r"(?:[ \t]*(?:private|protected|noncomputable|partial|scoped|local)\s+)*"
     r"[ \t]*(def|theorem|lemma|abbrev)\s+([A-Za-z_][A-Za-z0-9_']*)\b",
     re.MULTILINE,
 )

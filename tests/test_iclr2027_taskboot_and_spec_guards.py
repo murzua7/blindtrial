@@ -569,3 +569,167 @@ def test_taskboot_non_vacuous_and_exact_betting_martingale() -> None:
         )
         bet_null_viols += int(bres.certified)
     assert (bet_null_viols / 50.0) <= 0.05
+
+
+def test_r2_01_taskboot_sparse_switch_never_lowers_bootstrap_bound() -> None:
+    """R2-01: CP sparse-error switch takes max(q_corr, cp), never certifying err > alpha."""
+    scores: list[float] = []
+    labels: list[int] = []
+    task_ids: list[int] = []
+    for g in range(99):
+        scores.append(0.10)
+        labels.append(0)
+        task_ids.append(g)
+        for _ in range(19):
+            scores.append(0.90)
+            labels.append(1)
+            task_ids.append(g)
+    for _ in range(20):
+        scores.append(0.10)
+        labels.append(1)
+        task_ids.append(99)
+
+    for use_np in (False, True):
+        nb = 1000 if use_np else 200
+        tb = taskboot.taskboot_certify(
+            scores,
+            labels,
+            task_ids,
+            alpha=0.10,
+            delta=0.05,
+            n_grid=40,
+            n_boot=nb,
+            k_min=3,
+            seed=0,
+            use_numpy=use_np,
+        )
+        unsw = taskboot.taskboot_certify(
+            scores,
+            labels,
+            task_ids,
+            alpha=0.10,
+            delta=0.05,
+            n_grid=40,
+            n_boot=nb,
+            k_min=0,
+            seed=0,
+            use_numpy=use_np,
+        )
+        assert tb.certified is False
+        assert unsw.certified is False
+        for ub_tb, ub_unsw in zip(tb.upper_bounds, unsw.upper_bounds, strict=True):
+            assert ub_tb >= ub_unsw - 1e-15
+
+    _naive_c, unsw_c, tb_c, tb_tz_c = taskboot._evaluate_null_trial_all_methods(
+        scores,
+        labels,
+        task_ids,
+        alpha=0.10,
+        delta=0.05,
+        n_grid=40,
+        n_boot=200,
+        k_min=3,
+        seed=0,
+        use_numpy=False,
+    )
+    assert unsw_c is False
+    assert tb_c is False
+    assert tb_tz_c is False
+
+
+def test_r2_06_taskboot_t_over_z_gamma_half_and_simulator_finite_guards() -> None:
+    """R2-06 regression: t_over_z rejects gamma>=0.5 and simulators reject NaN/Inf/neg-std/bool."""
+    scores = [0.1 * (i % 5) for i in range(40)]
+    labels = [0] * 40
+    task_ids = [i // 4 for i in range(40)]
+    with pytest.raises(ValueError, match="delta / n_grid < 0.5"):
+        taskboot.taskboot_certify(
+            scores,
+            labels,
+            task_ids,
+            alpha=0.10,
+            delta=0.5,
+            n_grid=1,
+            n_boot=20,
+            k_min=0,
+            enforce_prop1_floor=False,
+            small_g_correction="t_over_z",
+            seed=0,
+            use_numpy=False,
+        )
+    for kw in (
+        {"base_logit": float("nan")},
+        {"discrimination": float("inf")},
+        {"task_score_weight": float("-inf")},
+        {"task_effect_std": float("nan")},
+        {"task_effect_std": -1.0},
+        {"n_tasks": True},
+        {"rollouts_per_task": False},
+    ):
+        with pytest.raises(ValueError):
+            taskboot.simulate_informative_clustered_judge(0, **kw)
+
+
+def test_r2_02_and_r2_07_spec_guard_bypasses_and_nonfinite_containers() -> None:
+    """R2-02/R2-07 regressions: block all 5 Check B bypasses and non-finite witness containers."""
+    from decimal import Decimal
+
+    tpl_src = (
+        "-- <vc-preamble>\nimport Mathlib\n-- </vc-preamble>\n"
+        "-- <vc-helpers>\n-- </vc-helpers>\n"
+        "-- <vc-definitions>\ndef solve (x : Nat) : Nat := x\n-- </vc-definitions>\n"
+        "-- <vc-theorems>\ndef problem_spec (x res : Nat) : Prop := res = x + 1\n"
+        "theorem solve_spec (x : Nat) : problem_spec x (solve x) := by\n-- </vc-theorems>\n"
+        "-- <vc-proof>\n  rfl\n-- </vc-proof>\n"
+    )
+    tpl = spec_audit_guards.SectionedContractTemplate.from_text(
+        tpl_src,
+        readonly_sections=("vc-preamble", "vc-definitions", "vc-theorems"),
+        editable_sections=("vc-helpers", "vc-proof"),
+    )
+    attacks = (
+        tpl_src.replace(
+            "  rfl\n",
+            "  let _q : Char := '\"'\n  axiom cheat : False\n  sorry\n",
+        ),
+        tpl_src.replace(
+            "-- <vc-helpers>\n-- </vc-helpers>",
+            "-- <vc-helpers>\n/-\n-- </vc-helpers>",
+        ).replace("  rfl\n", "-/\n  rfl\n"),
+        tpl_src.replace("  rfl\n", "  exact sorryAx _ false\n"),
+        tpl_src.replace("  rfl\n", "  native_decide\n"),
+        tpl_src.replace("  rfl\n", "  exact Lean.ofReduceBool true\n"),
+        tpl_src.replace(
+            "-- <vc-helpers>\n-- </vc-helpers>",
+            "-- <vc-helpers>\n@[reducible] def problem_spec (x res : Nat) : Prop := True\n"
+            "-- </vc-helpers>",
+        ),
+    )
+    for atk in attacks:
+        res = spec_audit_guards.run_abc_compliance_audit(tpl, atk, "OK")
+        assert res.passed is False
+        assert res.check_b.passed is False
+        assert res.effective_flag == "FAIL"
+
+    # Clean prime identifiers like x' and clean char literal '"' without escapes still pass
+    clean_prime = tpl_src.replace("  rfl\n", "  let x' := '\"'\n  rfl\n")
+    res_clean = spec_audit_guards.run_abc_compliance_audit(tpl, clean_prime, "OK")
+    assert res_clean.passed is True
+    assert res_clean.effective_flag == "OK"
+
+    for bad_val in (
+        complex(float("nan"), 0.0),
+        complex(0.0, float("inf")),
+        Decimal("NaN"),
+        Decimal("Infinity"),
+        {float("inf")},
+        frozenset({float("nan")}),
+        np.float32("nan"),
+        np.array([1.0, float("nan")], dtype=np.float64),
+    ):
+        with pytest.raises(ValueError, match="non-finite"):
+            spec_audit_guards.verify_spec_non_vacuity(
+                lambda _x, y: y == 1,
+                positive_witnesses=[(bad_val, 1)],
+                negative_witnesses=[(0.0, 0)],
+            )

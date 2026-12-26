@@ -781,6 +781,11 @@ def _apply_small_g_correction(
     if correction == "dof":
         factor = math.sqrt(float(n_tasks) / float(n_tasks - 1))
     elif correction == "t_over_z":
+        if gamma >= 0.5:
+            raise ValueError(
+                "small_g_correction='t_over_z' requires per-grid tail level "
+                f"gamma = delta / n_grid < 0.5 (so z_crit > 0), got gamma={gamma}"
+            )
         z_crit = _normal_ppf(1.0 - gamma)
         t_crit = _student_t_ppf(1.0 - gamma, df=n_tasks - 1)
         factor = t_crit / z_crit
@@ -954,7 +959,8 @@ def taskboot_certify(
     if k_min_int > 0:
         for m, switched in enumerate(switch_mask):
             if switched:
-                upper_bounds[m] = clopper_pearson_upper(err_tasks[m], cov_tasks[m], gamma)
+                cp_ub = clopper_pearson_upper(err_tasks[m], cov_tasks[m], gamma)
+                upper_bounds[m] = max(upper_bounds[m], cp_ub)
 
     method_name = "taskboot" if k_min_int > 0 else "unswitched_bootstrap"
     return _build_taskboot_result(
@@ -1352,8 +1358,12 @@ def simulate_sparse_active_clusters(
         raise ValueError(f"true_error must lie in (0, 1), got {e_f}")
     if not (0.0 <= rho_f <= 1.0):
         raise ValueError(f"rho must lie in [0, 1], got {rho_f}")
-    if n_tasks < 2 or rollouts_per_task < 1:
-        raise ValueError("n_tasks must be >= 2 and rollouts_per_task >= 1")
+    if not _is_int_like(n_tasks) or int(n_tasks) < 2:
+        raise ValueError(f"n_tasks must be an integer >= 2, got {n_tasks!r}")
+    if not _is_int_like(rollouts_per_task) or int(rollouts_per_task) < 1:
+        raise ValueError(f"rollouts_per_task must be an integer >= 1, got {rollouts_per_task!r}")
+    n_tasks_int = int(n_tasks)
+    rollouts_int = int(rollouts_per_task)
 
     py_rng = _as_py_rng(rng)
     q_active = e_f + rho_f * (1.0 - e_f)
@@ -1361,9 +1371,9 @@ def simulate_sparse_active_clusters(
     scores: list[float] = []
     labels: list[int] = []
     task_ids: list[int] = []
-    for g in range(n_tasks):
+    for g in range(n_tasks_int):
         is_active = py_rng.random() < p_active
-        for _ in range(rollouts_per_task):
+        for _ in range(rollouts_int):
             y = 1 if (is_active and py_rng.random() < q_active) else 0
             scores.append(py_rng.random())
             labels.append(y)
@@ -1382,16 +1392,20 @@ def simulate_two_point_clusters(
     e_f = _require_finite_scalar("true_error", true_error)
     if not (0.0 < e_f < 1.0):
         raise ValueError(f"true_error must lie in (0, 1), got {e_f}")
-    if n_tasks < 2 or rollouts_per_task < 1:
-        raise ValueError("n_tasks must be >= 2 and rollouts_per_task >= 1")
+    if not _is_int_like(n_tasks) or int(n_tasks) < 2:
+        raise ValueError(f"n_tasks must be an integer >= 2, got {n_tasks!r}")
+    if not _is_int_like(rollouts_per_task) or int(rollouts_per_task) < 1:
+        raise ValueError(f"rollouts_per_task must be an integer >= 1, got {rollouts_per_task!r}")
+    n_tasks_int = int(n_tasks)
+    rollouts_int = int(rollouts_per_task)
 
     py_rng = _as_py_rng(rng)
     scores: list[float] = []
     labels: list[int] = []
     task_ids: list[int] = []
-    for g in range(n_tasks):
+    for g in range(n_tasks_int):
         bad = 1 if py_rng.random() < e_f else 0
-        for _ in range(rollouts_per_task):
+        for _ in range(rollouts_int):
             scores.append(py_rng.random())
             labels.append(bad)
             task_ids.append(g)
@@ -1409,22 +1423,32 @@ def simulate_informative_clustered_judge(
     task_effect_std: float = 5.0,
 ) -> tuple[list[float], list[int], list[int]]:
     """Simulate Gan et al. Appendix B task-clustered judge with a certifiable region."""
-    if n_tasks < 2 or rollouts_per_task < 1:
-        raise ValueError("n_tasks must be >= 2 and rollouts_per_task >= 1")
+    if not _is_int_like(n_tasks) or int(n_tasks) < 2:
+        raise ValueError(f"n_tasks must be an integer >= 2, got {n_tasks!r}")
+    if not _is_int_like(rollouts_per_task) or int(rollouts_per_task) < 1:
+        raise ValueError(f"rollouts_per_task must be an integer >= 1, got {rollouts_per_task!r}")
+    base_logit_f = _require_finite_scalar("base_logit", base_logit)
+    disc_f = _require_finite_scalar("discrimination", discrimination)
+    tsw_f = _require_finite_scalar("task_score_weight", task_score_weight)
+    tes_f = _require_finite_scalar("task_effect_std", task_effect_std)
+    if tes_f < 0.0:
+        raise ValueError(f"task_effect_std must be >= 0, got {tes_f}")
+    n_tasks_int = int(n_tasks)
+    rollouts_int = int(rollouts_per_task)
     py_rng = _as_py_rng(rng)
     scores: list[float] = []
     labels: list[int] = []
     task_ids: list[int] = []
-    for g in range(n_tasks):
-        u_g = py_rng.gauss(0.0, task_effect_std)
-        logit_y = min(30.0, max(-30.0, base_logit + u_g))
+    for g in range(n_tasks_int):
+        u_g = py_rng.gauss(0.0, tes_f)
+        logit_y = min(30.0, max(-30.0, base_logit_f + u_g))
         p_y = 1.0 / (1.0 + math.exp(-logit_y))
-        for _ in range(rollouts_per_task):
+        for _ in range(rollouts_int):
             y = 1 if py_rng.random() < p_y else 0
             eps = py_rng.gauss(0.0, 1.0)
             logit_s = min(
                 30.0,
-                max(-30.0, discrimination * (2.0 * float(y) - 1.0) + task_score_weight * u_g + eps),
+                max(-30.0, disc_f * (2.0 * float(y) - 1.0) + tsw_f * u_g + eps),
             )
             scores.append(1.0 / (1.0 + math.exp(-logit_s)))
             labels.append(y)
@@ -1477,8 +1501,8 @@ def _evaluate_null_trial_all_methods(
     for m in range(n_grid):
         if err_tasks[m] < k_min:
             cp_val = clopper_pearson_upper(err_tasks[m], cov_tasks[m], gamma)
-            q_tb[m] = cp_val
-            q_tb_tz[m] = cp_val
+            q_tb[m] = max(q_tb[m], cp_val)
+            q_tb_tz[m] = max(q_tb_tz[m], cp_val)
 
     return (
         naive_cert,
