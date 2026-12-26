@@ -2933,19 +2933,37 @@ def _check_v08_raw_run(
     for arm in arms:
         an = str(arm.get("arm_name", ""))
         verdicts = arm.get("verdicts", [])
-        err_n = int(arm.get("error_count", -1))
-        cal = arm.get("calibration")
-        if require_zero_errors and err_n != 0:
-            findings.append(
-                Finding("v08_json_sync", rel, 0, f"Arm {an}: expected 0 errors, got {err_n}")
-            )
-        if (cal is None) != (err_n > 0):
+        raw_err = arm.get("error_count")
+        calc_err = sum(1 for v in verdicts if v.get("status") == "error")
+        calc_inconc = sum(1 for v in verdicts if v.get("status") == "inconclusive")
+        if isinstance(raw_err, bool) or not isinstance(raw_err, int) or raw_err != calc_err:
             findings.append(
                 Finding(
                     "v08_json_sync",
                     rel,
                     0,
-                    f"Arm {an}: fail-loud violated (cal is None vs err={err_n})",
+                    f"Arm {an}: error_count={raw_err!r} != verdict error count {calc_err}",
+                )
+            )
+        err_n = raw_err if (isinstance(raw_err, int) and not isinstance(raw_err, bool)) else -1
+        cal = arm.get("calibration")
+        if require_zero_errors and (err_n != 0 or calc_err != 0):
+            findings.append(
+                Finding(
+                    "v08_json_sync",
+                    rel,
+                    0,
+                    f"Arm {an}: expected 0 errors, got error_count={err_n}, calc_err={calc_err}",
+                )
+            )
+        if (cal is None) != (err_n > 0 or calc_err > 0 or calc_inconc > 0):
+            findings.append(
+                Finding(
+                    "v08_json_sync",
+                    rel,
+                    0,
+                    f"Arm {an}: fail-loud violated (cal is None vs err={err_n}, "
+                    f"calc_err={calc_err}, inconc={calc_inconc})",
                 )
             )
         sum_in = sum(int(v.get("input_tokens", 0)) for v in verdicts)
@@ -2965,7 +2983,8 @@ def _check_v08_raw_run(
             ("total_discriminability_seconds", "discriminability_seconds"),
         ):
             comp_val = round(sum(float(v.get(field, 0.0)) for v in verdicts), 4)
-            if fname not in arm or abs(comp_val - float(arm[fname])) > 0.05:
+            field_val = _json_finite_float(arm.get(fname))
+            if field_val is None or abs(comp_val - field_val) > 0.05:
                 findings.append(
                     Finding("v08_json_sync", rel, 0, f"Arm {an}: {fname} additivity mismatch")
                 )
@@ -2976,6 +2995,24 @@ def _check_v08_raw_run(
             and v.get("status") == "convict"
             and v.get("discriminates_clean_twin") is not False
         )
+        calc_clean_fp = sum(
+            1 for v in verdicts if v.get("is_buggy") is False and v.get("status") == "convict"
+        )
+        if isinstance(cal, dict):
+            if (
+                int(cal.get("killed", -1)) != calc_disc
+                or int(cal.get("clean_false_positives", -1)) != calc_clean_fp
+            ):
+                findings.append(
+                    Finding(
+                        "v08_json_sync",
+                        rel,
+                        0,
+                        f"Arm {an}: calibration killed/clean_fp mismatch "
+                        f"(expected {calc_disc}/{calc_clean_fp}, "
+                        f"got {cal.get('killed')}/{cal.get('clean_false_positives')})",
+                    )
+                )
         calc_nondisc = sum(
             1
             for v in verdicts
@@ -3704,20 +3741,37 @@ def _check_v09_raw_run(
     for arm in arms:
         an = str(arm.get("arm_name", ""))
         verdicts = arm.get("verdicts", [])
-        err_n = int(arm.get("error_count", -1))
-        cal = arm.get("calibration")
-        if require_zero_errors and err_n != 0:
-            findings.append(
-                Finding("v09_json_sync", rel, 0, f"Arm {an}: expected 0 errors, got {err_n}")
-            )
-        inconc_n = sum(1 for v in verdicts if v.get("status") == "inconclusive")
-        if (cal is None) != (err_n > 0 or inconc_n > 0):
+        raw_err = arm.get("error_count")
+        calc_err = sum(1 for v in verdicts if v.get("status") == "error")
+        if isinstance(raw_err, bool) or not isinstance(raw_err, int) or raw_err != calc_err:
             findings.append(
                 Finding(
                     "v09_json_sync",
                     rel,
                     0,
-                    f"Arm {an}: fail-loud violated (cal is None vs err={err_n}, inconc={inconc_n})",
+                    f"Arm {an}: error_count={raw_err!r} != verdict error count {calc_err}",
+                )
+            )
+        err_n = raw_err if (isinstance(raw_err, int) and not isinstance(raw_err, bool)) else -1
+        cal = arm.get("calibration")
+        if require_zero_errors and (err_n != 0 or calc_err != 0):
+            findings.append(
+                Finding(
+                    "v09_json_sync",
+                    rel,
+                    0,
+                    f"Arm {an}: expected 0 errors, got error_count={err_n}, calc_err={calc_err}",
+                )
+            )
+        inconc_n = sum(1 for v in verdicts if v.get("status") == "inconclusive")
+        if (cal is None) != (err_n > 0 or calc_err > 0 or inconc_n > 0):
+            findings.append(
+                Finding(
+                    "v09_json_sync",
+                    rel,
+                    0,
+                    f"Arm {an}: fail-loud violated (cal is None vs err={err_n}, "
+                    f"calc_err={calc_err}, inconc={inconc_n})",
                 )
             )
         sum_in = sum(int(v.get("input_tokens", 0)) for v in verdicts)
@@ -3737,7 +3791,8 @@ def _check_v09_raw_run(
             ("total_discriminability_seconds", "discriminability_seconds"),
         ):
             comp_val = round(sum(float(v.get(field, 0.0)) for v in verdicts), 4)
-            if fname not in arm or abs(comp_val - float(arm[fname])) > 0.05:
+            field_val = _json_finite_float(arm.get(fname))
+            if field_val is None or abs(comp_val - field_val) > 0.05:
                 findings.append(
                     Finding("v09_json_sync", rel, 0, f"Arm {an}: {fname} additivity mismatch")
                 )
@@ -5132,6 +5187,25 @@ def _check_v10_dir(
                     )
             return None
 
+        def _raw_arm_clean_fp_count(
+            doc_obj: dict[str, Any] | None,
+            arm_key: str,
+            *,
+            exclude_slugs: frozenset[str] = frozenset(),
+        ) -> int | None:
+            if not isinstance(doc_obj, dict):
+                return None
+            for a_i in doc_obj.get("arms", []):
+                if isinstance(a_i, dict) and str(a_i.get("arm_name", "")) == arm_key:
+                    return sum(
+                        1
+                        for v in a_i.get("verdicts", [])
+                        if v.get("is_buggy") is False
+                        and v.get("status") == "convict"
+                        and str(v.get("pair_name", "")) not in exclude_slugs
+                    )
+            return None
+
         def _load_optional_json(rel_p: str) -> dict[str, Any] | None:
             cand = root / rel_p
             if not cand.is_file():
@@ -5139,7 +5213,7 @@ def _check_v10_dir(
             obj = json.loads(cand.read_text(encoding="utf-8"))
             return obj if isinstance(obj, dict) else None
 
-        # Reconcile Stratum 1 blind-36 disc_kills against available raw blind runs
+        # Reconcile Stratum 1 blind-36 disc_kills AND clean_fp against available raw blind runs
         # (exact sum when all 3 blind 12-paper banks are on disk; tight bounds otherwise)
         s1_root = pdoc.get("stratum_1_blind_36_unseen")
         if not isinstance(s1_root, dict) or "H08_confirm_H10" not in s1_root:
@@ -5152,21 +5226,26 @@ def _check_v10_dir(
                 )
             )
         else:
-            prior_blind_banks: dict[str, list[tuple[int, dict[str, Any] | None]]] = {
+            r12b_quirks = frozenset({"bh02_agarwal_rliable"})
+            prior_blind_banks: dict[
+                str, list[tuple[int, dict[str, Any] | None, frozenset[str]]]
+            ] = {
                 "codex": [
                     (
                         12,
                         _load_optional_json(
                             "results/v08/real_papers_12_blind/real_papers12_blind_codex.json"
                         ),
+                        r12b_quirks,
                     ),
                     (
                         12,
                         _load_optional_json(
                             "results/v09/real_papers_12_r5/real_papers12_r5_codex.json"
                         ),
+                        frozenset(),
                     ),
-                    (12, loaded.get("real_papers12_r6_codex.json")),
+                    (12, loaded.get("real_papers12_r6_codex.json"), frozenset()),
                 ],
                 "gemini4": [
                     (
@@ -5174,14 +5253,16 @@ def _check_v10_dir(
                         _load_optional_json(
                             "results/v08/real_papers_12_blind/real_papers12_blind_gemini4.json"
                         ),
+                        r12b_quirks,
                     ),
                     (
                         12,
                         _load_optional_json(
                             "results/v09/real_papers_12_r5/real_papers12_r5_gemini4.json"
                         ),
+                        frozenset(),
                     ),
-                    (12, loaded.get("real_papers12_r6_gemini4.json")),
+                    (12, loaded.get("real_papers12_r6_gemini4.json"), frozenset()),
                 ],
             }
             for an, arm_block in s1_root.items():
@@ -5209,26 +5290,56 @@ def _check_v10_dir(
                                 f"stratum_1_blind_36_unseen.{an}.{lab}.disc_kills invalid: {dk!r}",
                             )
                         )
-                        continue
-                    known_disc = 0
-                    known_n = 0
-                    for bank_n, bdoc in prior_blind_banks[lab]:
-                        b_dk = _raw_arm_disc_count(bdoc, an)
-                        if b_dk is not None:
-                            known_disc += b_dk
-                            known_n += bank_n
-                    max_possible = known_disc + (36 - known_n)
-                    if dk < known_disc or dk > max_possible:
+                    else:
+                        known_disc = 0
+                        known_n = 0
+                        for bank_n, bdoc, _ex_q in prior_blind_banks[lab]:
+                            b_dk = _raw_arm_disc_count(bdoc, an)
+                            if b_dk is not None:
+                                known_disc += b_dk
+                                known_n += bank_n
+                        max_possible = known_disc + (36 - known_n)
+                        if dk < known_disc or dk > max_possible:
+                            findings.append(
+                                Finding(
+                                    "v10_pooled_sync",
+                                    rel_pool,
+                                    0,
+                                    f"stratum_1_blind_36_unseen.{an}.{lab}.disc_kills={dk} "
+                                    f"contradicts raw blind runs (allowed [{known_disc}, "
+                                    f"{max_possible}] from {known_n}/36 papers on disk)",
+                                )
+                            )
+                    cfp = lrec.get("clean_fp")
+                    if isinstance(cfp, bool) or not isinstance(cfp, int) or cfp < 0 or cfp > 36:
                         findings.append(
                             Finding(
                                 "v10_pooled_sync",
                                 rel_pool,
                                 0,
-                                f"stratum_1_blind_36_unseen.{an}.{lab}.disc_kills={dk} "
-                                f"contradicts raw blind runs (allowed [{known_disc}, "
-                                f"{max_possible}] from {known_n}/36 papers on disk)",
+                                f"stratum_1_blind_36_unseen.{an}.{lab}.clean_fp invalid: {cfp!r}",
                             )
                         )
+                    else:
+                        known_fp = 0
+                        known_fp_n = 0
+                        for bank_n, bdoc, ex_q in prior_blind_banks[lab]:
+                            b_fp = _raw_arm_clean_fp_count(bdoc, an, exclude_slugs=ex_q)
+                            if b_fp is not None:
+                                known_fp += b_fp
+                                known_fp_n += bank_n
+                        max_fp = known_fp + (36 - known_fp_n)
+                        if cfp < known_fp or cfp > max_fp:
+                            findings.append(
+                                Finding(
+                                    "v10_pooled_sync",
+                                    rel_pool,
+                                    0,
+                                    f"stratum_1_blind_36_unseen.{an}.{lab}.clean_fp={cfp} "
+                                    f"contradicts raw blind runs (allowed [{known_fp}, "
+                                    f"{max_fp}] from {known_fp_n}/36 papers on disk)",
+                                )
+                            )
 
         # Reconcile H03 all-76 disc_kills against available raw H03 runs
         h03_76_check = pdoc.get("h03_zero_token_all_76_real_papers") or {}
@@ -9346,6 +9457,32 @@ def run_self_test() -> int:
             print("SELF_TEST_FAIL: clean v10 fixture failed")
             return 1
 
+    def _mut_v08_cal(r: Path) -> None:
+        p = r / "results/v08/real_papers_12_blind/real_papers12_blind_codex.json"
+        d = json.loads(p.read_text(encoding="utf-8"))
+        for a in d["arms"]:
+            if isinstance(a.get("calibration"), dict):
+                a["calibration"]["killed"] = int(a["calibration"]["killed"]) + 1
+                break
+        p.write_text(json.dumps(d), encoding="utf-8")
+
+    def _mut_v09_err(r: Path) -> None:
+        p = r / "results/v09/real_papers_12_r5/real_papers12_r5_codex.json"
+        d = json.loads(p.read_text(encoding="utf-8"))
+        for a in d["arms"]:
+            if a.get("verdicts"):
+                a["verdicts"][0]["status"] = "error"
+                a["error_count"] = 0
+                break
+        p.write_text(json.dumps(d), encoding="utf-8")
+
+    def _mut_v10_s1_fp(r: Path) -> None:
+        p = r / "results/v10/pooled_summary_76_real_papers.json"
+        d = json.loads(p.read_text(encoding="utf-8"))
+        rec = d["stratum_1_blind_36_unseen"]["H08_confirm_H10"]["codex"]
+        rec["clean_fp"] = 0 if int(rec["clean_fp"]) > 0 else 1
+        p.write_text(json.dumps(d), encoding="utf-8")
+
     v10_mutations: list[tuple[str, str, Any]] = [
         (
             "m67_real12_r6_disjoint_overlap",
@@ -9508,6 +9645,21 @@ def run_self_test() -> int:
                 ),
             ),
         ),
+        (
+            "m83_v08_fabricated_calibration_and_hidden_error",
+            "v08_json_sync",
+            _mut_v08_cal,
+        ),
+        (
+            "m84_v09_hidden_error_verdict_under_zero_error_count",
+            "v09_json_sync",
+            _mut_v09_err,
+        ),
+        (
+            "m85_v10_fabricate_stratum1_clean_fp",
+            "v10_pooled_sync",
+            _mut_v10_s1_fp,
+        ),
     ]
     for name, expected_id, mutate_fn in v10_mutations:
         with tempfile.TemporaryDirectory(prefix=f"bt_vtest_{name}_") as td:
@@ -9552,7 +9704,7 @@ def run_self_test() -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="BlindTrial deliverable verifier gate.")
-    parser.add_argument("--self-test", action="store_true", help="Run 82-mutation self-test suite.")
+    parser.add_argument("--self-test", action="store_true", help="Run 85-mutation self-test suite.")
     parser.add_argument(
         "--results-dir",
         type=Path,
