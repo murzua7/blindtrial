@@ -18,7 +18,10 @@ from typing import Any
 
 from blindtrial import __version__
 from blindtrial.auditors.client import ModelClient
-from blindtrial.auditors.differential import run_differential_auditor
+from blindtrial.auditors.differential import (
+    _is_active_prompt_version,
+    run_differential_auditor,
+)
 from blindtrial.auditors.hunters import (
     AuditorOutcome,
     run_blackbox_hunter,
@@ -339,16 +342,25 @@ def _run_h03_then_h08(
         prompt_version=prompt_version,
         already_passed_probes=passed_probes,
     )
+    final_status = h08.status
+    final_reason = h08.reason
+    if h03.status == VerdictStatus.INCONCLUSIVE and h08.status == VerdictStatus.PASS:
+        final_status = VerdictStatus.INCONCLUSIVE
+        final_reason = (
+            f"H03 probe was inconclusive ({h03.reason}); "
+            f"H08 found no conviction ({h08.reason})"
+        )
     return AuditorOutcome(
         auditor_name="H03_then_H08",
-        status=h08.status,
+        status=final_status,
         turns_used=h03.turns_used + h08.turns_used,
         input_tokens=h08.input_tokens,
         output_tokens=h08.output_tokens,
         wall_seconds=time.monotonic() - t0,
         convicting_verdict=h08.convicting_verdict,
         convicting_witness=h08.convicting_witness,
-        reason=h08.reason,
+        executed_verdicts=(*h03.executed_verdicts, *h08.executed_verdicts),
+        reason=final_reason,
         history=h03.history + h08.history,
         startup_seconds=h03.startup_seconds + h08.startup_seconds,
         llm_seconds=h08.llm_seconds,
@@ -393,7 +405,8 @@ def _run_single_arm_on_repo(
     if client is None:
         raise ValueError(f"Arm {arm_name!r} requires a ModelClient instance")
     if arm_name == "H02_differential":
-        h02_cap = 3 if prompt_version in {"v0.4", "v0.5", "v0.8", "v0.9"} else 2
+        is_3turn = prompt_version == "v0.4" or _is_active_prompt_version(prompt_version)
+        h02_cap = 3 if is_3turn else 2
         return run_differential_auditor(
             repo_dir,
             pair.contract,
@@ -492,6 +505,7 @@ def _run_single_arm_on_repo(
             repo_dir,
             pair.contract,
             client,
+            script_relpath=pair.fault_case.script_relpath,
             data_relpath=pair.fault_case.data_relpath,
         )
     raise ValueError(f"Unknown auditor arm {arm_name!r}; expected one of {ALL_ARMS}")
@@ -878,23 +892,24 @@ def compute_cross_vendor_blindness(
         f_set = set(all_faults)
         err_a = sorted({_fault_key(v) for v in buggy_a if v.get("status") == "error"} & f_set)
         err_b = sorted({_fault_key(v) for v in buggy_b if v.get("status") == "error"} & f_set)
+        inconc_a = sorted(
+            {_fault_key(v) for v in buggy_a if v.get("status") == "inconclusive"} & f_set
+        )
+        inconc_b = sorted(
+            {_fault_key(v) for v in buggy_b if v.get("status") == "inconclusive"} & f_set
+        )
+        invalid_union = set(err_a) | set(err_b) | set(inconc_a) | set(inconc_b)
+        valid_set = f_set - invalid_union
+        n_valid = len(valid_set)
         ka &= f_set
         kb &= f_set
         both = sorted(ka & kb)
-        only_a = sorted(ka - kb)
-        only_b = sorted(kb - ka)
-        errored_union = set(err_a) | set(err_b)
-        neither = sorted(f_set - (ka | kb) - errored_union)
-        n11, n10, n01 = len(both), len(only_a), len(only_b)
-        n00 = len(f_set - (ka | kb))
-        p_o = (n11 + n00) / n
-        p_a = (n11 + n10) / n
-        p_b = (n11 + n01) / n
-        p_e = p_a * p_b + (1.0 - p_a) * (1.0 - p_b)
-        kappa = 1.0 if abs(1.0 - p_e) < 1e-12 else (p_o - p_e) / (1.0 - p_e)
-        # Jointly non-errored kappa (excludes errored faults from n00 / n_valid)
-        valid_set = f_set - errored_union
-        n_valid = len(valid_set)
+        only_a = sorted((ka - kb) & valid_set)
+        only_b = sorted((kb - ka) & valid_set)
+        neither = sorted(valid_set - (ka | kb))
+        n11 = len(both)
+        # Jointly valid agreement & Cohen's kappa (excludes error/inconclusive faults;
+        # returns 0.0 instead of 1.0 when valid_fault_count == 0)
         if n_valid > 0:
             ka_v = ka & valid_set
             kb_v = kb & valid_set
@@ -907,7 +922,11 @@ def compute_cross_vendor_blindness(
             vp_b = (v11 + v01) / n_valid
             vp_e = vp_a * vp_b + (1.0 - vp_a) * (1.0 - vp_b)
             kappa_valid = 1.0 if abs(1.0 - vp_e) < 1e-12 else (vp_o - vp_e) / (1.0 - vp_e)
+            p_o = vp_o
+            kappa = kappa_valid
         else:
+            p_o = 0.0
+            kappa = 0.0
             kappa_valid = 0.0
         per_arm[arm_name] = {
             "total_faults": n,
@@ -918,6 +937,8 @@ def compute_cross_vendor_blindness(
             "vendor_b_error_count": int(arms_b[arm_name].get("error_count", 0)),
             "vendor_a_error_faults": err_a,
             "vendor_b_error_faults": err_b,
+            "vendor_a_inconclusive_faults": inconc_a,
+            "vendor_b_inconclusive_faults": inconc_b,
             "joint_kills": n11,
             "union_kills": len(ka | kb),
             "only_vendor_a": only_a,

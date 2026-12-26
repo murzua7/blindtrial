@@ -174,7 +174,8 @@ def test_h03_then_h08_escalates_inconclusive_and_forwards_only_passed_probes(
         fail_loud_on_zero_valid_probes=False,
         prompt_version="v1.0",
     )
-    assert out.status == VerdictStatus.PASS
+    assert out.status == VerdictStatus.INCONCLUSIVE
+    assert len(out.executed_verdicts) == len(pair.witnesses)
     assert "already_passed_probes" in captured
     passed = captured["already_passed_probes"]
     assert len(passed) == len(pair.witnesses) - 1

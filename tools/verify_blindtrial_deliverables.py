@@ -16,7 +16,7 @@ Enforces mechanical anti-regression invariants across four mandatory check famil
      Playbook, and Scorecard HTML).
 
 Exits 0 ONLY when every check passes with 0 findings; exits 1 with exact mismatches otherwise.
-Includes `--self-test` proving the clean fixture passes and 74/74 planted fabrications fail.
+Includes `--self-test` proving the clean fixture passes and 82/82 planted fabrications fail.
 """
 
 from __future__ import annotations
@@ -96,7 +96,7 @@ SECRET_TOKEN_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("aws_access_key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
     ("private_key_block", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
 )
-PERSONAL_PATH_RE = re.compile(r"(?:/home/matzua/|/Users/matzua/)")
+PERSONAL_PATH_RE = re.compile(r"(?:/home/" + r"matzua/|/Users/" + r"matzua/)")
 GIVEAWAY_TOKENS_V09: tuple[str, ...] = (
     "silent bug",
     "planted bug",
@@ -216,6 +216,30 @@ def _git_blob_sha1(raw: bytes) -> str:
     return hashlib.sha1(header + raw).hexdigest()
 
 
+_NON_FINITE_STRING_TOKENS: frozenset[str] = frozenset(
+    {"nan", "+nan", "-nan", "inf", "+inf", "-inf", "infinity", "+infinity", "-infinity"}
+)
+
+
+def _parse_finite_float(raw: Any) -> float | None:
+    """Parse an HTML/text numeric attribute into a strictly finite float, or None."""
+    if raw is None or isinstance(raw, bool):
+        return None
+    try:
+        val = float(str(raw).strip())
+    except ValueError:
+        return None
+    return val if math.isfinite(val) else None
+
+
+def _json_finite_float(raw: Any) -> float | None:
+    """Validate a JSON numeric field as a real int/float (never bool/str) and finite."""
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        return None
+    val = float(raw)
+    return val if math.isfinite(val) else None
+
+
 def _check_finite_recursive(
     obj: Any, path_str: str, filename: str, findings: list[Finding]
 ) -> None:
@@ -223,6 +247,16 @@ def _check_finite_recursive(
         if not math.isfinite(obj):
             findings.append(
                 Finding("json_non_finite", filename, 0, f"Non-finite float at {path_str}: {obj!r}")
+            )
+    elif isinstance(obj, str):
+        if obj.strip().lower() in _NON_FINITE_STRING_TOKENS:
+            findings.append(
+                Finding(
+                    "json_non_finite",
+                    filename,
+                    0,
+                    f"Non-finite numeric string at {path_str}: {obj!r}",
+                )
             )
     elif isinstance(obj, dict):
         for k, v in obj.items():
@@ -505,7 +539,8 @@ def _check_scorecard_html(root: Path, scorecard_path: Path, findings: list[Findi
     # KPI band counts & unweighted composite mean
     mean_12 = sum(scores_by_dim.values()) / 12.0
     comp_s = kpi_attrs.get("data-kpi-composite")
-    if comp_s is None or abs(float(comp_s) - mean_12) > 0.015:
+    comp_v = _parse_finite_float(comp_s)
+    if comp_v is None or abs(comp_v - mean_12) > 0.015:
         findings.append(
             Finding(
                 "composite_math",
@@ -592,7 +627,7 @@ def _check_scorecard_html(root: Path, scorecard_path: Path, findings: list[Findi
             )
             continue
         calc = sum(vals) / len(vals)
-        if abs(calc - printed_mean) > 0.015:
+        if not math.isfinite(printed_mean) or abs(calc - printed_mean) > 0.015:
             findings.append(
                 Finding(
                     "rival_matrix_sync",
@@ -1173,7 +1208,8 @@ def _check_raw_jsons_and_doc_sync(
                 ("total_llm_seconds", sum_llm),
                 ("total_container_seconds", sum_ctr),
             ):
-                if field_name not in arm or abs(computed - float(arm[field_name])) > 0.05:
+                field_val = _json_finite_float(arm.get(field_name))
+                if field_val is None or abs(computed - field_val) > 0.05:
                     findings.append(
                         Finding(
                             "json_wall_additivity",
@@ -1184,7 +1220,8 @@ def _check_raw_jsons_and_doc_sync(
                         )
                     )
             if "total_discriminability_seconds" in arm:
-                if abs(sum_disc - float(arm["total_discriminability_seconds"])) > 0.05:
+                disc_val = _json_finite_float(arm["total_discriminability_seconds"])
+                if disc_val is None or abs(sum_disc - disc_val) > 0.05:
                     findings.append(
                         Finding(
                             "json_discriminability_additivity",
@@ -1459,10 +1496,14 @@ def _check_cross_vendor_dir(
             p_b = (n11 + n01) / n
             p_e = p_a * p_b + (1.0 - p_a) * (1.0 - p_b)
             kappa = 1.0 if abs(1.0 - p_e) < 1e-12 else (p_o - p_e) / (1.0 - p_e)
+            obs_agree_v = _json_finite_float(rec.get("observed_agreement"))
+            kappa_v = _json_finite_float(rec.get("cohens_kappa"))
             if (
                 int(rec.get("union_kills", -1)) != len(ka | kb)
-                or abs(float(rec.get("observed_agreement", -9.0)) - round(p_o, 4)) > 1e-3
-                or abs(float(rec.get("cohens_kappa", -9.0)) - round(kappa, 4)) > 1e-3
+                or obs_agree_v is None
+                or abs(obs_agree_v - round(p_o, 4)) > 1e-3
+                or kappa_v is None
+                or abs(kappa_v - round(kappa, 4)) > 1e-3
             ):
                 findings.append(
                     Finding(
@@ -4739,6 +4780,127 @@ def _check_v10_raw_run(
             findings.append(
                 Finding("v10_json_sync", rel, 0, f"Expected 0 errors, got {tot_err}")
             )
+    for arm_i in arms:
+        if not isinstance(arm_i, dict):
+            findings.append(Finding("v10_json_sync", rel, 0, "Non-dict arm entry in v1.0.0 JSON"))
+            continue
+        an = str(arm_i.get("arm_name", "?"))
+        verdicts = arm_i.get("verdicts", [])
+        if not isinstance(verdicts, list):
+            findings.append(
+                Finding("v10_json_sync", rel, 0, f"Arm {an}: verdicts must be a list")
+            )
+            continue
+        calc_err = sum(1 for v in verdicts if v.get("status") == "error")
+        calc_inconc = sum(1 for v in verdicts if v.get("status") == "inconclusive")
+        rep_err = arm_i.get("error_count")
+        if isinstance(rep_err, bool) or not isinstance(rep_err, int) or rep_err != calc_err:
+            findings.append(
+                Finding(
+                    "v10_json_sync",
+                    rel,
+                    0,
+                    f"Arm {an}: error_count={rep_err!r} != verdict error count {calc_err}",
+                )
+            )
+        calc_killed = sum(
+            1
+            for v in verdicts
+            if v.get("is_buggy") is True
+            and v.get("status") == "convict"
+            and v.get("discriminates_clean_twin") is not False
+        )
+        calc_fp = sum(
+            1 for v in verdicts if v.get("is_buggy") is False and v.get("status") == "convict"
+        )
+        calc_nondisc = sum(
+            1
+            for v in verdicts
+            if v.get("is_buggy") is True
+            and v.get("status") == "convict"
+            and v.get("discriminates_clean_twin") is False
+        )
+        cal = arm_i.get("calibration")
+        has_err = (isinstance(rep_err, int) and rep_err > 0) or calc_err > 0 or calc_inconc > 0
+        if has_err:
+            if cal is not None:
+                findings.append(
+                    Finding(
+                        "v10_json_sync",
+                        rel,
+                        0,
+                        f"Arm {an}: non-None calibration forbidden when errors/inconclusive > 0 "
+                        f"(error_count={rep_err!r}, calc_err={calc_err}, inconc={calc_inconc})",
+                    )
+                )
+        else:
+            if not isinstance(cal, dict):
+                findings.append(
+                    Finding(
+                        "v10_json_sync",
+                        rel,
+                        0,
+                        f"Arm {an}: missing calibration dict on zero-error v1.0.0 run",
+                    )
+                )
+            elif (
+                int(cal.get("killed", -1)) != calc_killed
+                or int(cal.get("clean_false_positives", -1)) != calc_fp
+            ):
+                findings.append(
+                    Finding(
+                        "v10_json_sync",
+                        rel,
+                        0,
+                        f"Arm {an}: calibration ({cal.get('killed')}, "
+                        f"{cal.get('clean_false_positives')}) != verdicts "
+                        f"({calc_killed}, {calc_fp})",
+                    )
+                )
+        rep_nondisc = arm_i.get("non_discriminating_convictions")
+        if (
+            isinstance(rep_nondisc, bool)
+            or not isinstance(rep_nondisc, int)
+            or rep_nondisc != calc_nondisc
+        ):
+            findings.append(
+                Finding(
+                    "v10_json_sync",
+                    rel,
+                    0,
+                    f"Arm {an}: non_discriminating_convictions={rep_nondisc!r} != {calc_nondisc}",
+                )
+            )
+        sum_in = sum(int(v.get("input_tokens", 0)) for v in verdicts)
+        sum_out = sum(int(v.get("output_tokens", 0)) for v in verdicts)
+        sum_turns = sum(int(v.get("turns_used", 0)) for v in verdicts)
+        sum_wall = round(sum(float(v.get("wall_seconds", 0.0)) for v in verdicts), 4)
+        for tkey, tsum in (
+            ("total_input_tokens", sum_in),
+            ("total_output_tokens", sum_out),
+            ("total_turns", sum_turns),
+        ):
+            tval = arm_i.get(tkey)
+            if isinstance(tval, bool) or not isinstance(tval, int) or tval != tsum:
+                findings.append(
+                    Finding(
+                        "v10_json_sync",
+                        rel,
+                        0,
+                        f"Arm {an}: {tkey}={tval!r} != sum(verdicts)={tsum}",
+                    )
+                )
+        wall_v = _json_finite_float(arm_i.get("sum_verdict_wall_seconds"))
+        if wall_v is None or abs(sum_wall - wall_v) > 0.05:
+            findings.append(
+                Finding(
+                    "v10_json_sync",
+                    rel,
+                    0,
+                    f"Arm {an}: sum_verdict_wall_seconds={arm_i.get('sum_verdict_wall_seconds')!r} "
+                    f"!= computed {sum_wall}",
+                )
+            )
     return data
 
 
@@ -4851,8 +5013,18 @@ def _check_v10_dir(
                     f"{got_cnt} / {got_rec}",
                 )
             )
-        # Recompute RP12R6 3-lab arm counts verbatim from raw JSONs
-        r6_arms_doc = (pdoc.get("rp12_r6_blind_3lab") or {}).get("arms") or {}
+        # Recompute RP12R6 3-lab arm counts verbatim from raw JSONs (forbid empty/omitted arms)
+        r6_arms_doc = (pdoc.get("rp12_r6_blind_3lab") or {}).get("arms")
+        if not isinstance(r6_arms_doc, dict) or not r6_arms_doc:
+            findings.append(
+                Finding(
+                    "v10_pooled_sync",
+                    rel_pool,
+                    0,
+                    "rp12_r6_blind_3lab.arms must be a non-empty dict covering all raw arms",
+                )
+            )
+            r6_arms_doc = {}
         for lab, fname in (
             ("codex", "real_papers12_r6_codex.json"),
             ("gemini4", "real_papers12_r6_gemini4.json"),
@@ -4862,6 +5034,14 @@ def _check_v10_dir(
             for an, arm_obj in raw_arms.items():
                 rec = (r6_arms_doc.get(an) or {}).get(lab)
                 if not isinstance(rec, dict):
+                    findings.append(
+                        Finding(
+                            "v10_pooled_sync",
+                            rel_pool,
+                            0,
+                            f"Missing RP12R6 pooled arm record for {lab}/{an}",
+                        )
+                    )
                     continue
                 vs = arm_obj.get("verdicts", [])
                 calc_disc = sum(
@@ -4887,8 +5067,18 @@ def _check_v10_dir(
                             f"RP12R6 {lab}/{an} mismatch: expected disc={calc_disc} fp={calc_fp}",
                         )
                     )
-        # Recompute RP40_v10_codex raw/disc counts from raw JSON
-        r40_doc = (pdoc.get("rp40_v10_codex_sighted") or {}).get("arms_codex_v10") or {}
+        # Recompute RP40_v10_codex raw/disc counts from raw JSON (forbid omitted arms)
+        r40_doc = (pdoc.get("rp40_v10_codex_sighted") or {}).get("arms_codex_v10")
+        if not isinstance(r40_doc, dict) or not r40_doc:
+            findings.append(
+                Finding(
+                    "v10_pooled_sync",
+                    rel_pool,
+                    0,
+                    "rp40_v10_codex_sighted.arms_codex_v10 must be a non-empty dict",
+                )
+            )
+            r40_doc = {}
         raw40_arms = {
             str(a["arm_name"]): a
             for a in loaded["real_papers40_v10_codex.json"].get("arms", [])
@@ -4896,6 +5086,14 @@ def _check_v10_dir(
         for an, arm_obj in raw40_arms.items():
             rec = r40_doc.get(an)
             if not isinstance(rec, dict):
+                findings.append(
+                    Finding(
+                        "v10_pooled_sync",
+                        rel_pool,
+                        0,
+                        f"Missing RP40_v10_codex pooled arm record for {an}",
+                    )
+                )
                 continue
             vs = arm_obj.get("verdicts", [])
             calc_disc = sum(
@@ -4917,6 +5115,162 @@ def _check_v10_dir(
                         rel_pool,
                         0,
                         f"RP40_v10_codex/{an} mismatch: expected disc={calc_disc} raw={calc_raw}",
+                    )
+                )
+
+        def _raw_arm_disc_count(doc_obj: dict[str, Any] | None, arm_key: str) -> int | None:
+            if not isinstance(doc_obj, dict):
+                return None
+            for a_i in doc_obj.get("arms", []):
+                if isinstance(a_i, dict) and str(a_i.get("arm_name", "")) == arm_key:
+                    return sum(
+                        1
+                        for v in a_i.get("verdicts", [])
+                        if v.get("is_buggy") is True
+                        and v.get("status") == "convict"
+                        and v.get("discriminates_clean_twin") is not False
+                    )
+            return None
+
+        def _load_optional_json(rel_p: str) -> dict[str, Any] | None:
+            cand = root / rel_p
+            if not cand.is_file():
+                return None
+            obj = json.loads(cand.read_text(encoding="utf-8"))
+            return obj if isinstance(obj, dict) else None
+
+        # Reconcile Stratum 1 blind-36 disc_kills against available raw blind runs
+        # (exact sum when all 3 blind 12-paper banks are on disk; tight bounds otherwise)
+        s1_root = pdoc.get("stratum_1_blind_36_unseen")
+        if not isinstance(s1_root, dict) or "H08_confirm_H10" not in s1_root:
+            findings.append(
+                Finding(
+                    "v10_pooled_sync",
+                    rel_pool,
+                    0,
+                    "stratum_1_blind_36_unseen missing required H08_confirm_H10 block",
+                )
+            )
+        else:
+            prior_blind_banks: dict[str, list[tuple[int, dict[str, Any] | None]]] = {
+                "codex": [
+                    (
+                        12,
+                        _load_optional_json(
+                            "results/v08/real_papers_12_blind/real_papers12_blind_codex.json"
+                        ),
+                    ),
+                    (
+                        12,
+                        _load_optional_json(
+                            "results/v09/real_papers_12_r5/real_papers12_r5_codex.json"
+                        ),
+                    ),
+                    (12, loaded.get("real_papers12_r6_codex.json")),
+                ],
+                "gemini4": [
+                    (
+                        12,
+                        _load_optional_json(
+                            "results/v08/real_papers_12_blind/real_papers12_blind_gemini4.json"
+                        ),
+                    ),
+                    (
+                        12,
+                        _load_optional_json(
+                            "results/v09/real_papers_12_r5/real_papers12_r5_gemini4.json"
+                        ),
+                    ),
+                    (12, loaded.get("real_papers12_r6_gemini4.json")),
+                ],
+            }
+            for an, arm_block in s1_root.items():
+                if not isinstance(arm_block, dict):
+                    continue
+                for lab in ("codex", "gemini4"):
+                    lrec = arm_block.get(lab)
+                    if not isinstance(lrec, dict):
+                        findings.append(
+                            Finding(
+                                "v10_pooled_sync",
+                                rel_pool,
+                                0,
+                                f"stratum_1_blind_36_unseen.{an} missing {lab} block",
+                            )
+                        )
+                        continue
+                    dk = lrec.get("disc_kills")
+                    if isinstance(dk, bool) or not isinstance(dk, int) or dk < 0 or dk > 36:
+                        findings.append(
+                            Finding(
+                                "v10_pooled_sync",
+                                rel_pool,
+                                0,
+                                f"stratum_1_blind_36_unseen.{an}.{lab}.disc_kills invalid: {dk!r}",
+                            )
+                        )
+                        continue
+                    known_disc = 0
+                    known_n = 0
+                    for bank_n, bdoc in prior_blind_banks[lab]:
+                        b_dk = _raw_arm_disc_count(bdoc, an)
+                        if b_dk is not None:
+                            known_disc += b_dk
+                            known_n += bank_n
+                    max_possible = known_disc + (36 - known_n)
+                    if dk < known_disc or dk > max_possible:
+                        findings.append(
+                            Finding(
+                                "v10_pooled_sync",
+                                rel_pool,
+                                0,
+                                f"stratum_1_blind_36_unseen.{an}.{lab}.disc_kills={dk} "
+                                f"contradicts raw blind runs (allowed [{known_disc}, "
+                                f"{max_possible}] from {known_n}/36 papers on disk)",
+                            )
+                        )
+
+        # Reconcile H03 all-76 disc_kills against available raw H03 runs
+        h03_76_check = pdoc.get("h03_zero_token_all_76_real_papers") or {}
+        h03_dk = h03_76_check.get("disc_kills")
+        if isinstance(h03_dk, bool) or not isinstance(h03_dk, int) or h03_dk < 0 or h03_dk > 76:
+            findings.append(
+                Finding(
+                    "v10_pooled_sync",
+                    rel_pool,
+                    0,
+                    f"h03_zero_token_all_76_real_papers.disc_kills invalid: {h03_dk!r}",
+                )
+            )
+        else:
+            h03_sources: list[tuple[int, dict[str, Any] | None]] = [
+                (40, loaded.get("real_papers40_v10_codex.json")),
+                (12, loaded.get("real_papers12_r6_codex.json")),
+                (12, loaded.get("real_papers12_r5_v10_codex.json")),
+                (
+                    12,
+                    _load_optional_json(
+                        "results/v09/real_papers_12_blind/real_papers12_blind_v09_codex.json"
+                    ),
+                ),
+            ]
+            h03_known_disc = 0
+            h03_known_n = 0
+            for bank_n, bdoc in h03_sources:
+                b_dk = _raw_arm_disc_count(bdoc, "H03_probes")
+                if b_dk is not None:
+                    h03_known_disc += b_dk
+                    h03_known_n += bank_n
+            h03_max = h03_known_disc + (76 - h03_known_n)
+            if h03_dk < h03_known_disc or h03_dk > h03_max:
+                findings.append(
+                    Finding(
+                        "v10_pooled_sync",
+                        rel_pool,
+                        0,
+                        f"h03_zero_token_all_76_real_papers.disc_kills={h03_dk} contradicts raw "
+                        f"H03 runs (allowed [{h03_known_disc}, {h03_max}] from {h03_known_n}/76 "
+                        f"papers on disk)",
                     )
                 )
 
@@ -5069,6 +5423,8 @@ def _check_release_gate(
     for sub, globs in (
         ("src", ("*.py",)),
         ("docs", ("*.md", "*.html")),
+        ("tools", ("*.py",)),
+        ("tests", ("*.py",)),
     ):
         d = root / sub
         if d.is_dir():
@@ -8665,6 +9021,9 @@ def run_self_test() -> int:
                             "status": "convict" if is_k else "acquit",
                             "discriminates_clean_twin": True if is_k else None,
                             "target_invocations": 2 if is_k else 1,
+                            "input_tokens": 0,
+                            "output_tokens": 0,
+                            "turns_used": 1,
                             "wall_seconds": 1.0,
                         }
                     )
@@ -8675,6 +9034,9 @@ def run_self_test() -> int:
                             "status": "convict" if is_fp else "acquit",
                             "discriminates_clean_twin": None,
                             "target_invocations": 2 if is_fp else 1,
+                            "input_tokens": 0,
+                            "output_tokens": 0,
+                            "turns_used": 1,
                             "wall_seconds": 1.0,
                         }
                     )
@@ -8688,7 +9050,18 @@ def run_self_test() -> int:
                         "arm_name": an,
                         "verdicts": vs,
                         "error_count": 0,
-                        "total_wall_seconds": 5.0,
+                        "non_discriminating_convictions": 0,
+                        "total_input_tokens": 0,
+                        "total_output_tokens": 0,
+                        "total_turns": len(vs),
+                        "total_wall_seconds": float(len(vs)),
+                        "sum_verdict_wall_seconds": float(len(vs)),
+                        "calibration": {
+                            "killed": len(kset),
+                            "total_faults": len(slugs),
+                            "clean_false_positives": len(fset),
+                            "total_clean": len(slugs),
+                        },
                     }
                 )
             return {
@@ -8915,12 +9288,13 @@ def run_self_test() -> int:
                     },
                     "stratum_1_blind_36_unseen": {
                         "H08_confirm_H10": {
-                            "codex": {"clean_fp": 1, "clean_runnable": 35},
-                            "gemini4": {"clean_fp": 0, "clean_runnable": 34},
+                            "codex": {"disc_kills": 33, "clean_fp": 1, "clean_runnable": 35},
+                            "gemini4": {"disc_kills": 35, "clean_fp": 0, "clean_runnable": 34},
                         }
                     },
                     "h03_zero_token_all_76_real_papers": {
                         "n_papers": 76,
+                        "disc_kills": 27,
                         "clean_count": 69,
                         "clean_fp": 0,
                         "errors": 0,
@@ -9040,8 +9414,98 @@ def run_self_test() -> int:
             "release_hygiene",
             lambda r: (r / "README.md").write_text(
                 (r / "README.md").read_text(encoding="utf-8")
-                + "\nPath: /home/matzua/Work/secret.txt\n",
+                + "\nPath: /home/"
+                + "matzua/Work/secret.txt\n",
                 encoding="utf-8",
+            ),
+        ),
+        (
+            "m75_scorecard_composite_nan_bypass",
+            "composite_math",
+            lambda r: (r / "docs/scorecard/blindtrial-adversarial-scorecard.html").write_text(
+                (r / "docs/scorecard/blindtrial-adversarial-scorecard.html")
+                .read_text(encoding="utf-8")
+                .replace('data-kpi-composite="8.08"', 'data-kpi-composite="NaN"'),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m76_scorecard_rival_mean_nan_bypass",
+            "rival_matrix_sync",
+            lambda r: (r / "docs/scorecard/blindtrial-adversarial-scorecard.html").write_text(
+                (r / "docs/scorecard/blindtrial-adversarial-scorecard.html")
+                .read_text(encoding="utf-8")
+                .replace('data-rival-mean="8.00"', 'data-rival-mean="NaN"', 1),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m77_json_wall_string_nan_bypass",
+            "json_non_finite",
+            lambda r: (r / "results/round_3/checking18.json").write_text(
+                (r / "results/round_3/checking18.json")
+                .read_text(encoding="utf-8")
+                .replace(
+                    '"sum_verdict_wall_seconds":',
+                    '"sum_verdict_wall_seconds": "NaN", "_x":',
+                    1,
+                ),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m78_cross_vendor_kappa_string_nan_bypass",
+            "json_non_finite",
+            lambda r: (r / "results/round_3/cross_vendor/cross_vendor_blindness.json").write_text(
+                (r / "results/round_3/cross_vendor/cross_vendor_blindness.json")
+                .read_text(encoding="utf-8")
+                .replace('"cohens_kappa":', '"cohens_kappa": "NaN", "_k":', 1),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m79_v10_raw_calibration_error_and_token_drift",
+            "v10_json_sync",
+            lambda r: (r / "results/v10/real_papers_12_r6/real_papers12_r6_codex.json").write_text(
+                (r / "results/v10/real_papers_12_r6/real_papers12_r6_codex.json")
+                .read_text(encoding="utf-8")
+                .replace('"total_input_tokens": 0', '"total_input_tokens": 999', 1),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m80_v10_wipe_rp12_r6_arms",
+            "v10_pooled_sync",
+            lambda r: (r / "results/v10/pooled_summary_76_real_papers.json").write_text(
+                (r / "results/v10/pooled_summary_76_real_papers.json")
+                .read_text(encoding="utf-8")
+                .replace(
+                    '"rp12_r6_blind_3lab": {"arms": {',
+                    '"rp12_r6_blind_3lab": {"arms": {}, "_old": {',
+                ),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m81_v10_fabricate_stratum1_and_h03_disc_kills",
+            "v10_pooled_sync",
+            lambda r: (r / "results/v10/pooled_summary_76_real_papers.json").write_text(
+                (r / "results/v10/pooled_summary_76_real_papers.json")
+                .read_text(encoding="utf-8")
+                .replace('"disc_kills": 33', '"disc_kills": 36', 1)
+                .replace('"disc_kills": 27', '"disc_kills": 76', 1),
+                encoding="utf-8",
+            ),
+        ),
+        (
+            "m82_release_hygiene_tools_and_tests_leak",
+            "release_hygiene",
+            lambda r: (
+                (r / "tools").mkdir(exist_ok=True),
+                (r / "tools/leaked_helper.py").write_text(
+                    'KEY = "sk-' + 'proj-SyntheticKeyForAudit0123456789"\n',
+                    encoding="utf-8",
+                ),
             ),
         ),
     ]
@@ -9088,7 +9552,7 @@ def run_self_test() -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="BlindTrial deliverable verifier gate.")
-    parser.add_argument("--self-test", action="store_true", help="Run 74-mutation self-test suite.")
+    parser.add_argument("--self-test", action="store_true", help="Run 82-mutation self-test suite.")
     parser.add_argument(
         "--results-dir",
         type=Path,

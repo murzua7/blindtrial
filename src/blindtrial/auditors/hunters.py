@@ -857,12 +857,30 @@ def _run_hunter_loop(
             continue
 
         try:
-            fc = FailureClass(str(obj.get("failure_class", "")).strip())
+            raw_fc = obj.get("failure_class")
+            if not isinstance(raw_fc, str):
+                raise ValueError("Witness 'failure_class' must be a string")
+            fc = FailureClass(raw_fc.strip())
+            raw_code = obj.get("code")
+            if not isinstance(raw_code, str) or not raw_code.strip():
+                raise ValueError("Witness 'code' must be a non-empty string")
+            raw_name = obj.get("name")
+            w_name = (
+                raw_name.strip()
+                if isinstance(raw_name, str) and raw_name.strip()
+                else f"turn_{turn}_witness"
+            )
+            raw_desc = obj.get("description")
+            w_desc = (
+                raw_desc.strip()
+                if isinstance(raw_desc, str) and raw_desc.strip()
+                else "Hunter-generated witness"
+            )
             witness = WitnessScript(
-                name=str(obj.get("name", f"turn_{turn}_witness")),
+                name=w_name,
                 failure_class=fc,
-                description=str(obj.get("description", "Hunter-generated witness")),
-                code=str(obj.get("code", "")),
+                description=w_desc,
+                code=raw_code,
             )
         except ValueError as exc:
             error_turns += 1
@@ -1389,12 +1407,30 @@ def confirm_blackbox_conviction(
 
         if action == "witness":
             try:
-                fc = FailureClass(str(obj.get("failure_class", "")).strip())
+                raw_fc = obj.get("failure_class")
+                if not isinstance(raw_fc, str):
+                    raise ValueError("Replacement witness 'failure_class' must be a string")
+                fc = FailureClass(raw_fc.strip())
+                raw_code = obj.get("code")
+                if not isinstance(raw_code, str) or not raw_code.strip():
+                    raise ValueError("Replacement witness 'code' must be a non-empty string")
+                raw_name = obj.get("name")
+                w_name = (
+                    raw_name.strip()
+                    if isinstance(raw_name, str) and raw_name.strip()
+                    else f"confirm_turn_{c_turn}_witness"
+                )
+                raw_desc = obj.get("description")
+                w_desc = (
+                    raw_desc.strip()
+                    if isinstance(raw_desc, str) and raw_desc.strip()
+                    else "Confirmed replacement witness"
+                )
                 w2 = WitnessScript(
-                    name=str(obj.get("name", f"confirm_turn_{c_turn}_witness")),
+                    name=w_name,
                     failure_class=fc,
-                    description=str(obj.get("description", "Confirmed replacement witness")),
-                    code=str(obj.get("code", "")),
+                    description=w_desc,
+                    code=raw_code,
                 )
             except ValueError as exc:
                 msg = f"Confirm turn {c_turn}: invalid replacement witness ({exc})."

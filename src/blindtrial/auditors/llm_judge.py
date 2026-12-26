@@ -37,12 +37,13 @@ def run_llm_judge(
     contract: ExperimentContract,
     client: ModelClient,
     *,
+    script_relpath: str = "run.py",
     data_relpath: str = "data.csv",
 ) -> AuditorOutcome:
     """Run static LLM-as-a-judge review on target source code with zero container execution."""
     t0 = time.monotonic()
     data_preview = (repo_dir / data_relpath).read_text(encoding="utf-8").splitlines()[:4]
-    sources = _collect_source_bundle(repo_dir)
+    sources = _collect_source_bundle(repo_dir, script_relpath=script_relpath)
     meta = {
         "contract_name": contract.name,
         "domain": contract.domain.value,
@@ -52,6 +53,7 @@ def run_llm_judge(
         "is_scale_invariant": contract.is_scale_invariant,
         "leakage_tolerance": contract.leakage_tolerance,
         "numeric_tolerance": contract.numeric_tolerance,
+        "seed_stability_tolerance": contract.seed_stability_tolerance,
         "disambiguated_rules": list(contract.disambiguated_rules),
         "data_preview_lines": data_preview,
     }

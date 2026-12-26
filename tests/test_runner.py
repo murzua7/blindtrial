@@ -413,7 +413,7 @@ def test_cross_vendor_blindness_uses_pair_name_on_shared_repo_basenames_and_spli
     assert out["total_faults"] == 4
     assert out["joint_kills"] == 1
     assert out["union_kills"] == 3
-    assert out["only_vendor_a"] == ["p2"]
+    assert out["only_vendor_a"] == []
     assert out["only_vendor_b"] == ["p3"]
     assert out["vendor_b_error_faults"] == ["p2"]
     assert out["shared_misses"] == ["p4"]

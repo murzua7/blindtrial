@@ -405,7 +405,12 @@ def _parse_codex_jsonl(raw: str) -> tuple[str, int, int]:
                         f"(event={ev_type}) during zero-tool completion"
                     )
                 if ev_type == "item.completed" and item_type == "agent_message":
-                    last_message = str(item.get("text", ""))
+                    raw_text = item.get("text")
+                    if not isinstance(raw_text, str):
+                        raise RuntimeError(
+                            "Headless codex agent_message contained non-string text"
+                        )
+                    last_message = raw_text
         elif ev_type == "turn.completed":
             turn_count += 1
             if turn_count > 1:
@@ -416,6 +421,10 @@ def _parse_codex_jsonl(raw: str) -> tuple[str, int, int]:
             if isinstance(usage, dict):
                 in_tok += int(usage.get("input_tokens") or 0)
                 out_tok += int(usage.get("output_tokens") or 0)
+    if turn_count != 1:
+        raise RuntimeError(
+            f"Headless codex JSONL stream required exactly 1 turn.completed event, got {turn_count}"
+        )
     if not last_message.strip():
         raise RuntimeError("Headless codex emitted no agent_message in JSONL stream")
     return last_message, in_tok, out_tok
@@ -431,17 +440,24 @@ def _parse_claude_json(raw: str) -> tuple[str, int, int]:
         raise RuntimeError("Unexpected non-object JSON response from headless claude")
     if parsed.get("is_error"):
         raise RuntimeError(f"Headless claude reported error: {str(parsed.get('result', ''))[:240]}")
-    num_turns = int(parsed.get("num_turns") or 1)
-    if num_turns > 1:
-        raise RuntimeError(f"Headless claude ran {num_turns} turns during zero-tool completion")
+    subtype = parsed.get("subtype")
+    if subtype is not None:
+        if not isinstance(subtype, str) or subtype.strip().lower() not in {"", "success"}:
+            raise RuntimeError(f"Headless claude reported error subtype {subtype!r}")
     denials = parsed.get("permission_denials")
     if isinstance(denials, list) and denials:
         raise RuntimeError(
             f"Headless claude attempted forbidden tool calls ({len(denials)} denials)"
         )
-    text = str(parsed.get("result", ""))
-    if not text.strip():
-        raise RuntimeError("Headless claude returned empty result")
+    raw_turns = parsed.get("num_turns")
+    if isinstance(raw_turns, bool) or not isinstance(raw_turns, int) or raw_turns != 1:
+        raise RuntimeError(
+            f"Headless claude required num_turns==1 during zero-tool completion, got {raw_turns!r}"
+        )
+    raw_text = parsed.get("result")
+    if not isinstance(raw_text, str) or not raw_text.strip():
+        raise RuntimeError("Headless claude returned empty or non-string result")
+    text = raw_text
     usage = parsed.get("usage")
     usage_d = usage if isinstance(usage, dict) else {}
     in_tok = (
@@ -469,11 +485,34 @@ def _parse_gemini_cli_json(raw: str) -> tuple[str, int, int]:
     in_tok = 0
     out_tok = 0
     tools_stats = stats.get("tools")
-    if isinstance(tools_stats, dict) and int(tools_stats.get("totalCalls") or 0) > 0:
+    if not isinstance(tools_stats, dict):
         raise RuntimeError(
-            f"Headless gemini executed {tools_stats['totalCalls']} tool calls during "
-            "zero-tool completion"
+            "Headless gemini stats missing required 'tools' object for zero-tool audit"
         )
+    raw_calls = tools_stats.get("totalCalls")
+    if isinstance(raw_calls, bool) or not isinstance(raw_calls, int):
+        raise RuntimeError(
+            f"Headless gemini stats.tools missing integer 'totalCalls' (got {raw_calls!r})"
+        )
+    if raw_calls != 0:
+        raise RuntimeError(
+            f"Headless gemini executed {raw_calls} tool calls during zero-tool completion"
+        )
+    for counter_key in ("totalSuccess", "totalFail", "totalErrors", "totalRejected"):
+        c_val = tools_stats.get(counter_key)
+        if c_val is not None:
+            if isinstance(c_val, bool) or not isinstance(c_val, int) or c_val != 0:
+                raise RuntimeError(
+                    f"Headless gemini executed tool calls ({counter_key}={c_val!r}) "
+                    "during zero-tool completion"
+                )
+    by_name = tools_stats.get("byName")
+    if by_name is not None:
+        if not isinstance(by_name, dict) or len(by_name) > 0:
+            raise RuntimeError(
+                f"Headless gemini recorded non-empty stats.tools.byName ({by_name!r}) "
+                "during zero-tool completion"
+            )
     models = stats.get("models")
     if isinstance(models, dict):
         for model_info in models.values():
@@ -487,10 +526,10 @@ def _parse_gemini_cli_json(raw: str) -> tuple[str, int, int]:
     if in_tok == 0 and out_tok == 0 and isinstance(usage, dict):
         in_tok = int(usage.get("input_tokens") or 0)
         out_tok = int(usage.get("output_tokens") or 0)
-    text = str(parsed.get("response", parsed.get("result", "")))
-    if not text.strip():
-        raise RuntimeError("Headless gemini returned empty response")
-    return text, in_tok, out_tok
+    raw_text = parsed.get("response") if "response" in parsed else parsed.get("result")
+    if not isinstance(raw_text, str) or not raw_text.strip():
+        raise RuntimeError("Headless gemini returned empty or non-string response")
+    return raw_text, in_tok, out_tok
 
 
 def _parse_agy_stream_json(raw: str) -> tuple[str, int, int]:
@@ -541,10 +580,10 @@ def _parse_agy_stream_json(raw: str) -> tuple[str, int, int]:
         raise RuntimeError("Headless agy result missing required 'usage' object")
     in_tok = int(usage.get("input_tokens") or 0)
     out_tok = int(usage.get("output_tokens") or 0)
-    text = str(result_obj.get("response", ""))
-    if not text.strip():
-        raise RuntimeError("Headless agy returned empty response")
-    return text, in_tok, out_tok
+    raw_text = result_obj.get("response")
+    if not isinstance(raw_text, str) or not raw_text.strip():
+        raise RuntimeError("Headless agy returned empty or non-string response")
+    return raw_text, in_tok, out_tok
 
 
 def _scrubbed_cli_env(tool: str) -> dict[str, str]:

@@ -217,18 +217,21 @@ def run_differential_auditor(
         docker_image=docker_image,
         require_digest_pin=require_digest_pin,
     )
-    if prompt_version == "v1.0":
-        sys_prompt = _DIFFERENTIAL_SYSTEM_PROMPT_V10
-    elif prompt_version == "v0.9":
-        sys_prompt = _DIFFERENTIAL_SYSTEM_PROMPT_V09
-    elif prompt_version == "v0.8":
-        sys_prompt = _DIFFERENTIAL_SYSTEM_PROMPT_V08
-    elif prompt_version == "v0.5":
-        sys_prompt = _DIFFERENTIAL_SYSTEM_PROMPT_V05
-    elif prompt_version == "v0.4":
-        sys_prompt = _DIFFERENTIAL_SYSTEM_PROMPT_V04
-    else:
-        sys_prompt = _DIFFERENTIAL_SYSTEM_PROMPT
+    prompt_map = {
+        "v0.2": _DIFFERENTIAL_SYSTEM_PROMPT,
+        "v0.3": _DIFFERENTIAL_SYSTEM_PROMPT,
+        "v0.4": _DIFFERENTIAL_SYSTEM_PROMPT_V04,
+        "v0.5": _DIFFERENTIAL_SYSTEM_PROMPT_V05,
+        "v0.8": _DIFFERENTIAL_SYSTEM_PROMPT_V08,
+        "v0.9": _DIFFERENTIAL_SYSTEM_PROMPT_V09,
+        "v1.0": _DIFFERENTIAL_SYSTEM_PROMPT_V10,
+    }
+    if prompt_version not in prompt_map:
+        raise ValueError(
+            f"Unsupported differential prompt_version={prompt_version!r}; "
+            f"expected one of {sorted(prompt_map)}"
+        )
+    sys_prompt = prompt_map[prompt_version]
     initial = (
         "TARGET BLACK-BOX CONTRACT (source code intentionally withheld for H02):\n"
         f"{card}\n\n"
