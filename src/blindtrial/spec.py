@@ -177,6 +177,7 @@ class ExperimentContract:
             raise ValueError(
                 "future_tail_fraction must be a finite number strictly between 0 and 1"
             )
+        bound_intervals: dict[str, tuple[float | None, float | None]] = {}
         for m_name, lo, hi in self.metric_bounds:
             if not m_name.strip():
                 raise ValueError("metric_bounds metric name must be non-empty")
@@ -188,6 +189,15 @@ class ExperimentContract:
                 raise ValueError(f"metric_bounds[{m_name!r}] upper bound must be finite")
             if lo is not None and hi is not None and lo > hi:
                 raise ValueError(f"metric_bounds[{m_name!r}] lower bound > upper bound")
+            prev_lo, prev_hi = bound_intervals.get(m_name, (None, None))
+            eff_lo = lo if prev_lo is None else (prev_lo if lo is None else max(prev_lo, lo))
+            eff_hi = hi if prev_hi is None else (prev_hi if hi is None else min(prev_hi, hi))
+            if eff_lo is not None and eff_hi is not None and eff_lo > eff_hi:
+                raise ValueError(
+                    f"metric_bounds[{m_name!r}] has contradictory intervals with empty "
+                    f"intersection (effective min {eff_lo} > effective max {eff_hi})"
+                )
+            bound_intervals[m_name] = (eff_lo, eff_hi)
 
     def content_hash(self) -> str:
         payload = json.dumps(asdict(self), sort_keys=True, separators=(",", ":"), allow_nan=False)

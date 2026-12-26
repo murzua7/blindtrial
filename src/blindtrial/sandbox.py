@@ -23,6 +23,7 @@ import hashlib
 import json
 import math
 import os
+import posixpath
 import re
 import secrets
 import shutil
@@ -222,6 +223,16 @@ def _merge_extra_env(
     return merged
 
 
+def _validate_container_mount_dst(dst: str) -> str:
+    """Canonicalize container mount destination and forbid mounting over system roots."""
+    if not isinstance(dst, str) or not dst.startswith("/"):
+        raise ValueError(f"Unsafe container mount destination: {dst!r}")
+    norm = "/" + posixpath.normpath(dst).lstrip("/")
+    if norm in _BWRAP_FORBIDDEN_RO_ROOTS:
+        raise ValueError(f"Unsafe container mount destination: {dst!r}")
+    return norm
+
+
 def _build_extra_bwrap_mounts(
     extra_ro_binds: Sequence[Path],
     extra_rw_binds: Sequence[tuple[Path, str]],
@@ -240,9 +251,8 @@ def _build_extra_bwrap_mounts(
         resolved = host_dir.resolve()
         if not _is_safe_rw_cache_dir(resolved):
             raise ValueError(f"Unsafe or missing extra_rw_bind directory: {host_dir}")
-        if not container_dst.startswith("/") or container_dst in _BWRAP_FORBIDDEN_RO_ROOTS:
-            raise ValueError(f"Unsafe container mount destination: {container_dst!r}")
-        args.extend(["--bind", str(resolved), container_dst])
+        norm_dst = _validate_container_mount_dst(container_dst)
+        args.extend(["--bind", str(resolved), norm_dst])
     return args
 
 
@@ -409,18 +419,78 @@ def _copy_repo_clean(src: Path, dst: Path) -> None:
     shutil.copytree(src, dst, ignore=ignore)
 
 
+_OPAQUE_SOURCE_SUFFIXES: frozenset[str] = frozenset(
+    {
+        ".py",
+        ".pyc",
+        ".pyo",
+        ".pyw",
+        ".pyi",
+        ".pyx",
+        ".pxd",
+        ".r",
+        ".rmd",
+        ".jl",
+        ".ipynb",
+        ".sh",
+        ".bash",
+        ".zsh",
+        ".c",
+        ".cc",
+        ".cpp",
+        ".cxx",
+        ".h",
+        ".hpp",
+        ".cu",
+        ".cuh",
+        ".f",
+        ".f90",
+        ".f95",
+        ".rs",
+        ".go",
+        ".java",
+        ".js",
+        ".ts",
+        ".mjs",
+        ".cjs",
+        ".m",
+        ".stan",
+        ".lua",
+        ".pl",
+        ".rb",
+    }
+)
+
+
 def _copy_opaque_data_only(src: Path, dst: Path) -> None:
-    """Copy strictly non-Python data files into the witness-visible target directory."""
+    """Copy strictly non-source data files into the witness-visible target directory."""
     ignore_dirs = {"__pycache__", ".git", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
     dst.mkdir(parents=True, exist_ok=True)
     for item in sorted(src.rglob("*")):
         rel = item.relative_to(src)
         if any(part in ignore_dirs for part in rel.parts):
             continue
-        if item.is_file() and item.suffix.lower() not in {".py", ".pyc", ".pyo"}:
+        if item.is_file() and item.suffix.lower() not in _OPAQUE_SOURCE_SUFFIXES:
             out_p = dst / rel
             out_p.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(item, out_p)
+
+
+_FORBIDDEN_BROKER_EXACT_FLAGS: frozenset[str] = frozenset(
+    {"-h", "--help", "-V", "--version", "--data", "--out", "--seed"}
+)
+_FORBIDDEN_BROKER_PREFIXES: tuple[str, ...] = ("--data=", "--out=", "--seed=")
+
+
+def _validate_broker_extra_args(extra_args: Sequence[str]) -> str | None:
+    """Reject CLI flags that short-circuit target execution or override broker-owned arguments."""
+    for tok in extra_args:
+        if tok in _FORBIDDEN_BROKER_EXACT_FLAGS or tok.startswith(_FORBIDDEN_BROKER_PREFIXES):
+            return (
+                f"Opaque broker rejected forbidden CLI argument {tok!r} "
+                "(cannot override --data/--out/--seed or invoke --help/--version)"
+            )
+    return None
 
 
 def _install_opaque_proxy_stub(opaque_repo: Path, target_script_relpath: str) -> None:
@@ -772,13 +842,28 @@ class _OpaqueTargetBroker:
             seed_val = str(req.get("seed", "0"))
             raw_extra = req.get("extra", [])
             extra_args = [str(x) for x in raw_extra] if isinstance(raw_extra, list) else []
+            arg_err = _validate_broker_extra_args(extra_args)
+            if arg_err is not None:
+                _send_framed_json(
+                    conn,
+                    {"returncode": 2, "stdout": "", "stderr": arg_err, "out_b64": None},
+                )
+                return
             resp = self._run_target_once(data_bytes, seed_val, extra_args)
-            if int(resp.get("returncode", 1)) == 0:
+            out_b64 = resp.get("out_b64")
+            has_valid_out = isinstance(out_b64, str) and len(out_b64) > 0
+            if int(resp.get("returncode", 1)) == 0 and has_valid_out:
                 with self._lock:
                     self.invocations += 1
                     if data_bytes is not None:
                         h = hashlib.sha256(data_bytes).hexdigest()
-                        self.input_hashes.add(f"{h}:{seed_val}")
+                        if extra_args:
+                            extra_h = hashlib.sha256(
+                                json.dumps(extra_args).encode("utf-8")
+                            ).hexdigest()
+                            self.input_hashes.add(f"{h}:{seed_val}:{extra_h}")
+                        else:
+                            self.input_hashes.add(f"{h}:{seed_val}")
             _send_framed_json(conn, resp)
 
     def _serve(self) -> None:
@@ -808,7 +893,7 @@ def _install_receipt_wrapper(
     receipt_log_container_path: str,
     real_script_container_path: str,
 ) -> bool:
-    """Wrap staged target entry script to record genuine executions and input CSV SHA-256."""
+    """Wrap staged target entry script to record genuine executions and input hashes."""
     entry = staged_repo / target_script_relpath
     if not entry.is_file():
         return False
@@ -816,23 +901,93 @@ def _install_receipt_wrapper(
     real_copy = real_dir / "entry_script.py"
     real_copy.write_bytes(entry.read_bytes())
     wrapper_code = (
-        "import hashlib, json, runpy, sys\n"
+        "import hashlib, json, sys\n"
         "from pathlib import Path\n"
-        "_HERE = str(Path(__file__).resolve().parent)\n"
+        "_ORIG_FILE = str(Path(__file__).resolve())\n"
+        "_HERE = str(Path(_ORIG_FILE).parent)\n"
         "if _HERE not in sys.path:\n"
         "    sys.path.insert(0, _HERE)\n"
         "_data_hash = 'none'\n"
+        "_out_path = None\n"
         "_seed_val = '0'\n"
-        "for _i, _arg in enumerate(sys.argv[1:]):\n"
-        "    if _arg == '--data' and _i + 2 < len(sys.argv):\n"
-        "        _dp = Path(sys.argv[_i + 2])\n"
+        "_mode_val = ''\n"
+        "_cfg_hash = ''\n"
+        "_argv = sys.argv[1:]\n"
+        "_idx = 0\n"
+        "while _idx < len(_argv):\n"
+        "    _arg = _argv[_idx]\n"
+        "    if _arg == '--data' and _idx + 1 < len(_argv):\n"
+        "        _dp = Path(_argv[_idx + 1])\n"
         "        if _dp.is_file():\n"
         "            _data_hash = hashlib.sha256(_dp.read_bytes()).hexdigest()\n"
-        "    elif _arg == '--seed' and _i + 2 < len(sys.argv):\n"
-        "        _seed_val = str(sys.argv[_i + 2])\n"
-        f"with open({receipt_log_container_path!r}, 'a', encoding='utf-8') as _rf:\n"
-        "    _rf.write(json.dumps({'data_sha256': f'{_data_hash}:{_seed_val}'}) + '\\n')\n"
-        f"runpy.run_path({real_script_container_path!r}, run_name='__main__')\n"
+        "        _idx += 2\n"
+        "    elif _arg.startswith('--data='):\n"
+        "        _dp = Path(_arg.split('=', 1)[1])\n"
+        "        if _dp.is_file():\n"
+        "            _data_hash = hashlib.sha256(_dp.read_bytes()).hexdigest()\n"
+        "        _idx += 1\n"
+        "    elif _arg == '--out' and _idx + 1 < len(_argv):\n"
+        "        _out_path = _argv[_idx + 1]\n"
+        "        _idx += 2\n"
+        "    elif _arg.startswith('--out='):\n"
+        "        _out_path = _arg.split('=', 1)[1]\n"
+        "        _idx += 1\n"
+        "    elif _arg == '--seed' and _idx + 1 < len(_argv):\n"
+        "        _seed_val = str(_argv[_idx + 1])\n"
+        "        _idx += 2\n"
+        "    elif _arg.startswith('--seed='):\n"
+        "        _seed_val = _arg.split('=', 1)[1]\n"
+        "        _idx += 1\n"
+        "    elif _arg == '--mode' and _idx + 1 < len(_argv):\n"
+        "        _mode_val = str(_argv[_idx + 1])\n"
+        "        _idx += 2\n"
+        "    elif _arg.startswith('--mode='):\n"
+        "        _mode_val = _arg.split('=', 1)[1]\n"
+        "        _idx += 1\n"
+        "    elif _arg == '--config' and _idx + 1 < len(_argv):\n"
+        "        _cp = Path(_argv[_idx + 1])\n"
+        "        if _cp.is_file():\n"
+        "            _cfg_hash = hashlib.sha256(_cp.read_bytes()).hexdigest()\n"
+        "        _idx += 2\n"
+        "    elif _arg.startswith('--config='):\n"
+        "        _cp = Path(_arg.split('=', 1)[1])\n"
+        "        if _cp.is_file():\n"
+        "            _cfg_hash = hashlib.sha256(_cp.read_bytes()).hexdigest()\n"
+        "        _idx += 1\n"
+        "    else:\n"
+        "        _idx += 1\n"
+        f"_src = Path({real_script_container_path!r}).read_text(encoding='utf-8')\n"
+        "_ns = {\n"
+        "    '__name__': '__main__',\n"
+        "    '__file__': _ORIG_FILE,\n"
+        "    '__package__': None,\n"
+        "    '__cached__': None,\n"
+        "    '__builtins__': __builtins__,\n"
+        "}\n"
+        "_exit_exc = None\n"
+        "_rc_ok = False\n"
+        "try:\n"
+        "    exec(compile(_src, _ORIG_FILE, 'exec'), _ns, _ns)\n"
+        "    _rc_ok = True\n"
+        "except SystemExit as _se:\n"
+        "    _exit_exc = _se\n"
+        "    _rc_ok = _se.code in (None, 0)\n"
+        "if _rc_ok:\n"
+        "    _out_ok = True\n"
+        "    if _out_path is not None:\n"
+        "        _op = Path(_out_path)\n"
+        "        _out_ok = _op.is_file() and _op.stat().st_size > 0\n"
+        "    if _out_ok:\n"
+        "        if _data_hash == 'none':\n"
+        "            _key = 'none'\n"
+        "        elif _mode_val or _cfg_hash:\n"
+        "            _key = f'{_data_hash}:{_seed_val}:{_mode_val}:{_cfg_hash}'\n"
+        "        else:\n"
+        "            _key = f'{_data_hash}:{_seed_val}'\n"
+        f"        with open({receipt_log_container_path!r}, 'a', encoding='utf-8') as _rf:\n"
+        "            _rf.write(json.dumps({'data_sha256': _key}) + '\\n')\n"
+        "if _exit_exc is not None:\n"
+        "    raise _exit_exc\n"
     )
     entry.write_text(wrapper_code, encoding="utf-8")
     return True
@@ -858,7 +1013,7 @@ def _read_receipts(receipt_host_path: Path) -> tuple[int, int]:
             raise ValueError(f"Receipt entry at line {lineno} must be a JSON object")
         invocations += 1
         h = str(obj.get("data_sha256", ""))
-        if h and h != "none":
+        if h and h != "none" and not h.startswith("none:"):
             hashes.add(h)
     return invocations, len(hashes)
 
@@ -923,6 +1078,7 @@ def _execute_once(
             broker.start()
 
         try:
+            _build_extra_bwrap_mounts(extra_ro_binds, extra_rw_binds)
             if mode == IsolationMode.SUBPROCESS_CLEAN:
                 if require_target_execution and not use_broker:
                     receipts_host_dir.mkdir(parents=True, exist_ok=True)
@@ -1079,7 +1235,8 @@ def _execute_once(
                     res_rw = p_rw.resolve()
                     if not _is_safe_rw_cache_dir(res_rw):
                         raise ValueError(f"Unsafe or missing extra_rw_bind directory: {p_rw}")
-                    docker_extra.extend(["-v", f"{res_rw}:{dst_rw}:rw"])
+                    norm_rw = _validate_container_mount_dst(dst_rw)
+                    docker_extra.extend(["-v", f"{res_rw}:{norm_rw}:rw"])
                 if extra_env:
                     for ek, ev in extra_env.items():
                         if str(ek) in _PROTECTED_ENV_KEYS:
@@ -1347,10 +1504,19 @@ def run_target_script_isolated(
             env = None
             cwd = None
         else:
+            target_root = str(staged)
+            target_entry = str(staged / script_relpath)
+            bootstrap = (
+                "import runpy, sys; "
+                f"sys.path.insert(0, {target_root!r}); "
+                f"sys.argv = [{target_entry!r}, *sys.argv[1:]]; "
+                f"runpy.run_path({target_entry!r}, run_name='__main__')"
+            )
             cmd = [
                 python_bin,
                 "-I",
-                str(staged / script_relpath),
+                "-c",
+                bootstrap,
                 "--data",
                 str(staged / data_relpath),
                 "--out",
@@ -1432,12 +1598,15 @@ def run_isolated_python_task(
     if require_digest_pin and mode == IsolationMode.DOCKER:
         validate_docker_digest_pin(docker_image)
 
-    mounts = {} if ro_mounts is None else dict(ro_mounts)
-    for dst_mount, src_path in mounts.items():
-        if not dst_mount.startswith("/") or dst_mount in _BWRAP_FORBIDDEN_RO_ROOTS:
-            raise ValueError(f"Unsafe container mount target: {dst_mount!r}")
+    raw_mounts = {} if ro_mounts is None else dict(ro_mounts)
+    mounts: dict[str, Path] = {}
+    for dst_mount, src_path in raw_mounts.items():
+        norm_mount = _validate_container_mount_dst(dst_mount)
         if not src_path.exists():
             raise FileNotFoundError(f"Mount source does not exist: {src_path}")
+        mounts[norm_mount] = src_path
+
+    validated_bwrap_binds = _build_extra_bwrap_mounts(extra_ro_binds, extra_rw_binds)
 
     base_env = {
         "PATH": "/usr/bin:/bin"
@@ -1454,7 +1623,7 @@ def run_isolated_python_task(
 
     if mode == IsolationMode.BWRAP:
         real_py = _bwrap_python_exec(python_bin)
-        extra_binds = _build_extra_bwrap_mounts(extra_ro_binds, extra_rw_binds)
+        extra_binds = list(validated_bwrap_binds)
         for dst_mount, src_path in sorted(mounts.items()):
             extra_binds.extend(["--ro-bind", str(src_path.resolve()), dst_mount])
         cmd = [
@@ -1514,7 +1683,8 @@ def run_isolated_python_task(
             res_rw = p_rw.resolve()
             if not _is_safe_rw_cache_dir(res_rw):
                 raise ValueError(f"Unsafe or missing extra_rw_bind directory: {p_rw}")
-            docker_extra.extend(["-v", f"{res_rw}:{dst_rw}:rw"])
+            norm_rw = _validate_container_mount_dst(dst_rw)
+            docker_extra.extend(["-v", f"{res_rw}:{norm_rw}:rw"])
         for ek, ev in sorted(env_map.items()):
             docker_extra.extend(["-e", f"{ek}={ev}"])
         cmd = [

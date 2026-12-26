@@ -220,14 +220,14 @@ def load_project_config(repo_or_toml: Path) -> ProjectConfig:
     if unknown_proj:
         raise ValueError(f"Unknown key(s) in [project]: {sorted(unknown_proj)}")
 
-    tgt = raw.get("target") or {}
+    tgt = raw["target"] if "target" in raw else {}
     if not isinstance(tgt, dict):
         raise ValueError("[target] must be a TOML table")
     unknown_tgt = set(tgt.keys()) - _ALLOWED_TARGET_KEYS
     if unknown_tgt:
         raise ValueError(f"Unknown key(s) in [target]: {sorted(unknown_tgt)}")
 
-    inv = raw.get("invariants") or {}
+    inv = raw["invariants"] if "invariants" in raw else {}
     if not isinstance(inv, dict):
         raise ValueError("[invariants] must be a TOML table")
     unknown_inv = set(inv.keys()) - _ALLOWED_INVARIANT_KEYS
@@ -355,6 +355,11 @@ def _toml_str_list(vals: tuple[str, ...]) -> str:
     return "[" + ", ".join(_toml_str(v) for v in vals) + "]"
 
 
+def _toml_float(val: float) -> str:
+    """Format an IEEE-754 float with full round-trip precision for TOML."""
+    return repr(float(val))
+
+
 def render_project_config_toml(
     config: ProjectConfig,
     *,
@@ -369,7 +374,10 @@ def render_project_config_toml(
         "# Run `blindtrial doctor .` to check setup and `blindtrial audit .` to run probes.",
     ]
     for note in review_notes:
-        lines.append(f"# NOTE: {note}")
+        note_lines = note.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+        for idx, note_ln in enumerate(note_lines):
+            prefix = "# NOTE: " if idx == 0 else "#       "
+            lines.append(f"{prefix}{note_ln}")
     if observed_metrics:
         preview = ", ".join(f"{k}={v:.6g}" for k, v in sorted(observed_metrics.items())[:8])
         lines.append(f"# Observed baseline metrics: {preview}")
@@ -381,13 +389,13 @@ def render_project_config_toml(
             f"domain = {_toml_str(c.domain.value)}",
             f"primary_metric = {_toml_str(c.primary_metric)}",
             f"methods_summary = {_toml_str(c.methods_summary)}",
-            f"timeout_seconds = {c.timeout_seconds:g}",
-            f"numeric_tolerance = {c.numeric_tolerance:g}",
-            f"leakage_tolerance = {c.leakage_tolerance:g}",
+            f"timeout_seconds = {_toml_float(c.timeout_seconds)}",
+            f"numeric_tolerance = {_toml_float(c.numeric_tolerance)}",
+            f"leakage_tolerance = {_toml_float(c.leakage_tolerance)}",
         ]
     )
     if c.seed_stability_tolerance is not None:
-        lines.append(f"seed_stability_tolerance = {c.seed_stability_tolerance:g}")
+        lines.append(f"seed_stability_tolerance = {_toml_float(c.seed_stability_tolerance)}")
 
     lines.extend(["", "[target]"])
     if t.script is not None:
@@ -417,15 +425,15 @@ def render_project_config_toml(
     if c.prefix_cutoff_row is not None:
         lines.append(f"prefix_cutoff_row = {c.prefix_cutoff_row}")
     if c.future_tail_fraction is not None:
-        lines.append(f"future_tail_fraction = {c.future_tail_fraction:g}")
+        lines.append(f"future_tail_fraction = {_toml_float(c.future_tail_fraction)}")
     if c.metric_bounds:
         lines.append("metric_bounds = [")
         for m_name, lo, hi in c.metric_bounds:
             parts = [f"metric = {_toml_str(m_name)}"]
             if lo is not None:
-                parts.append(f"min = {lo:g}")
+                parts.append(f"min = {_toml_float(lo)}")
             if hi is not None:
-                parts.append(f"max = {hi:g}")
+                parts.append(f"max = {_toml_float(hi)}")
             lines.append("  { " + ", ".join(parts) + " },")
         lines.append("]")
     else:
@@ -544,6 +552,22 @@ def lint_project_config(repo_dir: Path, config: ProjectConfig) -> tuple[LintFind
                 ),
             )
         )
+    else:
+        seen_bounds: dict[str, int] = {}
+        for m_name, _lo, _hi in c.metric_bounds:
+            seen_bounds[m_name] = seen_bounds.get(m_name, 0) + 1
+        for m_name, cnt in sorted(seen_bounds.items()):
+            if cnt > 1:
+                findings.append(
+                    LintFinding(
+                        severity="warning",
+                        code="duplicate_metric_bounds",
+                        message=(
+                            f"metric_bounds declares {cnt} entries for {m_name!r}; "
+                            "consolidate into a single [min, max] interval"
+                        ),
+                    )
+                )
     for idx, rule in enumerate(c.disambiguated_rules):
         if _VAGUE_RULE_RE.search(rule):
             findings.append(
