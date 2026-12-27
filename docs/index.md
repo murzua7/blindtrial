@@ -16,8 +16,8 @@ Scientific software rarely fails by crashing. When a data scaler fits across a h
 
 - **[Adoption Guide](adoption-guide.md):** sixty-second onboarding for Python scripts, Python callables, R, Julia, Docker, and GitHub Actions.
 - **[The BlindTrial Handbook](handbook.md)** ([Download PDF](handbook/blindtrial-handbook.pdf)): standalone six-page guide covering architecture, cross-platform isolation, deterministic and autodiff probes, batch courtrooms, and empirical validation.
-- **[Validated Benchmarks](benchmarks.md):** all `54` publicly named benchmark repositories (`76` academic papers), `6` verified upstream bugs, and the anonymized `400`-repository Wild-400 study.
-- **[Wild-400 Public Report (HTML)](reports/2026-12-27-blindtrial-wild400-public-report.html)** ([PDF](reports/2026-12-27-blindtrial-wild400-public-report.pdf)): large-scale anonymized study confirming `572` silent scientific bugs across `301 / 400` open-source Python repositories (`95.65%` confirmation precision).
+- **[Validated Benchmarks](benchmarks.md):** all `54` publicly named benchmark repositories (`76` academic papers), `6` verified upstream bugs, and the anonymized `500`-repository Wild-500 study.
+- **[Wild-500 Public Report (HTML)](reports/2026-12-27-blindtrial-wild500-public-report.html)** ([PDF](reports/2026-12-27-blindtrial-wild500-public-report.pdf)): large-scale anonymized study confirming `736` silent scientific bugs across `387 / 500` open-source Python repositories (`95.34%` confirmation precision).
 - **[Live GitHub Actions Demo on `mads-jax`](https://github.com/murzua7/mads-jax/actions/workflows/blindtrial.yml):** see `uses: murzua7/blindtrial@v1` auditing a conserving multi-agent simulator and JAX (Google's array computing and automatic-differentiation library) smooth stand-ins on every push.
 
 ## Install and Run in Sixty Seconds

@@ -17,9 +17,9 @@
   <a href="https://murzua7.github.io/blindtrial/"><b>Docs Site</b></a> ·
   <a href="docs/handbook.md"><b>Handbook (PDF)</b></a> ·
   <a href="#sixty-second-quickstart"><b>Quickstart</b></a> ·
-  <a href="docs/benchmarks.md"><b>Benchmarks (54 Repos + Wild-400)</b></a> ·
+  <a href="docs/benchmarks.md"><b>Benchmarks (54 Repos + Wild-500)</b></a> ·
   <a href="https://github.com/murzua7/mads-jax/actions/workflows/blindtrial.yml"><b>Live Demo</b></a> ·
-  <a href="docs/reports/2026-12-27-blindtrial-wild400-public-report.html"><b>Wild-400 Report</b></a>
+  <a href="docs/reports/2026-12-27-blindtrial-wild500-public-report.html"><b>Wild-500 Report</b></a>
 </p>
 
 ---
@@ -128,7 +128,7 @@ Multi-pipeline repositories can declare multiple `[[targets]]` tables inside one
 
 ## Empirical Validation
 
-`blindtrial` is validated on **`76` published academic replication packages (`54` open-licensed repositories)** and an anonymized **`400`-repository empirical audit (`1,813,248` combined GitHub stars)**. See the complete named 54-repository catalog and responsible-disclosure policy in [**docs/benchmarks.md**](docs/benchmarks.md).
+`blindtrial` is validated on **`76` published academic replication packages (`54` open-licensed repositories)** and an anonymized **`500`-repository empirical audit (`1,966,838` combined GitHub stars)**. See the complete named 54-repository catalog and responsible-disclosure policy in [**docs/benchmarks.md**](docs/benchmarks.md).
 
 | Evaluation Study | Scope | Headline Result | Report |
 |---|---|---|---|
@@ -136,9 +136,9 @@ Multi-pipeline repositories can declare multiple `[[targets]]` tables inside one
 | **Unseen two-stage code-blind audit** | `36` strictly unseen papers (`35` clean) | **`35 / 36` (`97.2%`)** cross-vendor catches (`36 / 36` raw); **`0.0%`** clean false positives on Gemini 4, **`2.9%`** on Codex | [Benchmarks](docs/benchmarks.md) |
 | **Static language-model review baseline** | Same `35` unseen clean papers | **`13 / 35` (`37.1%`)** clean false positives on Codex (`50.0%` on zero-tell holdout); Gemini 4 missed an AlphaTensor sign flip caught by containers | [Benchmarks](docs/benchmarks.md) |
 | **Genuine bugs in published code** | Controlled academic corpus | **`6` genuine upstream bugs** in unmodified public repos, including `online-ml/river@40c3190` (`EWMean.update` resets at `0.0`) | [Benchmarks](docs/benchmarks.md) |
-| **Wild-400 public Python audit** | `400` disjoint OSI-licensed repos (`1.81M` stars) | **`572` confirmed silent bugs** (`211` severe, `317` moderate, `44` edge-case) in **`301 / 400` repos (`75.25%`)**, **`95.65%`** confirmation precision; **`37 / 45` (`82.2%`)** flagship repos (`>10k` stars) | [HTML](docs/reports/2026-12-27-blindtrial-wild400-public-report.html) · [PDF](docs/reports/2026-12-27-blindtrial-wild400-public-report.pdf) |
+| **Wild-500 public Python audit** | `500` disjoint OSI-licensed repos (`1.97M` stars) | **`736` confirmed silent bugs** (`302` severe, `381` moderate, `53` edge-case) in **`387 / 500` repos (`77.40%`)**, **`95.34%`** confirmation precision; **`38 / 46` (`82.6%`)** flagship repos (`>10k` stars) | [HTML](docs/reports/2026-12-27-blindtrial-wild500-public-report.html) · [PDF](docs/reports/2026-12-27-blindtrial-wild500-public-report.pdf) |
 
-Wild-400 individual repository names remain anonymized while private maintainer outreach proceeds. The `54` open-licensed controlled benchmark repositories (including `scikit-learn`, `statsmodels`, `TorchMetrics`, `Darts`, `Mesa`, `River`, `Optax`, `QuantEcon`, `AlphaTensor`, `AlphaEvolve`, and `FunSearch`) are listed publicly in [docs/benchmarks.md](docs/benchmarks.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Wild-500 individual repository names remain anonymized while private maintainer outreach proceeds. The `54` open-licensed controlled benchmark repositories (including `scikit-learn`, `statsmodels`, `TorchMetrics`, `Darts`, `Mesa`, `River`, `Optax`, `QuantEcon`, `AlphaTensor`, `AlphaEvolve`, and `FunSearch`) are listed publicly in [docs/benchmarks.md](docs/benchmarks.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Handbook and Documentation
 
@@ -146,8 +146,8 @@ Wild-400 individual repository names remain anonymized while private maintainer 
 - [**Live GitHub Actions Demo (`mads-jax`)**](https://github.com/murzua7/mads-jax/actions/workflows/blindtrial.yml): real public workflow running `uses: murzua7/blindtrial@v1` and JAX `audit-module` on a conserving multi-agent simulator.
 - [**The BlindTrial Handbook (PDF)**](docs/handbook/blindtrial-handbook.pdf) ([overview & LaTeX source](docs/handbook.md)): standalone technical guide covering architecture, contracts, Linux/macOS/Windows isolation, deterministic and autodiff probes, batch courtrooms, cure certificates, and empirical validation.
 - [**Adoption Guide**](docs/adoption-guide.md): onboarding examples for Python, R, Julia, micro-slice environment variables, Docker, and continuous integration.
-- [**Validated Benchmarks & Audited Corpus**](docs/benchmarks.md): full 54-repository public benchmark catalog, Wild-400 summary, and responsible-disclosure policy.
-- [**Wild-400 Public Report**](docs/reports/2026-12-27-blindtrial-wild400-public-report.html) ([PDF](docs/reports/2026-12-27-blindtrial-wild400-public-report.pdf)): large-scale anonymized study of silent scientific bugs across 400 scientific Python repositories.
+- [**Validated Benchmarks & Audited Corpus**](docs/benchmarks.md): full 54-repository public benchmark catalog, Wild-500 summary, and responsible-disclosure policy.
+- [**Wild-500 Public Report**](docs/reports/2026-12-27-blindtrial-wild500-public-report.html) ([PDF](docs/reports/2026-12-27-blindtrial-wild500-public-report.pdf)): large-scale anonymized study of silent scientific bugs across 500 scientific Python repositories.
 
 ## Development
 

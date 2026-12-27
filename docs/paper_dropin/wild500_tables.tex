@@ -1,0 +1,81 @@
+% Auto-generated from outputs/wild500-batch5/wild500_combined_scoreboard.json and Batches 1-5 scoreboards
+% Requires \usepackage{booktabs}
+
+\begin{table}[t]
+\centering
+\caption{Out-of-sample replication across five disjoint 100-repository samples (Wild-500, 500 Open Source Initiative-licensed academic Python repositories, 1,966,838 total GitHub stars, median 1,271 stars, zero overlap). Rates carry exact 95\% Clopper-Pearson confidence intervals.}
+\label{tab:wild500-batches}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Sample & Repos & Stars & Witnesses & Convicts & Confirmed (P0/P1/P2) & Overturned (Prec.) & Repos $\ge$ 1 Bug (95\% CI) & Repos $\ge$ 1 P0 \\
+\midrule
+Sample 1 (\texttt{c70a878}) & 100 & 546,885 & 207 & 158 & 152 (53/85/14) & 6 (96.20\%) & 77/100 (77\%, [67.5, 84.8]\%) & 38/100 \\
+Sample 2 (\texttt{bb09eb0}) & 100 & 487,585 & 167 & 157 & 152 (58/85/9) & 5 (96.82\%) & 81/100 (81\%, [71.9, 88.2]\%) & 40/100 \\
+Sample 3 (\texttt{dfa3691}) & 100 & 467,774 & 148 & 128 & 122 (41/70/11) & 6 (95.31\%) & 68/100 (68\%, [57.9, 77.0]\%) & 32/100 \\
+Sample 4 (\texttt{dfa3691}) & 100 & 311,004 & 162 & 155 & 146 (59/77/10) & 9 (94.19\%) & 75/100 (75\%, [65.3, 83.1]\%) & 45/100 \\
+Sample 5 (\texttt{dfa3691}) & 100 & 153,590 & 181 & 174 & 164 (91/64/9) & 10 (94.25\%) & 86/100 (86\%, [77.6, 92.1]\%) & 62/100 \\
+\midrule
+\textbf{Combined Wild-500} & 500 & 1,966,838 & 865 & 772 & 736 (302/381/53) & 36 (95.34\%) & 387/500 (77.40\%, [73.48, 80.99]\%) & 217/500 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Combined four-domain cold confirmation breakdown across 500 public academic Python repositories (125 repositories per domain). Repository rates are audited-sample lower bounds because 102 of the 113 zero-finding repositories received either zero witnesses or error-only scripts.}
+\label{tab:wild500-domains}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Domain & Repos & Stars & Witnesses & Convicts & Confirmed (P0/P1/P2) & Overturned & Repos $\ge$ 1 Bug (95\% CI) & Repos $\ge$ 1 P0 \\
+\midrule
+Economics, Finance, Statistics, OR, and Time Series & 125 & 349,573 & 223 & 197 & 188 (99/84/5) & 9 & 94/125 (75\%, [66.7, 82.5]\%) & 64/125 \\
+Scientific Computing, Physics, Bio, Chem, and Bayes & 125 & 196,884 & 192 & 166 & 161 (74/74/13) & 5 & 89/125 (71\%, [62.4, 79.0]\%) & 52/125 \\
+AI, Foundation Models, Vision/NLP, and Evaluation & 125 & 835,997 & 227 & 211 & 197 (57/118/22) & 14 & 106/125 (85\%, [77.3, 90.6]\%) & 48/125 \\
+ML, RL, Optimization, Control, and Signal Processing & 125 & 584,384 & 223 & 198 & 190 (72/105/13) & 8 & 98/125 (78\%, [70.2, 85.3]\%) & 53/125 \\
+\midrule
+\textbf{Total} & 500 & 1,966,838 & 865 & 772 & 736 (302/381/53) & 36 & 387/500 (77.40\%, [73.48, 80.99]\%) & 217/500 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{All 736 confirmed silent scientific bugs across Wild-500 stratified by failure class and severity tier.}
+\label{tab:wild500-classes}
+\begin{tabular}{lrrrrr}
+\toprule
+Failure class & Confirmed & P0 (Severe) & P1 (Moderate) & P2 (Edge) & Share \\
+\midrule
+Formula, sign, or lag defect & 327 & 162 & 150 & 15 & 44.4\% \\
+Mathematical identity violation & 235 & 65 & 144 & 26 & 31.9\% \\
+Symmetry or invariance violation & 88 & 33 & 48 & 7 & 12.0\% \\
+Positive-control failure & 60 & 27 & 30 & 3 & 8.2\% \\
+Holdout or temporal leakage & 15 & 11 & 3 & 1 & 2.0\% \\
+Null-model false survival & 11 & 4 & 6 & 1 & 1.5\% \\
+\midrule
+\textbf{Total} & 736 & 302 & 381 & 53 & 100.0\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Prevalence of confirmed silent scientific bugs across GitHub popularity tiers in Wild-500 (500 disjoint repositories, anonymized pending coordinated disclosure).}
+\label{tab:wild500-stars}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrrr}
+\toprule
+Popularity tier & Repos & Combined Stars & Repos $\ge$ 1 Bug (95\% CI) & Repos $\ge$ 1 P0 & Confirmed Bugs (P0) \\
+\midrule
+10,000+ stars & 46 & 1,148,055 & 38/46 (82.6\%, [68.6, 92.2]\%) & 16/46 (34.8\%) & 65 (20) \\
+2,000 to 9,999 stars & 146 & 594,352 & 110/146 (75.3\%, [67.5, 82.1]\%) & 67/146 (45.9\%) & 216 (100) \\
+500 to 1,999 stars & 176 & 192,276 & 138/176 (78.4\%, [71.6, 84.2]\%) & 76/176 (43.2\%) & 266 (101) \\
+Under 500 stars & 132 & 32,155 & 101/132 (76.5\%, [68.3, 83.5]\%) & 58/132 (43.9\%) & 189 (81) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
