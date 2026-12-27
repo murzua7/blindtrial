@@ -24,7 +24,7 @@ _VAGUE_RULE_RE = re.compile(
     re.IGNORECASE,
 )
 
-_ALLOWED_TOP_SECTIONS: frozenset[str] = frozenset({"project", "target", "invariants"})
+_ALLOWED_TOP_SECTIONS: frozenset[str] = frozenset({"project", "target", "targets", "invariants"})
 _ALLOWED_PROJECT_KEYS: frozenset[str] = frozenset(
     {
         "name",
@@ -39,6 +39,7 @@ _ALLOWED_PROJECT_KEYS: frozenset[str] = frozenset(
 )
 _ALLOWED_TARGET_KEYS: frozenset[str] = frozenset(
     {
+        "name",
         "script",
         "command",
         "entrypoint",
@@ -87,6 +88,7 @@ class TargetSpec:
     csv_scale_cols: tuple[str, ...] = ()
     seed: int = 0
     forbidden_globs: tuple[str, ...] = ()
+    name: str = ""
 
     def __post_init__(self) -> None:
         modes_set = sum(
@@ -138,6 +140,12 @@ class ProjectConfig:
     contract: ExperimentContract
     target: TargetSpec
     source_path: Path | None = None
+    extra_targets: tuple[TargetSpec, ...] = ()
+
+    @property
+    def all_targets(self) -> tuple[TargetSpec, ...]:
+        """All configured targets (single `[target]` or multi-target `[[targets]]` suite)."""
+        return (self.target, *self.extra_targets)
 
 
 @dataclass(frozen=True)
@@ -208,6 +216,62 @@ def resolve_config_path(repo_or_toml: Path) -> tuple[Path, Path]:
     raise FileNotFoundError(f"Path does not exist: {repo_or_toml}")
 
 
+def _parse_target_table(tgt: dict[str, Any], *, section: str) -> TargetSpec:
+    unknown_tgt = set(tgt.keys()) - _ALLOWED_TARGET_KEYS
+    if unknown_tgt:
+        raise ValueError(f"Unknown key(s) in [{section}]: {sorted(unknown_tgt)}")
+    has_script = "script" in tgt and tgt["script"] is not None
+    has_cmd = "command" in tgt and tgt["command"] is not None
+    has_ep = "entrypoint" in tgt and tgt["entrypoint"] is not None
+    script_val: str | None = None
+    cmd_val: tuple[str, ...] = ()
+    ep_val: str | None = None
+    if has_script:
+        script_val = _validate_safe_relpath(
+            _expect_str(tgt, "script", section=section), field_name=f"{section}.script"
+        )
+    if has_cmd:
+        raw_cmd = tgt["command"]
+        if not isinstance(raw_cmd, list) or not raw_cmd or not all(
+            isinstance(x, str) for x in raw_cmd
+        ):
+            raise ValueError(f"[{section}].command must be a non-empty list of strings")
+        cmd_val = tuple(raw_cmd)
+    if has_ep:
+        ep_val = _expect_str(tgt, "entrypoint", section=section).strip()
+    if not (has_script or has_cmd or has_ep):
+        script_val = "run.py"
+
+    data_val = _validate_safe_relpath(
+        _expect_str(tgt, "data", section=section, required=False) or "data.csv",
+        field_name=f"{section}.data",
+    )
+    raw_env = tgt.get("env", {})
+    if not isinstance(raw_env, dict):
+        raise ValueError(f"[{section}].env must be a table of string key/value pairs")
+    env_pairs: list[tuple[str, str]] = []
+    for ek, ev in sorted(raw_env.items()):
+        if not isinstance(ev, str):
+            raise ValueError(f"[{section}].env.{ek} must be a string, got {type(ev).__name__}")
+        env_pairs.append((str(ek), ev))
+
+    raw_seed = tgt.get("seed", 0)
+    if isinstance(raw_seed, bool) or not isinstance(raw_seed, int):
+        raise ValueError(f"[{section}].seed must be an integer, got {raw_seed!r}")
+    name_val = _expect_str(tgt, "name", section=section, required=False).strip()
+    return TargetSpec(
+        script=script_val,
+        command=cmd_val,
+        entrypoint=ep_val,
+        data=data_val,
+        env=tuple(env_pairs),
+        csv_scale_cols=_expect_str_tuple(tgt, "csv_scale_cols", section=section),
+        seed=raw_seed,
+        forbidden_globs=_expect_str_tuple(tgt, "forbidden_globs", section=section),
+        name=name_val,
+    )
+
+
 def load_project_config(repo_or_toml: Path) -> ProjectConfig:
     """Load and strictly validate `blindtrial.toml`."""
     _, cfg_path = resolve_config_path(repo_or_toml)
@@ -233,12 +297,8 @@ def load_project_config(repo_or_toml: Path) -> ProjectConfig:
     if unknown_proj:
         raise ValueError(f"Unknown key(s) in [project]: {sorted(unknown_proj)}")
 
-    tgt = raw["target"] if "target" in raw else {}
-    if not isinstance(tgt, dict):
-        raise ValueError("[target] must be a TOML table")
-    unknown_tgt = set(tgt.keys()) - _ALLOWED_TARGET_KEYS
-    if unknown_tgt:
-        raise ValueError(f"Unknown key(s) in [target]: {sorted(unknown_tgt)}")
+    if "target" in raw and "targets" in raw:
+        raise ValueError("Specify either [target] or [[targets]] in blindtrial.toml, not both")
 
     inv = raw["invariants"] if "invariants" in raw else {}
     if not isinstance(inv, dict):
@@ -307,55 +367,35 @@ def load_project_config(repo_or_toml: Path) -> ProjectConfig:
         seed_stability_tolerance=seed_tol,
     )
 
-    has_script = "script" in tgt and tgt["script"] is not None
-    has_cmd = "command" in tgt and tgt["command"] is not None
-    has_ep = "entrypoint" in tgt and tgt["entrypoint"] is not None
-    script_val: str | None = None
-    cmd_val: tuple[str, ...] = ()
-    ep_val: str | None = None
-    if has_script:
-        script_val = _validate_safe_relpath(
-            _expect_str(tgt, "script", section="target"), field_name="target.script"
-        )
-    if has_cmd:
-        raw_cmd = tgt["command"]
-        if not isinstance(raw_cmd, list) or not raw_cmd or not all(
-            isinstance(x, str) for x in raw_cmd
+    if "targets" in raw:
+        raw_targets = raw["targets"]
+        if (
+            not isinstance(raw_targets, list)
+            or not raw_targets
+            or not all(isinstance(item, dict) for item in raw_targets)
         ):
-            raise ValueError("[target].command must be a non-empty list of strings")
-        cmd_val = tuple(raw_cmd)
-    if has_ep:
-        ep_val = _expect_str(tgt, "entrypoint", section="target").strip()
-    if not (has_script or has_cmd or has_ep):
-        script_val = "run.py"
+            raise ValueError("[[targets]] must be a non-empty array of TOML tables")
+        parsed_targets = [
+            _parse_target_table(item, section=f"targets[{idx}]")
+            for idx, item in enumerate(raw_targets)
+        ]
+        seen_names: set[str] = set()
+        for pt in parsed_targets:
+            if pt.name:
+                if pt.name in seen_names:
+                    raise ValueError(f"Duplicate target name {pt.name!r} in [[targets]]")
+                seen_names.add(pt.name)
+        return ProjectConfig(
+            contract=contract,
+            target=parsed_targets[0],
+            source_path=cfg_path,
+            extra_targets=tuple(parsed_targets[1:]),
+        )
 
-    data_val = _validate_safe_relpath(
-        _expect_str(tgt, "data", section="target", required=False) or "data.csv",
-        field_name="target.data",
-    )
-    raw_env = tgt.get("env", {})
-    if not isinstance(raw_env, dict):
-        raise ValueError("[target].env must be a table of string key/value pairs")
-    env_pairs: list[tuple[str, str]] = []
-    for ek, ev in sorted(raw_env.items()):
-        if not isinstance(ev, str):
-            raise ValueError(f"[target].env.{ek} must be a string, got {type(ev).__name__}")
-        env_pairs.append((str(ek), ev))
-
-    raw_seed = tgt.get("seed", 0)
-    if isinstance(raw_seed, bool) or not isinstance(raw_seed, int):
-        raise ValueError(f"[target].seed must be an integer, got {raw_seed!r}")
-
-    target = TargetSpec(
-        script=script_val,
-        command=cmd_val,
-        entrypoint=ep_val,
-        data=data_val,
-        env=tuple(env_pairs),
-        csv_scale_cols=_expect_str_tuple(tgt, "csv_scale_cols", section="target"),
-        seed=raw_seed,
-        forbidden_globs=_expect_str_tuple(tgt, "forbidden_globs", section="target"),
-    )
+    tgt = raw["target"] if "target" in raw else {}
+    if not isinstance(tgt, dict):
+        raise ValueError("[target] must be a TOML table")
+    target = _parse_target_table(tgt, section="target")
     return ProjectConfig(contract=contract, target=target, source_path=cfg_path)
 
 
@@ -411,22 +451,31 @@ def render_project_config_toml(
     if c.seed_stability_tolerance is not None:
         lines.append(f"seed_stability_tolerance = {_toml_float(c.seed_stability_tolerance)}")
 
-    lines.extend(["", "[target]"])
-    if t.script is not None:
-        lines.append(f"script = {_toml_str(t.script)}")
-    elif t.command:
-        lines.append(f"command = {_toml_str_list(t.command)}")
-    elif t.entrypoint is not None:
-        lines.append(f"entrypoint = {_toml_str(t.entrypoint)}")
-    lines.append(f"data = {_toml_str(t.data)}")
-    lines.append(f"seed = {t.seed}")
-    if t.csv_scale_cols:
-        lines.append(f"csv_scale_cols = {_toml_str_list(t.csv_scale_cols)}")
-    if t.forbidden_globs:
-        lines.append(f"forbidden_globs = {_toml_str_list(t.forbidden_globs)}")
-    if t.env:
-        env_items = ", ".join(f"{k} = {_toml_str(v)}" for k, v in t.env)
-        lines.append(f"env = {{ {env_items} }}")
+    def _append_target_lines(header: str, tgt: TargetSpec) -> None:
+        lines.extend(["", header])
+        if tgt.name:
+            lines.append(f"name = {_toml_str(tgt.name)}")
+        if tgt.script is not None:
+            lines.append(f"script = {_toml_str(tgt.script)}")
+        elif tgt.command:
+            lines.append(f"command = {_toml_str_list(tgt.command)}")
+        elif tgt.entrypoint is not None:
+            lines.append(f"entrypoint = {_toml_str(tgt.entrypoint)}")
+        lines.append(f"data = {_toml_str(tgt.data)}")
+        lines.append(f"seed = {tgt.seed}")
+        if tgt.csv_scale_cols:
+            lines.append(f"csv_scale_cols = {_toml_str_list(tgt.csv_scale_cols)}")
+        if tgt.forbidden_globs:
+            lines.append(f"forbidden_globs = {_toml_str_list(tgt.forbidden_globs)}")
+        if tgt.env:
+            env_items = ", ".join(f"{k} = {_toml_str(v)}" for k, v in tgt.env)
+            lines.append(f"env = {{ {env_items} }}")
+
+    if config.extra_targets:
+        for tgt_item in config.all_targets:
+            _append_target_lines("[[targets]]", tgt_item)
+    else:
+        _append_target_lines("[target]", t)
 
     lines.extend(
         [
@@ -472,38 +521,40 @@ def lint_project_config(repo_dir: Path, config: ProjectConfig) -> tuple[LintFind
     c = config.contract
     t = config.target
 
-    data_path = repo_dir / t.data
-    if not data_path.is_file():
-        findings.append(
-            LintFinding(
-                severity="error",
-                code="missing_data_file",
-                message=f"Configured target.data file does not exist: {t.data}",
-            )
-        )
-
-    if t.script is not None:
-        script_path = repo_dir / t.script
-        if not script_path.is_file():
+    for idx, t_item in enumerate(config.all_targets):
+        t_lbl = t_item.name or (f"targets[{idx}]" if config.extra_targets else "target")
+        data_path = repo_dir / t_item.data
+        if not data_path.is_file():
             findings.append(
                 LintFinding(
                     severity="error",
-                    code="missing_target_script",
-                    message=f"Configured target.script file does not exist: {t.script}",
+                    code="missing_data_file",
+                    message=f"Configured {t_lbl}.data file does not exist: {t_item.data}",
                 )
             )
-    elif t.command:
-        exe = t.command[0]
-        if exe not in {"python", "python3"}:
-            local_exe = repo_dir / exe
-            if not local_exe.is_file() and shutil.which(exe) is None:
+
+        if t_item.script is not None:
+            script_path = repo_dir / t_item.script
+            if not script_path.is_file():
                 findings.append(
                     LintFinding(
                         severity="error",
-                        code="missing_command_executable",
-                        message=f"Command executable {exe!r} not found in repo or PATH",
+                        code="missing_target_script",
+                        message=f"Configured {t_lbl}.script file does not exist: {t_item.script}",
                     )
                 )
+        elif t_item.command:
+            exe = t_item.command[0]
+            if exe not in {"python", "python3"}:
+                local_exe = repo_dir / exe
+                if not local_exe.is_file() and shutil.which(exe) is None:
+                    findings.append(
+                        LintFinding(
+                            severity="error",
+                            code="missing_command_executable",
+                            message=f"Command executable {exe!r} not found in repo or PATH",
+                        )
+                    )
 
     if len(c.methods_summary) < 30 or "TODO" in c.methods_summary.upper():
         findings.append(

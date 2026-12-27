@@ -887,17 +887,19 @@ def _run_h03_stage(
     eff_data: str,
     config: ProjectConfig,
     *,
+    target_spec: TargetSpec | None = None,
     preferred_backend: IsolationMode | None,
     strict_isolation: bool,
     docker_image: str,
     require_digest_pin: bool,
 ) -> tuple[list[ReplayVerdict], WitnessScript | None, tuple[str, ...]]:
+    active_target = target_spec or config.target
     probes = build_real_paper_probes(
         config.contract,
         script_relpath=eff_script,
         data_relpath=eff_data,
-        seed=config.target.seed,
-        csv_scale_cols=config.target.csv_scale_cols,
+        seed=active_target.seed,
+        csv_scale_cols=active_target.csv_scale_cols,
     )
     verdicts: list[ReplayVerdict] = []
     passed_names: list[str] = []
@@ -915,7 +917,7 @@ def _run_h03_stage(
             target_script_relpath=eff_script,
             docker_image=docker_image,
             require_digest_pin=require_digest_pin,
-            forbidden_globs=config.target.forbidden_globs,
+            forbidden_globs=active_target.forbidden_globs,
         )
         verdicts.append(verdict)
         if verdict.status == VerdictStatus.CONVICT:
@@ -1014,40 +1016,65 @@ def audit_repository(
     failing_witness: WitnessScript | None = None
     summary = "All executed probes and auditors passed with zero contract violations."
 
+    failing_target: TargetSpec = config.target
+    multi_target = len(config.all_targets) > 1
     with tempfile.TemporaryDirectory(prefix="blindtrial_audit_") as td:
         eff_repo, eff_script, eff_data = prepare_staged_target(repo_dir, config.target, Path(td))
 
-        # Layer 1: Zero-token deterministic probes (H03)
+        # Layer 1: Zero-token deterministic probes (H03) across primary and any [[targets]]
         stages_run.append("H03_probes")
-        h03_verdicts, h03_witness, passed_h03 = _run_h03_stage(
-            eff_repo,
-            eff_script,
-            eff_data,
-            config,
-            preferred_backend=chosen_backend,
-            strict_isolation=strict_iso,
-            docker_image=docker_image,
-            require_digest_pin=require_digest_pin,
-        )
-        all_verdicts.extend(h03_verdicts)
-        if h03_witness is not None:
-            overall = VerdictStatus.CONVICT
-            failing_stage = "H03_probes"
-            failing_witness = h03_witness
-            summary = (
-                f"Zero-token probe {h03_witness.name!r} ({h03_witness.failure_class.value}) "
-                f"convicted the repository inside {chosen_backend.value}."
+        passed_h03: tuple[str, ...] = ()
+        for t_idx, t_spec in enumerate(config.all_targets):
+            if t_idx == 0:
+                t_eff_repo, t_eff_script, t_eff_data = eff_repo, eff_script, eff_data
+            else:
+                t_stage = Path(td) / f"extra_target_{t_idx}"
+                t_stage.mkdir(parents=True, exist_ok=True)
+                t_eff_repo, t_eff_script, t_eff_data = prepare_staged_target(
+                    repo_dir, t_spec, t_stage
+                )
+            h03_verdicts, h03_witness, t_passed = _run_h03_stage(
+                t_eff_repo,
+                t_eff_script,
+                t_eff_data,
+                config,
+                target_spec=t_spec,
+                preferred_backend=chosen_backend,
+                strict_isolation=strict_iso,
+                docker_image=docker_image,
+                require_digest_pin=require_digest_pin,
             )
-        elif any(v.status == VerdictStatus.ERROR for v in h03_verdicts):
-            err_v = next(v for v in h03_verdicts if v.status == VerdictStatus.ERROR)
-            overall = VerdictStatus.ERROR
-            failing_stage = "H03_probes"
-            summary = f"H03 probe {err_v.witness_name!r} errored: {err_v.detail[:240]}"
-        elif any(v.status == VerdictStatus.INCONCLUSIVE for v in h03_verdicts):
-            inc_v = next(v for v in h03_verdicts if v.status == VerdictStatus.INCONCLUSIVE)
-            overall = VerdictStatus.INCONCLUSIVE
-            failing_stage = "H03_probes"
-            summary = f"H03 probe {inc_v.witness_name!r} was inconclusive: {inc_v.detail[:240]}"
+            t_lbl = t_spec.name or f"target_{t_idx}"
+            if multi_target:
+                h03_verdicts = [
+                    replace(v, witness_name=f"{t_lbl}:{v.witness_name}") for v in h03_verdicts
+                ]
+            all_verdicts.extend(h03_verdicts)
+            if t_idx == 0:
+                passed_h03 = t_passed
+            if h03_witness is not None:
+                overall = VerdictStatus.CONVICT
+                failing_stage = "H03_probes"
+                failing_witness = h03_witness
+                failing_target = t_spec
+                lbl_suffix = f" on target {t_lbl!r}" if multi_target else ""
+                summary = (
+                    f"Zero-token probe {h03_witness.name!r} ({h03_witness.failure_class.value}) "
+                    f"convicted the repository{lbl_suffix} inside {chosen_backend.value}."
+                )
+                break
+            if any(v.status == VerdictStatus.ERROR for v in h03_verdicts):
+                err_v = next(v for v in h03_verdicts if v.status == VerdictStatus.ERROR)
+                overall = VerdictStatus.ERROR
+                failing_stage = "H03_probes"
+                summary = f"H03 probe {err_v.witness_name!r} errored: {err_v.detail[:240]}"
+                break
+            if any(v.status == VerdictStatus.INCONCLUSIVE for v in h03_verdicts):
+                inc_v = next(v for v in h03_verdicts if v.status == VerdictStatus.INCONCLUSIVE)
+                overall = VerdictStatus.INCONCLUSIVE
+                failing_stage = "H03_probes"
+                summary = f"H03 probe {inc_v.witness_name!r} was inconclusive: {inc_v.detail[:240]}"
+                break
 
         # Layer 2: Two-stage H08_confirm_H10 (strictly blind discovery + source confirmation)
         if overall == VerdictStatus.PASS and mode in {"standard", "deep"}:
@@ -1145,11 +1172,11 @@ def audit_repository(
                 failing_stage = "H02_differential"
                 summary = out_h02.reason or "H02_differential produced an inconclusive verdict."
 
-    if config.target.needs_adapter:
+    if any(t_item.needs_adapter for t_item in config.all_targets):
         all_verdicts = [replace(v, repo_hash=real_repo_hash) for v in all_verdicts]
 
     exported_witness_code = (
-        _self_contain_adapter_witness(failing_witness.code, config.target)
+        _self_contain_adapter_witness(failing_witness.code, failing_target)
         if failing_witness is not None
         else ""
     )
