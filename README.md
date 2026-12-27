@@ -1,43 +1,103 @@
-# blindtrial
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="blindtrial logo and title" width="100%">
+</p>
 
-**Catch silent scientific bugs inside isolated containers, with replayable failing proofs instead of subjective code reviews.**
+<p align="center">
+  <a href="https://github.com/murzua7/blindtrial/actions/workflows/ci.yml"><img alt="Continuous integration" src="https://github.com/murzua7/blindtrial/actions/workflows/ci.yml/badge.svg?branch=main"></a>
+  <a href="CHANGELOG.md"><img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-0284c7"></a>
+  <img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-3776ab?logo=python&logoColor=white">
+  <img alt="Zero runtime dependencies" src="https://img.shields.io/badge/runtime%20deps-0%20(stdlib)-10b981">
+  <img alt="Linux, macOS, Windows" src="https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-6366f1">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
+</p>
 
-`blindtrial` treats a research pipeline like a sealed laboratory bench tested from outside. No language model gets a subjective vote. A repository is convicted only when a standalone witness script proves a contract violation identically across two clean replays inside a read-only, network-isolated container (`bwrap --unshare-net` or `docker --network=none`).
+<p align="center">
+  <a href="docs/handbook.md"><b>Handbook (PDF)</b></a> ·
+  <a href="#sixty-second-quickstart"><b>Quickstart</b></a> ·
+  <a href="docs/benchmarks.md"><b>Benchmarks (54 Repos + Wild-400)</b></a> ·
+  <a href="#github-action"><b>GitHub Action</b></a> ·
+  <a href="docs/adoption-guide.md"><b>Adoption Guide</b></a> ·
+  <a href="docs/reports/2026-12-27-blindtrial-wild400-public-report.html"><b>Wild-400 Report</b></a>
+</p>
 
-## Sixty-Second Researcher Quickstart
+---
 
-`blindtrial` has zero runtime dependencies (pure Python 3.12 standard library) and works with Python scripts, Python functions (`module:function`), R, Julia, or any custom command without rewriting your codebase.
+Scientific software rarely fails by crashing. When a data scaler fits across a held-out test split, a running filter resets at zero, or a conditional branch leaks not-a-number gradients, the script still finishes with exit code `0` and prints plausible numbers. **`blindtrial`** audits research pipelines from outside using standalone witness scripts inside read-only, network-isolated environments. A repository is convicted only when a minimal failing proof reproduces **identically across two clean replays**, giving you a replayable bug script instead of a subjective code review.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/workflow-dark.svg">
+  <img alt="The five blindtrial steps: declare contract, isolate copy, run zero-token and blind probes, verify two clean identical replays, and emit certificate and cure proof" src="docs/assets/workflow-light.svg">
+</picture>
+
+## Key Capabilities
+
+- **Zero runtime dependencies, pure Python 3.12 standard library.** Install cleanly into any research environment without dependency conflicts. Works with Python scripts, Python callables (`module:function`), multi-target `[[targets]]` suites, R (`Rscript`), Julia, or custom commands without rewriting your pipeline.
+- **Native cross-platform isolation (Linux, macOS, and Windows).** Runs with `bwrap --unshare-net` on Linux, built-in Apple Seatbelt (`sandbox-exec`, zero extra install) on macOS, rootless Podman or Docker containers on any desktop, and honest zero-container `--isolation local` mode on Windows.
+- **Zero-token deterministic and automatic-differentiation probes.** Catches temporal look-ahead leakage, row-order sensitivity, metric-bound violations, conservation failures, and five differentiable-programming defects (dead-branch `NaN` gradient leaks, broken custom backward passes, eager vs compiled/batched parity, silent `float64 -> float32` downgrades) directly on JAX (Google's array computing and automatic-differentiation library), PyTorch, and NumPy functions via `blindtrial audit-module`.
+- **Two-stage code-blind auditing with tamper-proof execution receipts.** Optional language-model auditing hides your source code behind an opaque broker during Stage 1, requires two identical container failures with verified execution receipts, and runs a cold Stage-2 source review to overturn false alarms before certifying a defect.
+- **Declarative custody guards (`forbidden_globs`).** Exclude sealed holdout splits or licensed micro-data before staging, reject symlink escapes, and verify that zero forbidden files entered the audit sandbox.
+- **Batch courtrooms and signed patch proofs.** Replay whole directories of witnesses in parallel with `blindtrial replay-suite`, and prove that a bug fix clears `N/N` convictions to `0/N` cleanly with `blindtrial verify-cure`.
+
+## Sixty-Second Quickstart
 
 ```bash
 # 1. Install (pure Python 3.12+ standard library, zero runtime dependencies)
-pip install .
-# Or directly from GitHub:
-# pip install "git+https://github.com/murzua7/blindtrial.git@v1.0.0"
+pip install "git+https://github.com/murzua7/blindtrial.git@v1"
 
 # 2. Auto-discover your target script, dataset, and baseline metrics
 blindtrial init /path/to/your-paper
 
-# 3. Verify container isolation, contract clarity, and 2-run baseline determinism
+# 3. Verify isolation backend, contract lint, and 2x baseline determinism
 blindtrial doctor /path/to/your-paper
 
-# 4. Run zero-token deterministic probes (0 API cost, 0/69 clean false alarms across 76 real papers)
+# 4. Run zero-token deterministic probes (0 API cost, 0/69 clean false positives)
 blindtrial audit /path/to/your-paper \
   --out blindtrial-certificate.json \
   --html-out blindtrial-report.html \
   --save-witness failing_witness.py
 
-# 5. Optional: run two-stage blind discovery + source confirmation before submission
+# 5. Audit any JAX, PyTorch, or NumPy function directly without writing a wrapper
+blindtrial audit-module /path/to/your-library my_pkg.losses:smooth_hinge --framework jax
+
+# 6. Certify a patch once fixed (proves N/N CONVICT before -> 0/N PASS after)
+blindtrial verify-cure ./repo-before ./repo-after ./failing_witness.py --out cure-certificate.json
+```
+
+For optional two-stage code-blind auditing before paper submission, set an API key and pass `--mode standard`:
+
+```bash
 export GEMINI_API_KEY="your-key"
 blindtrial audit /path/to/your-paper --mode standard --html-out blindtrial-report.html
 ```
 
-Drop automated Linux container auditing into any repository (including for macOS and Windows contributors) with one command:
+## Works Without Linux (macOS and Windows)
 
-```bash
-blindtrial init /path/to/your-paper --github-action
+| Platform | Default Backend | Extra Software Needed | Network Isolation |
+|---|---|---|---|
+| **Linux** | `bwrap` (`--unshare-net`) | `bubblewrap` (standard package) | Kernel namespaces |
+| **macOS** | `seatbelt` (`sandbox-exec`) | **None** (built into macOS) | Kernel `(deny network*)` |
+| **Linux / macOS / Windows** | `docker` or `podman` | Docker Desktop or rootless Podman | Container `--network=none` |
+| **Windows (zero container)** | `--isolation local` | **None** (pure Python 3.12) | Explicit `network_isolated: false` |
+| **Any platform on GitHub** | `murzua7/blindtrial@v1` | **None** (runs on GitHub runners) | Linux `bwrap` in GitHub Actions |
+
+## GitHub Action
+
+Add automated isolated verification to every pull request in six lines (or run `blindtrial init . --github-action`):
+
+```yaml
+name: BlindTrial Audit
+on: [pull_request]
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: murzua7/blindtrial@v1
+        with:
+          mode: fast
 ```
 
-Full onboarding examples for Python `module:function` entrypoints, R (`Rscript`), Julia (`julia`), fast micro-slice `env` overrides for long training runs, Docker, and GitHub Actions live in [docs/adoption-guide.md](docs/adoption-guide.md).
+The action checks your contract, executes isolated double-replayed probes, prints a verdict summary right inside the pull-request Step Summary, and uploads the JavaScript Object Notation (JSON) certificate, HTML report, and any failing witness script as workflow artifacts.
 
 ## Example `blindtrial.toml`
 
@@ -51,6 +111,7 @@ methods_summary = "Train logistic regression on the training split and compute t
 [target]
 script = "run.py"           # Or: entrypoint = "my_pkg.eval:run"
 data = "data.csv"           # Or: command = ["Rscript", "run.R", "{data}", "{out}", "{seed}"]
+forbidden_globs = ["holdout_sealed/**", "*.parquet"]
 
 [invariants]
 is_time_series = false
@@ -61,30 +122,30 @@ disambiguated_rules = [
 ]
 ```
 
-## Empirical Track Record (`v1.0.0`)
+Multi-pipeline repositories can declare multiple `[[targets]]` tables inside one `blindtrial.toml`. See [docs/adoption-guide.md](docs/adoption-guide.md) for Python `module:function`, R, Julia, fast micro-slice `env` overrides, and Docker templates.
 
-Audited across six independent read-only review seats plus an open-source release seat at **9.57 / 10.0** (`0` Critical, `0` Developing, **`12/12` Best-in-Class**; `76` real open-licensed academic papers / `152` real pipelines / `188` total benchmarks; `427/427` new `v1.0.0` opaque Linux `bwrap 0.13.1` broker receipts; full interactive report in [docs/reports/2026-12-15-blindtrial-v1.0.0-report.html](docs/reports/2026-12-15-blindtrial-v1.0.0-report.html) and project log [STATUS.md](STATUS.md)):
+## Empirical Validation
 
-- **Executable witnesses beat static LLM review in both directions:** Across `36` strictly unseen first-pass blind real academic papers (`3` disjoint banks, `35` clean), two-stage `H08_confirm_H10` held **`0 / 34` (`0.0%`, 95% CI `[0.0%, 10.3%]`)** clean false positives on Google Gemini 4 Low (`33/35` runnable catches) and **`1 / 35` (`2.9%`, CI `[0.1%, 14.9%]`)** on OpenAI Codex (`32/36` catches), for a **`35 / 36` (`97.2%`) discriminating / `36 / 36` (`100.0%`) raw** cross-vendor union. Over the same unseen papers, OpenAI Codex static LLM-as-a-judge false-positived on **`13 / 35` (`37.1%`)** clean papers (`6/12 = 50.0%` on the Round 6 zero-tell holdout), while static Google Gemini 4 **missed** a single-sign flip in DeepMind's 49-column AlphaTensor factorization caught by every container auditor.
-- **Six genuine upstream bugs found in published code:** BlindTrial surfaced `5 / 40` (`12.5%`) genuine upstream bugs in unmodified public GitHub replication packages (`3/20` human-authored, `2/20` AI-authored) plus a 6th genuine upstream bug in `online-ml/river@40c3190` (`EWMean.update` line 52 resets filter state whenever the running mean hits `0.0`), independently proved by Google Gemini 4 (`H10`) and Anthropic Claude Sonnet 5.5 (strictly code-blind `H08` and `H08_confirm_H10`).
-- **Zero-token deterministic probes (`H03`):** **`0 / 69` (`0.0%`, exact 95% CI `[0.0%, 5.2%]`)** clean false positives and `0` errors across all `76` real academic papers (`4` disjoint banks), catching `27 / 76` (`35.5%`) discriminating (`29 / 76` raw, plus genuine wild bug `a10`) at zero API tokens.
-- **Real-world multi-repository dogfooding:** Audited `16 / 16` live scientific computing, econometrics, and differentiable simulation repositories (`0 / 18` clean false positives across `80 / 80` isolated verdicts).
-- **Wild-400 large-scale empirical audit (anonymized under coordinated disclosure):** Across `400` non-overlapping, Open Source Initiative-licensed scientific Python repositories (`1,813,248` combined GitHub stars, median `1,491`, four balanced 100-repository domains), BlindTrial executed `684` double-replayed network-isolated reproducers (`598` bitwise-identical convictions) and confirmed **`572` silent scientific bugs (`211` severe, `317` moderate, `44` edge-case; `26` overturned, `95.65%` cold confirmation precision)** across **`301 / 400` repositories (`75.25%`, exact 95% CI `[70.72%, 79.40%]`)**, including **`155 / 400` (`38.75%`)** with severe defects and **`37 / 45` (`82.2%`)** among flagship repositories above `10,000` stars. Individual repository identities, source locations, and reproducers are anonymized while private maintainer outreach proceeds; see [docs/reports/2026-12-27-blindtrial-wild400-public-report.html](docs/reports/2026-12-27-blindtrial-wild400-public-report.html) ([PDF](docs/reports/2026-12-27-blindtrial-wild400-public-report.pdf)) and [docs/paper_dropin/wild400_section.tex](docs/paper_dropin/wild400_section.tex).
+`blindtrial` is validated on **`76` published academic replication packages (`54` open-licensed repositories)** and an anonymized **`400`-repository empirical audit (`1,813,248` combined GitHub stars)**. See the complete named 54-repository catalog and responsible-disclosure policy in [**docs/benchmarks.md**](docs/benchmarks.md).
 
-## Package Layout
+| Evaluation Study | Scope | Headline Result | Report |
+|---|---|---|---|
+| **Zero-token deterministic probes** | `76` real academic papers (`69` clean, `54` public repos) | **`0 / 69` (`0.0%`, exact 95% CI `0.0%` to `5.2%`)** clean false positives; **`27 / 76` (`35.5%`)** catches at zero model cost | [Benchmarks](docs/benchmarks.md) |
+| **Unseen two-stage code-blind audit** | `36` strictly unseen papers (`35` clean) | **`35 / 36` (`97.2%`)** cross-vendor catches (`36 / 36` raw); **`0.0%`** clean false positives on Gemini 4, **`2.9%`** on Codex | [Benchmarks](docs/benchmarks.md) |
+| **Static language-model review baseline** | Same `35` unseen clean papers | **`13 / 35` (`37.1%`)** clean false positives on Codex (`50.0%` on zero-tell holdout); Gemini 4 missed an AlphaTensor sign flip caught by containers | [Benchmarks](docs/benchmarks.md) |
+| **Genuine bugs in published code** | Controlled academic corpus | **`6` genuine upstream bugs** in unmodified public repos, including `online-ml/river@40c3190` (`EWMean.update` resets at `0.0`) | [Benchmarks](docs/benchmarks.md) |
+| **Wild-400 public Python audit** | `400` disjoint OSI-licensed repos (`1.81M` stars) | **`572` confirmed silent bugs** (`211` severe, `317` moderate, `44` edge-case) in **`301 / 400` repos (`75.25%`)**, **`95.65%`** confirmation precision; **`37 / 45` (`82.2%`)** flagship repos (`>10k` stars) | [HTML](docs/reports/2026-12-27-blindtrial-wild400-public-report.html) · [PDF](docs/reports/2026-12-27-blindtrial-wild400-public-report.pdf) |
 
-- `src/blindtrial/spec.py`: domain contracts, witness schemas, strict numeric guards that raise on non-finite values, Secure Hash Algorithm 256 content hashing, and `AuditCertificate`.
-- `src/blindtrial/config.py`: pure-stdlib `blindtrial.toml` loader, serializer, and contract linter.
-- `src/blindtrial/adapter.py`: temporary container bridge connecting Python scripts, `module:function` entrypoints, R, Julia, and custom command-line tools plus micro-slice `env` overrides.
-- `src/blindtrial/audit.py`: single-repository `init`, `doctor`, and layered `audit` workflow with HTML certificate rendering, explicit Stage-2 overturned-witness labels, and replayable witness export.
-- `src/blindtrial/sandbox.py`: read-only network-isolated execution (`bwrap --unshare-net`, `docker --network=none`, and opt-in non-strict `subprocess_clean`), opaque Unix-socket target broker with deterministic BLAS thread pinning, and concurrent double-replay verification.
-- `src/blindtrial/probes.py`: deterministic zero-token probes (fixed-seed determinism, metric bounds, future-tail look-ahead causality, row permutation, feature scale invariance, seed stability, held-out poisoning, and conservation checks).
-- `src/blindtrial/auditors/`: pure-stdlib `ModelClient` web and command-line clients (Gemini, OpenAI, and Anthropic web interfaces plus isolated `agy`, `codex`, `claude`, and `gemini` command-line tools), `H08` black-box hunter, `H08_confirm_H10` two-stage auditor, `H10` white-box hunter, `H02` differential oracle, and multi-method comparison runner.
-- `src/blindtrial/cli.py`: command-line interface (`init`, `doctor`, `audit`, `verify-witness`, `demo`, `compare`).
-- `.github/workflows/reusable-audit.yml` and `docker/Dockerfile`: plug-and-play continuous integration and portable container templates.
-- `tools/verify_blindtrial_deliverables.py`: self-tested deliverable and open-source release verifier (`74/74` planted fabrications refused, `0` live findings).
+Wild-400 individual repository names remain anonymized while private maintainer outreach proceeds. The `54` open-licensed controlled benchmark repositories (including `scikit-learn`, `statsmodels`, `TorchMetrics`, `Darts`, `Mesa`, `River`, `Optax`, `QuantEcon`, `AlphaTensor`, `AlphaEvolve`, and `FunSearch`) are listed publicly in [docs/benchmarks.md](docs/benchmarks.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-## Development Checks
+## Handbook and Documentation
+
+- [**The BlindTrial Handbook (PDF)**](docs/handbook/blindtrial-handbook.pdf) ([overview & LaTeX source](docs/handbook.md)): standalone technical guide covering architecture, contracts, Linux/macOS/Windows isolation, deterministic and autodiff probes, batch courtrooms, cure certificates, and empirical validation.
+- [**Adoption Guide**](docs/adoption-guide.md): onboarding examples for Python, R, Julia, micro-slice environment variables, Docker, and continuous integration.
+- [**Validated Benchmarks & Audited Corpus**](docs/benchmarks.md): full 54-repository public benchmark catalog, Wild-400 summary, and responsible-disclosure policy.
+- [**Wild-400 Public Report**](docs/reports/2026-12-27-blindtrial-wild400-public-report.html) ([PDF](docs/reports/2026-12-27-blindtrial-wild400-public-report.pdf)): large-scale anonymized study of silent scientific bugs across 400 scientific Python repositories.
+
+## Development
 
 ```bash
 pip install -e ".[dev]"
@@ -94,8 +155,8 @@ mypy --strict src tests
 python3 tools/verify_blindtrial_deliverables.py --self-test
 ```
 
-## License, Third-Party Notices, and Citation
+## Citation and License
 
-All original `blindtrial` code, tests, tools, documentation, container definitions, and synthetic benchmark suites are released under the [MIT License](LICENSE). Third-party academic replication snapshots stored under `benchmarks_real*/` for empirical reproducibility remain governed by their respective upstream licenses and attribution terms (none are packaged in the installable Python wheel); see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the complete 54-repository inventory and upstream scope notices.
+All original `blindtrial` code, tests, tools, documentation, container definitions, and synthetic benchmarks are released under the [MIT License](LICENSE). Third-party academic replication snapshots stored under `benchmarks_real*/` retain their respective upstream licenses and are excluded from the installable Python wheel. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the complete 54-repository inventory.
 
-To cite `blindtrial`, see [CITATION.cff](CITATION.cff). For contribution guidelines and security disclosures, see [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+To cite `blindtrial`, see [CITATION.cff](CITATION.cff). For contribution guidelines and responsible security or bug disclosures, see [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).

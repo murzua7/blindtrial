@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 228" width="1120" height="228" role="img" aria-labelledby="wl wd">
+  <title id="wl">BlindTrial five-stage verification pipeline (light theme)</title>
+  <desc id="wd">Five stages: contract, isolate, probe, double replay, and certify, with failing witnesses looping back through verify-cure.</desc>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0284c7"/>
+    </marker>
+    <marker id="arrret" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b45309"/>
+    </marker>
+  </defs>
+
+  <g font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif">
+    <!-- 5 stage boxes -->
+    <rect x="16" y="20" width="194" height="104" rx="12" fill="#f8fafc" stroke="#0284c7" stroke-width="2"/>
+    <text x="113" y="54" text-anchor="middle" fill="#0f172a" font-size="17" font-weight="700">1. Contract</text>
+    <text x="113" y="80" text-anchor="middle" fill="#475569" font-size="13">blindtrial.toml</text>
+    <text x="113" y="100" text-anchor="middle" fill="#475569" font-size="12">invariants &amp; custody globs</text>
+
+    <rect x="239" y="20" width="194" height="104" rx="12" fill="#f8fafc" stroke="#0284c7" stroke-width="2"/>
+    <text x="336" y="54" text-anchor="middle" fill="#0f172a" font-size="17" font-weight="700">2. Isolate</text>
+    <text x="336" y="80" text-anchor="middle" fill="#475569" font-size="13">read-only, no network</text>
+    <text x="336" y="100" text-anchor="middle" fill="#475569" font-size="12">bwrap · seatbelt · docker</text>
+
+    <rect x="462" y="20" width="194" height="104" rx="12" fill="#f8fafc" stroke="#0284c7" stroke-width="2"/>
+    <text x="559" y="54" text-anchor="middle" fill="#0f172a" font-size="17" font-weight="700">3. Probe</text>
+    <text x="559" y="80" text-anchor="middle" fill="#475569" font-size="13">0-token invariants first</text>
+    <text x="559" y="100" text-anchor="middle" fill="#475569" font-size="12">optional blind discovery</text>
+
+    <rect x="685" y="20" width="194" height="104" rx="12" fill="#f8fafc" stroke="#0284c7" stroke-width="2"/>
+    <text x="782" y="54" text-anchor="middle" fill="#0f172a" font-size="17" font-weight="700">4. Replay 2x</text>
+    <text x="782" y="80" text-anchor="middle" fill="#475569" font-size="13">two clean runs</text>
+    <text x="782" y="100" text-anchor="middle" fill="#475569" font-size="12">bitwise-identical exit 42</text>
+
+    <rect x="908" y="20" width="196" height="104" rx="12" fill="#f0fdf4" stroke="#15803d" stroke-width="2"/>
+    <text x="1006" y="54" text-anchor="middle" fill="#14532d" font-size="17" font-weight="700">5. Certify</text>
+    <text x="1006" y="80" text-anchor="middle" fill="#166534" font-size="13">JSON, HTML &amp; witness</text>
+    <text x="1006" y="100" text-anchor="middle" fill="#166534" font-size="12">signed verify-cure proof</text>
+
+    <!-- Forward arrows -->
+    <line x1="210" y1="72" x2="235" y2="72" stroke="#0284c7" stroke-width="2.5" marker-end="url(#arr)"/>
+    <line x1="433" y1="72" x2="458" y2="72" stroke="#0284c7" stroke-width="2.5" marker-end="url(#arr)"/>
+    <line x1="656" y1="72" x2="681" y2="72" stroke="#0284c7" stroke-width="2.5" marker-end="url(#arr)"/>
+    <line x1="879" y1="72" x2="904" y2="72" stroke="#0284c7" stroke-width="2.5" marker-end="url(#arr)"/>
+
+    <!-- Feedback loop -->
+    <path d="M 1006 124 L 1006 176 L 113 176 L 113 130" fill="none" stroke="#b45309" stroke-width="2"
+          stroke-dasharray="7 5" marker-end="url(#arrret)"/>
+    <rect x="330" y="160" width="460" height="32" rx="16" fill="#fffbeb" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="560" y="181" text-anchor="middle" fill="#92400e" font-size="13" font-weight="600">
+      failing witness reproducer &#x2192; patch bug &#x2192; verify-cure (N/N &#x2192; 0/N)
+    </text>
+  </g>
+</svg>

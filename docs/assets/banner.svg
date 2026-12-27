@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-labelledby="bt bd">
+  <title id="bt">blindtrial: Catch silent scientific bugs with replayable proofs</title>
+  <desc id="bd">The blindtrial hexagonal shield beside the package name, summary, and isolated verification pipeline.</desc>
+  <defs>
+    <linearGradient id="bbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#172038"/>
+      <stop offset="1" stop-color="#090d1a"/>
+    </linearGradient>
+    <radialGradient id="bglow" cx="0.24" cy="0.48" r="0.48">
+      <stop offset="0" stop-color="#38bdf8" stop-opacity="0.26"/>
+      <stop offset="1" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.4" fill="#7dd3fc" fill-opacity="0.12"/>
+    </pattern>
+    <linearGradient id="accentbar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2dd4bf"/>
+      <stop offset="0.55" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#818cf8"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="640" rx="28" fill="url(#bbg)"/>
+  <rect width="1280" height="640" rx="28" fill="url(#dots)"/>
+  <rect width="1280" height="640" rx="28" fill="url(#bglow)"/>
+
+  <!-- Embedded crest -->
+  <svg x="84" y="102" width="378" height="436" viewBox="0 0 520 600">
+    <defs>
+      <linearGradient id="cbg" x1="0" y1="0" x2="0.35" y2="1">
+        <stop offset="0" stop-color="#1e293b"/>
+        <stop offset="1" stop-color="#0b1120"/>
+      </linearGradient>
+      <linearGradient id="ctA" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#2dd4bf"/>
+        <stop offset="1" stop-color="#38bdf8"/>
+      </linearGradient>
+      <linearGradient id="ctB" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#818cf8"/>
+        <stop offset="1" stop-color="#38bdf8"/>
+      </linearGradient>
+      <clipPath id="chex">
+        <polygon points="260,16 496,152 496,448 260,584 24,448 24,152"/>
+      </clipPath>
+    </defs>
+    <polygon points="260,16 496,152 496,448 260,584 24,448 24,152" fill="url(#cbg)"/>
+    <g clip-path="url(#chex)">
+      <rect x="92" y="108" width="336" height="272" rx="22" fill="#0f172a" fill-opacity="0.72"
+            stroke="#38bdf8" stroke-opacity="0.45" stroke-width="3" stroke-dasharray="10 7"/>
+      <rect x="190" y="160" width="140" height="128" rx="14" fill="#1e293b" stroke="#94a3b8" stroke-width="3.5"/>
+      <path d="M232,208 L232,194 C232,178 244,168 260,168 C276,168 288,178 288,194 L288,208"
+            fill="none" stroke="#5eead4" stroke-width="6" stroke-linecap="round"/>
+      <rect x="220" y="208" width="80" height="54" rx="10" fill="#0f172a" stroke="#5eead4" stroke-width="4"/>
+      <circle cx="260" cy="232" r="7" fill="#5eead4"/>
+      <line x1="260" y1="238" x2="260" y2="250" stroke="#5eead4" stroke-width="4" stroke-linecap="round"/>
+      <path d="M52,320 L132,320 C156,320 162,216 190,216" fill="none" stroke="url(#ctA)" stroke-width="5.5" stroke-linecap="round"/>
+      <path d="M52,350 L144,350 C168,350 172,248 190,248" fill="none" stroke="url(#ctB)" stroke-width="5.5" stroke-linecap="round"/>
+      <path d="M330,216 C358,216 364,320 388,320 L468,320" fill="none" stroke="url(#ctA)" stroke-width="5.5" stroke-linecap="round"/>
+      <path d="M330,248 C348,248 352,350 376,350 L468,350" fill="none" stroke="url(#ctB)" stroke-width="5.5" stroke-linecap="round"/>
+      <circle cx="132" cy="320" r="8" fill="#2dd4bf" stroke="#0b1120" stroke-width="3"/>
+      <circle cx="144" cy="350" r="8" fill="#818cf8" stroke="#0b1120" stroke-width="3"/>
+      <circle cx="388" cy="320" r="8" fill="#38bdf8" stroke="#0b1120" stroke-width="3"/>
+      <circle cx="376" cy="350" r="8" fill="#38bdf8" stroke="#0b1120" stroke-width="3"/>
+      <rect x="204" y="314" width="112" height="36" rx="18" fill="#0b1120" stroke="#38bdf8" stroke-width="2.5"/>
+      <text x="260" y="338" text-anchor="middle" fill="#e2e8f0"
+            font-family="'JetBrains Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-size="16" font-weight="700">2x EXACT</text>
+    </g>
+    <text x="260" y="446" text-anchor="middle" fill="#f8fafc"
+          font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="56" font-weight="800">blindtrial</text>
+    <text x="260" y="482" text-anchor="middle" fill="#7dd3fc"
+          font-family="'JetBrains Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-size="16" font-weight="600" letter-spacing="2.5">CONTAINERS CONVICT</text>
+    <polygon points="260,16 496,152 496,448 260,584 24,448 24,152" fill="none" stroke="#38bdf8" stroke-width="11" stroke-linejoin="round"/>
+  </svg>
+
+  <!-- Title and copy -->
+  <text x="524" y="232" fill="#f8fafc" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif"
+        font-size="94" font-weight="800" letter-spacing="0.5">blindtrial</text>
+  <text x="528" y="298" fill="#cbd5e1" font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif"
+        font-size="31" font-weight="500">Catch silent scientific bugs with replayable proofs</text>
+
+  <text x="528" y="376" fill="#7dd3fc" font-family="'JetBrains Mono','DejaVu Sans Mono',Menlo,Consolas,monospace"
+        font-size="22" font-weight="600">contract  &#x2192;  isolate  &#x2192;  probe  &#x2192;  2x replay  &#x2192;  certify</text>
+  <rect x="528" y="404" width="650" height="5" rx="2.5" fill="url(#accentbar)"/>
+
+  <!-- Clean capability pills -->
+  <g font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="18" font-weight="600">
+    <rect x="528" y="446" width="196" height="42" rx="21" fill="#1e293b" stroke="#334155" stroke-width="2"/>
+    <text x="626" y="473" text-anchor="middle" fill="#5eead4">Zero runtime deps</text>
+
+    <rect x="742" y="446" width="236" height="42" rx="21" fill="#1e293b" stroke="#334155" stroke-width="2"/>
+    <text x="860" y="473" text-anchor="middle" fill="#7dd3fc">Linux &#xB7; macOS &#xB7; Windows</text>
+
+    <rect x="996" y="446" width="182" height="42" rx="21" fill="#1e293b" stroke="#334155" stroke-width="2"/>
+    <text x="1087" y="473" text-anchor="middle" fill="#c7d2fe">GitHub Action v1</text>
+  </g>
+</svg>

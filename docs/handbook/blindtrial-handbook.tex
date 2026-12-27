@@ -1,0 +1,247 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2.0cm,headheight=24pt]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{fancyhdr}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{ink}{HTML}{0F172A}
+\definecolor{slate}{HTML}{475569}
+\definecolor{accent}{HTML}{0369A1}
+\definecolor{tint}{HTML}{F0F9FF}
+\definecolor{rulecol}{HTML}{CBD5E1}
+\definecolor{warnbg}{HTML}{FFFBEB}
+\definecolor{warnbd}{HTML}{B45309}
+\definecolor{okbg}{HTML}{F0FDF4}
+\definecolor{okbd}{HTML}{15803D}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\captionsetup{
+  font=small,
+  labelfont={bf,color=ink},
+  textfont={color=ink},
+  skip=6pt
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{slate}\textit{The BlindTrial Handbook}}
+\fancyhead[R]{\small\color{slate}\textit{Version 1.0.0}}
+\fancyfoot[C]{\small\color{slate}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{rulecol}\leaders\hrule height \headrulewidth\hfill}}
+
+\setlength{\parskip}{4.0pt}
+\setlength{\parindent}{0pt}
+\emergencystretch=1em
+
+\title{\vspace{-1.0cm}\textbf{\LARGE The BlindTrial Handbook}\\[6pt]
+\large\color{slate} Isolated Verification, Replayable Proofs, Cross-Platform Sandboxing, and Empirical Validation}
+\author{Matias Urz\'ua\\
+\small\color{slate} Based on the public \textit{blindtrial} repository (version 1.0.0, pure Python 3.12 standard library)}
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{plain}
+
+\begin{abstract}
+Scientific code rarely fails by crashing. When a data scaler fits across a held-out test split, a dynamic time warping loop breaks ties wrongly, or a single conditional branch leaks not-a-number gradients under reverse-mode differentiation, the script still finishes with exit code zero and writes plausible summary metrics. Static code review struggles on both sides of this problem: reviewers miss subtle numerical sign flips in large arrays while raising frequent false alarms on unfamiliar conventions. We built the open-source Python package \texttt{blindtrial} (25 source modules, 20,620 lines, zero runtime dependencies) to audit research pipelines from outside using executable witness scripts inside read-only, network-isolated environments. A repository is convicted only when a standalone witness script reproduces a contract violation identically across two independent clean runs (exit code 42 with bitwise-identical finite evidence). \texttt{blindtrial} runs natively across Linux (\texttt{bwrap}), macOS (built-in Seatbelt \texttt{sandbox-exec}), Docker and Podman containers, Windows local mode, and GitHub Actions pull requests. Across 76 published academic replication packages drawn from 54 open-source repositories, zero-token probes recorded 0 false positives across 69 clean benchmarks, while two-stage code-blind auditing caught 35 of 36 unseen bugs at 0.0\% to 2.9\% clean false positives versus 37.1\% for static language-model review. In a subsequent anonymized study of 400 disjoint scientific Python repositories totaling 1,813,248 GitHub stars, \texttt{blindtrial} confirmed 572 silent bugs across 301 repositories (75.25\%, 95.65\% confirmation precision).
+\end{abstract}
+
+\section{Architecture and the Five-Step Verification Loop}
+
+Consider why reading source code alone is an unreliable instrument for verifying scientific software. When an evaluator inspects an unfamiliar econometric estimator or simulation loop directly, two opposite errors arise. First, plausible variable names and clean formatting induce confirmation bias, allowing a wrong denominator, transposed covariance matrix, or silent future-data leak to pass unnoticed. Second, legitimate domain conventions, such as population rather than sample variance when explicitly documented, provoke false alarms that erode trust in automated review. Whether a pipeline violates a mathematical invariant or a train-test boundary is a necessary property of its observable input-output behaviour, whereas how the programmer chose to structure internal helper functions is contingent. Separating external behavioural falsification from internal code inspection therefore turns auditing into a reproducible experiment rather than a subjective opinion.
+
+\texttt{blindtrial} enforces this separation through five fixed stages shown in Figure~\ref{fig:workflow}. The author first declares a compact contract in \texttt{blindtrial.toml} specifying the target entrypoint, mathematical invariants, and any forbidden custody paths. The harness then stages a clean read-only copy of the repository inside an isolated environment without network access and verifies that host file hashes remain unchanged before and after every run. Next, deterministic zero-token probes test universal invariants before any optional language-model auditor runs. Every candidate violation must survive two clean independent replays with bitwise-identical exit code 42 and finite JavaScript Object Notation (JSON) metrics. Finally, \texttt{blindtrial} emits a hashed JSON certificate, a self-contained HTML report, and a minimal standalone witness script that the author can replay before and after patching via \texttt{blindtrial verify-cure}.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  node distance=0.34cm and 0.36cm,
+  stage/.style={
+    rectangle, rounded corners=3pt, draw=accent, line width=0.8pt,
+    fill=tint, minimum width=2.45cm, minimum height=1.05cm,
+    align=center, font=\small\color{ink}
+  },
+  okstage/.style={
+    rectangle, rounded corners=3pt, draw=okbd, line width=0.8pt,
+    fill=okbg, minimum width=2.45cm, minimum height=1.05cm,
+    align=center, font=\small\color{ink}
+  },
+  arr/.style={-Stealth, thick, color=accent},
+  ret/.style={-Stealth, thick, dashed, color=warnbd}
+]
+  \node[stage] (s1) {\textbf{1. Contract}\\{\scriptsize \texttt{blindtrial.toml}}};
+  \node[stage, right=of s1] (s2) {\textbf{2. Isolate}\\{\scriptsize Read-only, no net}};
+  \node[stage, right=of s2] (s3) {\textbf{3. Probe}\\{\scriptsize 0-token + blind}};
+  \node[stage, right=of s3] (s4) {\textbf{4. Replay 2x}\\{\scriptsize Bitwise exit 42}};
+  \node[okstage, right=of s4] (s5) {\textbf{5. Certify}\\{\scriptsize Report + cure}};
+
+  \draw[arr] (s1) -- (s2);
+  \draw[arr] (s2) -- (s3);
+  \draw[arr] (s3) -- (s4);
+  \draw[arr] (s4) -- (s5);
+  \draw[ret] (s5.south) -- ++(0,-0.45) -| node[pos=0.25, below, font=\scriptsize\color{warnbd}] {minimal failing witness script $\rightarrow$ patch code $\rightarrow$ \texttt{verify-cure} ($N/N \rightarrow 0/N$)} (s1.south);
+\end{tikzpicture}
+\caption{The five-stage \texttt{blindtrial} verification loop. Contracts precede execution, every witness runs twice inside clean isolation with host hash verification, and every conviction produces a minimal reproducer whose fix is certified by \texttt{verify-cure}.}
+\label{fig:workflow}
+\end{figure}
+
+The installable Python package ships under the Massachusetts Institute of Technology (MIT) licence for Python 3.12 and newer with strictly zero runtime dependencies. Every core module imports only the Python standard library and follows an inward dependency order from pure contracts (\texttt{spec.py}) outward through isolation (\texttt{sandbox.py}), zero-token probes (\texttt{probes.py}, \texttt{simulator\_probes.py}, \texttt{autodiff\_probes.py}), batch execution (\texttt{courtroom.py}), and command-line orchestration (\texttt{cli.py}). Table~\ref{tab:modules} summarizes all 25 source files totaling 20,620 lines.
+
+\begin{table}[t]
+\centering
+\caption{Package architecture of \texttt{blindtrial} version 1.0.0 (25 pure standard-library Python files, 20,620 lines total, zero external runtime dependencies).}
+\label{tab:modules}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{1.55cm}>{\raggedright\arraybackslash}p{4.6cm}rrY@{}}
+\toprule
+Layer & Module(s) & Files & Lines & Primary responsibility \\
+\midrule
+Contracts & \texttt{spec.py} & 1 & 339 & Domain contracts, finite-number guards, Secure Hash Algorithm 256 (SHA-256) hashing, certificates \\
+Config & \texttt{config.py}, \texttt{adapter.py} & 2 & 933 & \texttt{blindtrial.toml} parser, multi-target suites, R/Julia/Python bridges \\
+Isolation & \texttt{sandbox.py} & 1 & 2,530 & \texttt{bwrap}, macOS Seatbelt, Docker/Podman, opaque broker, custody globs \\
+Probes & \texttt{probes.py}, \texttt{simulator\_probes.py}, \texttt{autodiff\_probes.py} & 3 & 1,969 & Zero-token tabular, simulator, and JAX/PyTorch/NumPy autodiff probes \\
+Courtroom & \texttt{courtroom.py}, \texttt{audit.py}, \texttt{cli.py} & 3 & 2,720 & \texttt{init}, \texttt{doctor}, \texttt{audit}, \texttt{audit-module}, \texttt{replay-suite}, \texttt{verify-cure} \\
+Auditors & \texttt{auditors/*} & 6 & 3,854 & Pure-stdlib model clients, code-blind hunters, differential oracle, runner \\
+Calibration & \texttt{semantic\_faults.py}, \texttt{benchmark/*} & 4 & 2,028 & Silent-fault verification and synthetic starter and checking suites \\
+Guards & \texttt{taskboot.py}, \texttt{spec\_audit\_guards.py}, \texttt{streaming\_monitors.py}, \texttt{judge\_calibration\_guards.py} & 4 & 6,027 & Task-level statistical certification, Lean spec guards, calibration checks \\
+Surface & \texttt{\_\_init\_\_.py} & 1 & 220 & Public package interface exports \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Declaring Contracts Without Reading Source Code}
+
+A researcher adopts \texttt{blindtrial} without rewriting existing analysis scripts. Running \texttt{blindtrial init .} scans the repository for an entry script and sample dataset, runs one isolated baseline execution to record observed metric keys, suggests safe mathematical bounds (such as $[0, 1]$ for accuracy or area under the curve and $\ge 0$ for mean squared error), and writes a starter \texttt{blindtrial.toml}. Running \texttt{blindtrial doctor .} then checks container availability, lints the contract for vague wording or broken paths, and executes the baseline twice under a fixed seed to prove determinism before auditing begins.
+
+Three target styles work out of the box inside \texttt{[target]} without modifying user code: (1) a standard Python script accepting \texttt{--data}, \texttt{--out}, and \texttt{--seed}; (2) an existing Python callable declared as \texttt{entrypoint = "pkg.module:fn"} whose returned dictionary is captured automatically; and (3) any external command template such as \texttt{["Rscript", "estimate.R", "--input", "\{data\}", "--out", "\{out\}", "--seed", "\{seed\}"]} or Julia scripts executed with \texttt{shell=False}. Large libraries with multiple independent pipelines can replace \texttt{[target]} with repeated \texttt{[[targets]]} tables, each carrying its own name, dataset, seed, and environment overrides. When full model training takes hours, setting lightweight micro-slice environment variables in \texttt{target.env} exercises the exact data pipeline, loss, and evaluation paths in seconds.
+
+Research repositories frequently sit alongside sealed holdout splits or licensed micro-data that must never enter an audit container. Declaring \texttt{forbidden\_globs = ["holdout\_sealed/**", "*.parquet"]} inside \texttt{[target]} (or passing \texttt{--forbidden-glob} on the command line) excludes matching files before staging, rejects any symbolic link pointing outside the repository or into a forbidden path, and asserts post-staging that zero forbidden paths entered the staged copy.
+
+\section{Cross-Platform Isolation Across Linux, macOS, and Windows}
+
+A practical scientific verifier cannot require every contributor to run Linux. \texttt{blindtrial} selects the strongest isolation backend available on the host automatically (or as requested via \texttt{--isolation}) while refusing to fake kernel network isolation. Table~\ref{tab:backends} summarizes all five supported execution backends.
+
+\begin{table}[t]
+\centering
+\caption{Execution backends supported by \texttt{blindtrial} version 1.0.0. Strict mode (\texttt{strict\_isolation=True}, the default) requires kernel or container network isolation and refuses \texttt{local} mode unless requested explicitly.}
+\label{tab:backends}
+\small
+\begin{tabularx}{\textwidth}{@{}llllY@{}}
+\toprule
+Backend & Flag & Platforms & Network isolated & Isolation mechanism and install requirement \\
+\midrule
+Bubblewrap & \texttt{bwrap} & Linux & Yes (kernel) & User/network/PID namespaces (\texttt{bwrap --unshare-net}) with read-only mounts \\
+Seatbelt & \texttt{seatbelt} & macOS & Yes (kernel) & Built-in Apple \texttt{sandbox-exec} enforcing \texttt{(deny network*)} and read-only target; zero install \\
+Docker & \texttt{docker} & Linux, macOS, Windows & Yes (container) & \texttt{docker run --network=none --read-only} with memory and CPU limits \\
+Podman & \texttt{podman} & Linux, macOS, Windows & Yes (container) & Rootless OCI container with identical \texttt{--network=none --read-only} flags \\
+Local & \texttt{local} & Windows, macOS, Linux & No (explicit) & Ephemeral temp copy, host SHA-256 immutability check, deterministic env; zero Docker or Linux required \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+On macOS, every workstation ships with Apple's built-in \texttt{sandbox-exec} Seatbelt sandbox. \texttt{blindtrial} verifies live that \texttt{(deny network*)} blocks outbound sockets before trusting Seatbelt, then restricts filesystem writes strictly to the temporary I/O directory and \texttt{/dev/null}. On Windows without Docker Desktop or Podman Desktop, passing \texttt{--isolation local} runs clean double-replayed verification natively using pure Python 3.12 while preserving required Windows system environment variables (\texttt{SYSTEMROOT}, \texttt{COMSPEC}, \texttt{TEMP}, \texttt{PATH}) and honestly recording \texttt{network\_isolated: false} in every certificate.
+
+When code-blind auditing is active (\texttt{opaque\_target=True}), target source files are never mounted into the witness container. Instead, the witness calls a tiny proxy stub that talks to a host-side broker running the real target in its own separate isolated container while recording tamper-proof invocation counts and input SHA-256 hashes in host memory. Because Unix-domain sockets cannot cross Docker Desktop virtual-machine boundaries on macOS and Windows and are blocked by macOS Seatbelt's \texttt{(deny network*)}, \texttt{blindtrial} uses atomic directory-based file exchange via the broker directory variable (\texttt{BLINDTRIAL\_\allowbreak BROKER\_DIR}) on macOS, Windows, Docker, and Podman, retaining fast Unix sockets on native Linux \texttt{bwrap}.
+
+\section{Zero-Token Deterministic and Automatic-Differentiation Probes}
+
+Before spending a single language-model token, \texttt{blindtrial} runs deterministic probes targeting mathematically indisputable failure classes:
+
+\begin{enumerate}
+  \item \textbf{Tabular, econometric, and time-series probes (\texttt{probes.py}):} fixed-seed determinism, declared metric bounds, future-tail causality (perturbing strictly post-cutoff rows and checking prefix-invariant training metrics for temporal leakage), row-order permutation invariance, feature scale invariance, seed stability, held-out poisoning, and conservation checks.
+  \item \textbf{Stateful dynamical simulator probes (\texttt{simulator\_probes.py}):} five trajectory-level probes for conserving simulators covering causal exogenous tail invariance on $[0, t_{\mathrm{cut}})$, extensive seeding-scale equivariance and intensive ratio invariance, independent double-entry ledger conservation outside the simulator process, time-step halving stability, and exogenous non-degeneracy.
+  \item \textbf{Differentiable-programming probes (\texttt{autodiff\_probes.py} via \texttt{audit-module}):} five zero-token probes that audit any Python callable \texttt{pkg.mod:fn} directly inside large numerical libraries without requiring a wrapper script. They test reverse-mode gradient finiteness at zero and boundary inputs (catching single-\texttt{where} dead-branch not-a-number gradient leaks), reverse-mode gradient agreement with central finite differences (catching broken custom backward passes), silent not-a-number absorption, eager versus compiled (\texttt{jax.jit}) versus batched (\texttt{jax.vmap}) parity on Google's JAX library, and silent 64-bit to 32-bit floating-point precision downgrades across JAX, PyTorch, and NumPy.
+\end{enumerate}
+
+\section{Two-Stage Code-Blind Discovery and Cold Confirmation}
+
+Zero-token probes catch structural invariants quickly, but domain-specific formula errors, sign inversions, and subtle statistical mismatches require targeted hypothesis generation. In \texttt{--mode standard}, whenever zero-token probes pass cleanly, \texttt{blindtrial} escalates to a two-stage auditor (\texttt{H08\_confirm\_H10}):
+
+\begin{itemize}
+  \item \textbf{Stage 1 (Code-Blind Hunter):} receives only the short scientific contract, observed baseline metrics, and the list of already-cleared probes. It never sees target source code. To convict, it must synthesize a standalone witness script that executes the real target through the opaque broker and reproduces exit code 42 twice identically. Anti-bluff receipts block zero-execution bluffs and require at least two distinct hashed input datasets for perturbation failure classes (leakage, null survival, and symmetry).
+  \item \textbf{Stage 2 (Cold Source Confirmation):} triggers only on a bitwise-identical Stage 1 conviction. An independent reviewer inspects the actual target source file, docstrings, and mathematical definitions, actively trying to overturn convention mismatches, invalid inputs, or witness math errors before confirming a defect.
+\end{itemize}
+
+In \texttt{--mode deep}, \texttt{blindtrial} adds a cross-paradigm differential oracle (\texttt{H02}) that synthesizes an independent minimal reference implementation from the contract and compares its outputs against the target pipeline inside isolated containers.
+
+\section{Batch Courtrooms, Signed Patch Proofs, and GitHub Actions}
+
+Large research codebases and multi-agent audit campaigns often accumulate directories of standalone witness scripts. \texttt{blindtrial} ships two native courtroom commands for repeatable regression workflows:
+
+\begin{itemize}
+  \item \texttt{blindtrial replay-suite} runs every Python witness in a directory in parallel inside clean double-replayed isolation, enforces declared \texttt{--forbidden-glob} custody exclusions, classifies each witness (\texttt{convict}, \texttt{pass}, \texttt{inconclusive}, or \texttt{error}), and exits 42 if any defect reproduces.
+  \item \texttt{blindtrial verify-cure} takes a pre-patch repository, a patched repository, and a witness directory, certifying that every witness reproduces \texttt{CONVICT} twice identically before the patch and \texttt{PASS} twice identically after the patch. It emits a SHA-256-hashed \texttt{CureCertificate} and exits 0 strictly when $N/N \rightarrow 0/N$ clearance holds.
+\end{itemize}
+
+For continuous integration, any repository can add automated pull-request auditing inside a workflow file (\texttt{.github/workflows/\allowbreak blindtrial.yml}) in six lines via the root composite action \texttt{uses: murzua7/blindtrial@v1}. The action installs the appropriate operating-system isolation backend, runs \texttt{blindtrial doctor} and \texttt{blindtrial audit}, writes a Markdown verdict table to the GitHub Step Summary, and uploads the JSON certificate, HTML report, and failing witness script as workflow artifacts.
+
+\section{Empirical Validation, Scope, and Recorded Blind Spots}
+
+\texttt{blindtrial} has been validated across two complementary empirical studies summarized in Table~\ref{tab:validation}. First, on a controlled benchmark of 76 published academic replication packages (152 pipelines drawn from 54 open-licensed repositories spanning machine learning, econometrics, scientific computing, agent-based models, and AI-evolved solvers), zero-token \texttt{H03} probes recorded 0 false positives across 69 clean benchmarks while catching 27 of 76 discriminating faults (29 raw) at zero API cost. Across 36 strictly unseen first-pass blind papers (35 clean), two-stage \texttt{H08\_confirm\_H10} held 0 of 34 (0.0\%) clean false positives on Google Gemini 4 and 1 of 35 (2.9\%) on OpenAI Codex, reaching a 35 of 36 (97.2\%) discriminating catch rate (36 of 36 raw). Over the exact same 35 clean unseen papers, static OpenAI Codex code review false-positived on 13 of 35 (37.1\%), while static Google Gemini 4 missed a single-sign flip in DeepMind's 49-column AlphaTensor factorization caught by every container auditor. Six genuine upstream bugs were discovered in unmodified public replication code during benchmark construction, including a running-mean zero-reset bug in \texttt{online-ml/river@40c3190}.
+
+\begin{table}[t]
+\centering
+\caption{Empirical validation summary across the controlled 76-paper academic benchmark (54 open-source repositories) and the anonymized 400-repository Wild-400 empirical audit.}
+\label{tab:validation}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{2.9cm}Y>{\raggedright\arraybackslash}p{2.6cm}@{}}
+\toprule
+Validation Study & Scope & Key Outcome & Provenance \\
+\midrule
+Controlled zero-token probes & 76 papers (69 clean) & 0 / 69 (0.0\%) clean false positives; 27 / 76 discriminating catches & \texttt{results/v10/} \\
+Unseen blind two-stage audit & 36 papers (35 clean) & 35 / 36 (97.2\%) catch; 0.0\%--2.9\% clean false positives & \texttt{results/v10/} \\
+Static language-model baseline & 35 unseen clean papers & 13 / 35 (37.1\%) clean false positives (OpenAI Codex) & \texttt{results/v10/} \\
+Wild-400 public Python audit & 400 repos (1.81M stars) & 572 confirmed bugs in 301 / 400 repos (75.25\%, 95.65\% precision) & Anonymized public report \\
+Wild-400 flagship subset & 45 repos ($>10{,}000$ stars) & 37 / 45 (82.2\%) confirmed silent bugs & Anonymized public report \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Second, in the anonymized Wild-400 audit of 400 disjoint, Open Source Initiative (OSI)-licensed scientific Python repositories (1,813,248 combined GitHub stars, median 1,491 stars, four balanced 100-repository domains), \texttt{blindtrial} executed 684 network-isolated double-replayed witnesses, obtained 598 bitwise-identical convictions, and confirmed 572 genuine silent bugs (211 severe, 317 moderate, 44 boundary; 26 overturned, 95.65\% cold confirmation precision) across 301 of 400 repositories (75.25\%, exact 95\% confidence interval 70.72\% to 79.40\%), including 155 repositories (38.75\%) with severe core defects. Individual Wild-400 repository names remain anonymized while coordinated private maintainer disclosures proceed.
+
+\textbf{Scope and recorded blind spots.} Every verification tool has explicit boundaries. First, \texttt{blindtrial} verifies observable input-output invariants and numerical behaviour, not whether a mathematical model is empirically true of the physical world. Second, \texttt{--isolation local} protects host files and enforces double replay on Windows without Docker, but does not provide kernel network isolation and records \texttt{network\_isolated: false} explicitly. Third, a pipeline that is non-deterministic under a fixed seed produces \texttt{INCONCLUSIVE} rather than \texttt{CONVICT} until seeding is fixed. Fourth, passing all probes reduces defect risk sharply but does not constitute a formal proof of total absence of bugs outside the tested invariants.
+
+\section{Worked Example: From Unaudited Repository to Certified Patch}
+
+The following six commands take any research repository from initial discovery through catching a silent numerical bug and certifying the fix:
+
+\begin{verbatim}
+# 1. Install BlindTrial (pure Python 3.12+ standard library, zero deps)
+pip install "git+https://github.com/murzua7/blindtrial.git@v1"
+
+# 2. Generate blindtrial.toml and optional GitHub Action workflow
+blindtrial init ./my-paper --github-action
+
+# 3. Verify isolation backend, contract lint, and 2x baseline determinism
+blindtrial doctor ./my-paper
+
+# 4. Run zero-token deterministic probes (Linux bwrap, macOS seatbelt, or Docker)
+blindtrial audit ./my-paper \
+  --out blindtrial-certificate.json \
+  --html-out blindtrial-report.html \
+  --save-witness failing_witness.py
+
+# 5. Audit a standalone numerical function directly (JAX, PyTorch, or NumPy)
+blindtrial audit-module ./my-library my_pkg.losses:smooth_hinge --framework jax
+
+# 6. After patching the bug, certify N/N -> 0/N clearance across commits
+blindtrial verify-cure ./my-paper-before ./my-paper-after ./failing_witness.py \
+  --out cure-certificate.json
+\end{verbatim}
+
+Exit code \texttt{0} confirms a clean pass or certified cure, exit code \texttt{42} indicates a bitwise-reproducible contract violation, and exit code \texttt{1} reports a setup, configuration, or runtime error. Every generated certificate, HTML report, and witness script is plain text and ready to archive alongside a paper submission or pull request.
+
+\end{document}

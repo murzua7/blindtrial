@@ -1,0 +1,73 @@
+# Derived and verified numbers appearing in docs/handbook/blindtrial-handbook.tex
+# Every value is computed directly from the blindtrial repository (commit 6cfa1db) or
+# from frozen empirical result JSON files under results/ and docs/reports/.
+
+package_version = 1.0.0
+python_min_version = 3.12
+runtime_dependencies = 0
+source_files_count = 25
+source_lines_total = 20620
+
+# Module line counts (measured directly on src/blindtrial/*.py, 2026-12-27):
+# spec.py = 339
+# config.py = 650
+# adapter.py = 283
+# sandbox.py = 2530
+# probes.py = 1037
+# simulator_probes.py = 479
+# autodiff_probes.py = 453
+# courtroom.py = 387
+# audit.py = 1412
+# cli.py = 921
+# semantic_faults.py = 495
+# auditors/ (6 files) = 3854
+# benchmark/ (3 files) = 1533
+# guards & monitors (taskboot 1721, spec_audit_guards 1910, streaming_monitors 1162, judge_calibration_guards 1234) = 6027
+# __init__.py = 220
+
+# Controlled academic benchmark corpus (results/v10/pooled_summary_76_real_papers.json, THIRD_PARTY_NOTICES.md):
+controlled_real_papers = 76
+controlled_real_pipelines = 152
+controlled_upstream_repos = 54
+unseen_blind_papers = 36
+unseen_blind_clean = 35
+h08_confirm_h10_gemini_clean_fp = 0
+h08_confirm_h10_gemini_clean_runnable = 34
+h08_confirm_h10_gemini_catch = 33
+h08_confirm_h10_gemini_runnable = 35
+h08_confirm_h10_codex_clean_fp = 1
+h08_confirm_h10_codex_clean_runnable = 35
+h08_confirm_h10_codex_catch = 32
+h08_confirm_h10_union_disc = 35
+h08_confirm_h10_union_raw = 36
+static_judge_codex_clean_fp = 13
+static_judge_codex_clean_fp_pct = 37.1
+h03_zero_token_clean_fp = 0
+h03_zero_token_clean_total = 69
+h03_zero_token_disc_catch = 27
+h03_zero_token_raw_catch = 29
+controlled_genuine_upstream_bugs = 6
+
+# Wild-400 empirical validation (docs/reports/2026-12-27-blindtrial-wild400-public-report.html):
+wild400_repos = 400
+wild400_total_stars = 1813248
+wild400_median_stars = 1491
+wild400_domains = 4
+wild400_repos_per_domain = 100
+wild400_witnesses_executed = 684
+wild400_double_replayed_convicts = 598
+wild400_confirmed_bugs = 572
+wild400_confirmed_severe = 211
+wild400_confirmed_moderate = 317
+wild400_confirmed_edge = 44
+wild400_overturned = 26
+wild400_precision_pct = 95.65
+wild400_bugged_repos = 301
+wild400_bugged_repo_pct = 75.25
+wild400_bugged_ci95_lo = 70.72
+wild400_bugged_ci95_hi = 79.40
+wild400_severe_repos = 155
+wild400_severe_repo_pct = 38.75
+wild400_flagship_gt10k_bugged = 37
+wild400_flagship_gt10k_total = 45
+wild400_flagship_gt10k_pct = 82.2

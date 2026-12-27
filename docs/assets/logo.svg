@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 600" width="520" height="600" role="img" aria-labelledby="lt ld">
+  <title id="lt">blindtrial emblem</title>
+  <desc id="ld">Hexagonal dark-indigo shield enclosing an opaque test chamber and dual deterministic replay tracks.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.35" y2="1">
+      <stop offset="0" stop-color="#1e293b"/>
+      <stop offset="1" stop-color="#0b1120"/>
+    </linearGradient>
+    <linearGradient id="trackA" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2dd4bf"/>
+      <stop offset="1" stop-color="#38bdf8"/>
+    </linearGradient>
+    <linearGradient id="trackB" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#818cf8"/>
+      <stop offset="1" stop-color="#38bdf8"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.4" r="0.52">
+      <stop offset="0" stop-color="#38bdf8" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="hex">
+      <polygon points="260,16 496,152 496,448 260,584 24,448 24,152"/>
+    </clipPath>
+  </defs>
+
+  <polygon points="260,16 496,152 496,448 260,584 24,448 24,152" fill="url(#bg)"/>
+  <g clip-path="url(#hex)">
+    <rect x="0" y="0" width="520" height="600" fill="url(#glow)"/>
+
+    <!-- outer isolation ring -->
+    <rect x="92" y="108" width="336" height="272" rx="22" fill="#0f172a" fill-opacity="0.72"
+          stroke="#38bdf8" stroke-opacity="0.42" stroke-width="3" stroke-dasharray="10 7"/>
+
+    <!-- opaque target box -->
+    <rect x="190" y="160" width="140" height="128" rx="14" fill="#1e293b" stroke="#94a3b8" stroke-width="3.5"/>
+    <path d="M232,208 L232,194 C232,178 244,168 260,168 C276,168 288,178 288,194 L288,208"
+          fill="none" stroke="#5eead4" stroke-width="6" stroke-linecap="round"/>
+    <rect x="220" y="208" width="80" height="54" rx="10" fill="#0f172a" stroke="#5eead4" stroke-width="4"/>
+    <circle cx="260" cy="232" r="7" fill="#5eead4"/>
+    <line x1="260" y1="238" x2="260" y2="250" stroke="#5eead4" stroke-width="4" stroke-linecap="round"/>
+
+    <!-- twin deterministic replay tracks -->
+    <path d="M52,320 L132,320 C156,320 162,216 190,216" fill="none" stroke="url(#trackA)" stroke-width="5.5" stroke-linecap="round"/>
+    <path d="M52,350 L144,350 C168,350 172,248 190,248" fill="none" stroke="url(#trackB)" stroke-width="5.5" stroke-linecap="round"/>
+    <path d="M330,216 C358,216 364,320 388,320 L468,320" fill="none" stroke="url(#trackA)" stroke-width="5.5" stroke-linecap="round"/>
+    <path d="M330,248 C348,248 352,350 376,350 L468,350" fill="none" stroke="url(#trackB)" stroke-width="5.5" stroke-linecap="round"/>
+
+    <!-- deterministic match nodes -->
+    <circle cx="132" cy="320" r="8" fill="#2dd4bf" stroke="#0b1120" stroke-width="3"/>
+    <circle cx="144" cy="350" r="8" fill="#818cf8" stroke="#0b1120" stroke-width="3"/>
+    <circle cx="388" cy="320" r="8" fill="#38bdf8" stroke="#0b1120" stroke-width="3"/>
+    <circle cx="376" cy="350" r="8" fill="#38bdf8" stroke="#0b1120" stroke-width="3"/>
+
+    <!-- 2x badge inside chamber -->
+    <rect x="204" y="314" width="112" height="36" rx="18" fill="#0b1120" stroke="#38bdf8" stroke-width="2.5"/>
+    <text x="260" y="338" text-anchor="middle" fill="#e2e8f0"
+          font-family="'JetBrains Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-size="16" font-weight="700">2x EXACT</text>
+  </g>
+
+  <text x="260" y="446" text-anchor="middle" fill="#f8fafc"
+        font-family="'Inter','Helvetica Neue',Helvetica,Arial,sans-serif" font-size="56" font-weight="800"
+        letter-spacing="0.5">blindtrial</text>
+  <text x="260" y="482" text-anchor="middle" fill="#7dd3fc"
+        font-family="'JetBrains Mono','DejaVu Sans Mono',Menlo,Consolas,monospace" font-size="16" font-weight="600"
+        letter-spacing="2.5">CONTAINERS CONVICT</text>
+
+  <polygon points="260,16 496,152 496,448 260,584 24,448 24,152" fill="none" stroke="#38bdf8" stroke-width="11"
+           stroke-linejoin="round"/>
+</svg>
