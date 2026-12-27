@@ -27,7 +27,7 @@ blindtrial doctor /path/to/your-paper
 
 `blindtrial doctor` confirms your isolation container works, lints your contract for vague phrasing or missing files, and runs your pipeline twice with the same seed to prove fixed-seed determinism.
 
-Run the zero-token deterministic audit (zero application programming interface (API) key required, 0 out of 57 historical clean false alarms across 64 published papers):
+Run the zero-token deterministic audit (zero application programming interface (API) key required, 0 out of 69 historical clean false alarms across 76 published papers):
 
 ```bash
 blindtrial audit /path/to/your-paper \
@@ -150,3 +150,27 @@ blindtrial verify-witness /path/to/your-paper failing_witness.py --opaque-target
 ```
 
 Fix the bug in your repository and re-run `blindtrial verify-witness` until exit code `0` confirms the bug is gone.
+
+## 6. Zero-Token Static Scanning and Pre-Commit Hooks
+
+Run BlindTrial's pure-stdlib static scientific bug detectors (18 Gold-Tier default rules or 80 Clean-Tier rules) with zero model tokens and no container setup:
+
+```bash
+# Default high-precision 18-rule scan (exit 42 if findings occur)
+blindtrial scan /path/to/your-repo --tier gold --fail-on-findings
+
+# Full 80-rule clean-tier scan with JSON output
+blindtrial scan /path/to/your-repo --tier clean --json --out static-findings.json
+```
+
+Add BlindTrial directly to `.pre-commit-config.yaml` so every commit runs the 18 Gold-Tier rules automatically:
+
+```yaml
+repos:
+  - repo: https://github.com/murzua7/blindtrial
+    rev: v1
+    hooks:
+      - id: blindtrial-scan
+```
+
+Use `id: blindtrial-scan-clean` to run all 80 Clean-Tier detectors on every commit.

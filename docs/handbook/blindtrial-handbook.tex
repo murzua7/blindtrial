@@ -40,7 +40,7 @@
 \renewcommand{\headrulewidth}{0.4pt}
 \renewcommand{\headrule}{\hbox to\headwidth{\color{rulecol}\leaders\hrule height \headrulewidth\hfill}}
 
-\setlength{\parskip}{4.0pt}
+\setlength{\parskip}{3.3pt}
 \setlength{\parindent}{0pt}
 \emergencystretch=1em
 
@@ -56,7 +56,7 @@
 \thispagestyle{plain}
 
 \begin{abstract}
-Scientific code rarely fails by crashing. When a data scaler fits across a held-out test split, a dynamic time warping loop breaks ties wrongly, or a single conditional branch leaks not-a-number gradients under reverse-mode differentiation, the script still finishes with exit code zero and writes plausible summary metrics. Static code review struggles on both sides of this problem: reviewers miss subtle numerical sign flips in large arrays while raising frequent false alarms on unfamiliar conventions. We built the open-source Python package \texttt{blindtrial} (25 source modules, 20,620 lines, zero runtime dependencies) to audit research pipelines from outside using executable witness scripts inside read-only, network-isolated environments. A repository is convicted only when a standalone witness script reproduces a contract violation identically across two independent clean runs (exit code 42 with bitwise-identical finite evidence). \texttt{blindtrial} runs natively across Linux (\texttt{bwrap}), macOS (built-in Seatbelt \texttt{sandbox-exec}), Docker and Podman containers, Windows local mode, and GitHub Actions pull requests. Across 76 published academic replication packages drawn from 54 open-source repositories, zero-token probes recorded 0 false positives across 69 clean benchmarks, while two-stage code-blind auditing caught 35 of 36 unseen bugs at 0.0\% to 2.9\% clean false positives versus 37.1\% for static language-model review. In a subsequent anonymized study of 400 disjoint scientific Python repositories totaling 1,813,248 GitHub stars, \texttt{blindtrial} confirmed 572 silent bugs across 301 repositories (75.25\%, 95.65\% confirmation precision).
+Scientific code rarely fails by crashing. When a data scaler fits across a held-out test split, a dynamic time warping loop breaks ties wrongly, or a single conditional branch leaks not-a-number gradients under reverse-mode differentiation, the script still finishes with exit code zero and writes plausible summary metrics. Static code review struggles on both sides of this problem: reviewers miss subtle numerical sign flips in large arrays while raising frequent false alarms on unfamiliar conventions. We built the open-source Python package \texttt{blindtrial} (107 pure standard-library modules totaling 55,375 lines, zero runtime dependencies) to audit research pipelines from outside using executable witness scripts inside read-only, network-isolated environments, paired with 18 Gold-Tier (80 Clean-Tier) zero-token static detectors. A repository is convicted only when a standalone witness script reproduces a contract violation identically across two independent clean runs (exit code 42 with bitwise-identical finite evidence). \texttt{blindtrial} runs natively across Linux (\texttt{bwrap}), macOS (built-in Seatbelt \texttt{sandbox-exec}), Docker and Podman containers, Windows local mode, Git pre-commit hooks, and GitHub Actions pull requests. Across 76 published academic replication packages drawn from 54 open-source repositories, zero-token probes recorded 0 false positives across 69 clean benchmarks, while two-stage code-blind auditing caught 35 of 36 unseen bugs at 0.0\% to 2.9\% clean false positives versus 37.1\% for static language-model review. In a subsequent anonymized study of 500 disjoint scientific Python repositories totaling 1,966,838 GitHub stars, \texttt{blindtrial} confirmed 736 silent bugs across 387 repositories (77.40\%, 95.34\% confirmation precision).
 \end{abstract}
 
 \section{Architecture and the Five-Step Verification Loop}
@@ -98,11 +98,11 @@ Consider why reading source code alone is an unreliable instrument for verifying
 \label{fig:workflow}
 \end{figure}
 
-The installable Python package ships under the Massachusetts Institute of Technology (MIT) licence for Python 3.12 and newer with strictly zero runtime dependencies. Every core module imports only the Python standard library and follows an inward dependency order from pure contracts (\texttt{spec.py}) outward through isolation (\texttt{sandbox.py}), zero-token probes (\texttt{probes.py}, \texttt{simulator\_probes.py}, \texttt{autodiff\_probes.py}), batch execution (\texttt{courtroom.py}), and command-line orchestration (\texttt{cli.py}). Table~\ref{tab:modules} summarizes all 25 source files totaling 20,620 lines.
+The installable Python package ships under the Massachusetts Institute of Technology (MIT) licence for Python 3.12 and newer with strictly zero runtime dependencies. Every core module imports only the Python standard library and follows an inward dependency order from pure contracts (\texttt{spec.py}) outward through isolation (\texttt{sandbox.py}), zero-token probes (\texttt{probes.py}, \texttt{simulator\_probes.py}, \texttt{autodiff\_probes.py}) and static detectors (\texttt{static\_detectors/*}), batch execution (\texttt{courtroom.py}), and command-line orchestration (\texttt{cli.py}). Table~\ref{tab:modules} summarizes all 107 source files totaling 55,375 lines (25 core modules at 20,719 lines plus 82 static detector modules at 34,656 lines).
 
 \begin{table}[t]
 \centering
-\caption{Package architecture of \texttt{blindtrial} version 1.0.0 (25 pure standard-library Python files, 20,620 lines total, zero external runtime dependencies).}
+\caption{Package architecture of \texttt{blindtrial} version 1.0.0 (107 pure standard-library Python files, 55,375 lines total, zero external runtime dependencies).}
 \label{tab:modules}
 \footnotesize
 \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{1.55cm}>{\raggedright\arraybackslash}p{4.6cm}rrY@{}}
@@ -113,11 +113,12 @@ Contracts & \texttt{spec.py} & 1 & 339 & Domain contracts, finite-number guards,
 Config & \texttt{config.py}, \texttt{adapter.py} & 2 & 933 & \texttt{blindtrial.toml} parser, multi-target suites, R/Julia/Python bridges \\
 Isolation & \texttt{sandbox.py} & 1 & 2,530 & \texttt{bwrap}, macOS Seatbelt, Docker/Podman, opaque broker, custody globs \\
 Probes & \texttt{probes.py}, \texttt{simulator\_probes.py}, \texttt{autodiff\_probes.py} & 3 & 1,969 & Zero-token tabular, simulator, and JAX/PyTorch/NumPy autodiff probes \\
-Courtroom & \texttt{courtroom.py}, \texttt{audit.py}, \texttt{cli.py} & 3 & 2,720 & \texttt{init}, \texttt{doctor}, \texttt{audit}, \texttt{audit-module}, \texttt{replay-suite}, \texttt{verify-cure} \\
+Static & \texttt{static\_detectors/*} & 82 & 34,656 & 18 Gold-Tier (80 Clean-Tier) pure-stdlib AST bug detectors (\texttt{blindtrial scan}) \\
+Courtroom & \texttt{courtroom.py}, \texttt{audit.py}, \texttt{cli.py} & 3 & 2,805 & \texttt{init}, \texttt{doctor}, \texttt{audit}, \texttt{scan}, \texttt{audit-module}, \texttt{replay-suite}, \texttt{verify-cure} \\
 Auditors & \texttt{auditors/*} & 6 & 3,854 & Pure-stdlib model clients, code-blind hunters, differential oracle, runner \\
 Calibration & \texttt{semantic\_faults.py}, \texttt{benchmark/*} & 4 & 2,028 & Silent-fault verification and synthetic starter and checking suites \\
 Guards & \texttt{taskboot.py}, \texttt{spec\_audit\_guards.py}, \texttt{streaming\_monitors.py}, \texttt{judge\_calibration\_guards.py} & 4 & 6,027 & Task-level statistical certification, Lean spec guards, calibration checks \\
-Surface & \texttt{\_\_init\_\_.py} & 1 & 220 & Public package interface exports \\
+Surface & \texttt{\_\_init\_\_.py} & 1 & 234 & Public package interface exports \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -164,6 +165,7 @@ Before spending a single language-model token, \texttt{blindtrial} runs determin
   \item \textbf{Tabular, econometric, and time-series probes (\texttt{probes.py}):} fixed-seed determinism, declared metric bounds, future-tail causality (perturbing strictly post-cutoff rows and checking prefix-invariant training metrics for temporal leakage), row-order permutation invariance, feature scale invariance, seed stability, held-out poisoning, and conservation checks.
   \item \textbf{Stateful dynamical simulator probes (\texttt{simulator\_probes.py}):} five trajectory-level probes for conserving simulators covering causal exogenous tail invariance on $[0, t_{\mathrm{cut}})$, extensive seeding-scale equivariance and intensive ratio invariance, independent double-entry ledger conservation outside the simulator process, time-step halving stability, and exogenous non-degeneracy.
   \item \textbf{Differentiable-programming probes (\texttt{autodiff\_probes.py} via \texttt{audit-module}):} five zero-token probes that audit any Python callable \texttt{pkg.mod:fn} directly inside large numerical libraries without requiring a wrapper script. They test reverse-mode gradient finiteness at zero and boundary inputs (catching single-\texttt{where} dead-branch not-a-number gradient leaks), reverse-mode gradient agreement with central finite differences (catching broken custom backward passes), silent not-a-number absorption, eager versus compiled (\texttt{jax.jit}) versus batched (\texttt{jax.vmap}) parity on Google's JAX library, and silent 64-bit to 32-bit floating-point precision downgrades across JAX, PyTorch, and NumPy.
+  \item \textbf{Zero-token static scientific detectors (\texttt{static\_detectors/} via \texttt{blindtrial scan}):} 18 Gold-Tier default rules (and 80 Clean-Tier rules) built purely on Python's standard \texttt{ast} module that flag recurring silent numerical defects (such as variance passed as standard deviation, FFT sign inversions, unaligned pandas additions, and unmasked autograd backward paths) in milliseconds with no container setup. They also ship as ready-to-use Git hooks in \texttt{.pre-commit-hooks.yaml} (\texttt{blindtrial-scan} and \texttt{blindtrial-scan-clean}).
 \end{enumerate}
 
 \section{Two-Stage Code-Blind Discovery and Cold Confirmation}
@@ -194,7 +196,7 @@ For continuous integration, any repository can add automated pull-request auditi
 
 \begin{table}[t]
 \centering
-\caption{Empirical validation summary across the controlled 76-paper academic benchmark (54 open-source repositories) and the anonymized 400-repository Wild-400 empirical audit.}
+\caption{Empirical validation summary across the controlled 76-paper academic benchmark (54 open-source repositories) and the anonymized 500-repository Wild-500 empirical audit.}
 \label{tab:validation}
 \footnotesize
 \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}p{2.9cm}Y>{\raggedright\arraybackslash}p{2.6cm}@{}}
@@ -204,19 +206,19 @@ Validation Study & Scope & Key Outcome & Provenance \\
 Controlled zero-token probes & 76 papers (69 clean) & 0 / 69 (0.0\%) clean false positives; 27 / 76 discriminating catches & \texttt{results/v10/} \\
 Unseen blind two-stage audit & 36 papers (35 clean) & 35 / 36 (97.2\%) catch; 0.0\%--2.9\% clean false positives & \texttt{results/v10/} \\
 Static language-model baseline & 35 unseen clean papers & 13 / 35 (37.1\%) clean false positives (OpenAI Codex) & \texttt{results/v10/} \\
-Wild-400 public Python audit & 400 repos (1.81M stars) & 572 confirmed bugs in 301 / 400 repos (75.25\%, 95.65\% precision) & Anonymized public report \\
-Wild-400 flagship subset & 45 repos ($>10{,}000$ stars) & 37 / 45 (82.2\%) confirmed silent bugs & Anonymized public report \\
+Wild-500 public Python audit & 500 repos (1.97M stars) & 736 confirmed bugs in 387 / 500 repos (77.40\%, 95.34\% precision) & Anonymized public report \\
+Wild-500 flagship subset & 46 repos ($>10{,}000$ stars) & 38 / 46 (82.6\%) confirmed silent bugs & Anonymized public report \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Second, in the anonymized Wild-400 audit of 400 disjoint, Open Source Initiative (OSI)-licensed scientific Python repositories (1,813,248 combined GitHub stars, median 1,491 stars, four balanced 100-repository domains), \texttt{blindtrial} executed 684 network-isolated double-replayed witnesses, obtained 598 bitwise-identical convictions, and confirmed 572 genuine silent bugs (211 severe, 317 moderate, 44 boundary; 26 overturned, 95.65\% cold confirmation precision) across 301 of 400 repositories (75.25\%, exact 95\% confidence interval 70.72\% to 79.40\%), including 155 repositories (38.75\%) with severe core defects. Individual Wild-400 repository names remain anonymized while coordinated private maintainer disclosures proceed.
+Second, in the anonymized Wild-500 audit of 500 disjoint, Open Source Initiative (OSI)-licensed scientific Python repositories (1,966,838 combined GitHub stars, median 1,271 stars, five balanced 100-repository waves across four domains), \texttt{blindtrial} executed 865 network-isolated double-replayed witnesses, obtained 772 bitwise-identical convictions, and confirmed 736 genuine silent bugs (302 severe, 381 moderate, 53 boundary; 36 overturned, 95.34\% cold confirmation precision) across 387 of 500 repositories (77.40\%, exact 95\% confidence interval 73.48\% to 80.99\%), including 217 repositories (43.4\%) with severe core defects and 38 of 46 flagship libraries above 10,000 stars (82.6\%). Individual Wild-500 repository names remain anonymized while coordinated private maintainer disclosures proceed.
 
 \textbf{Scope and recorded blind spots.} Every verification tool has explicit boundaries. First, \texttt{blindtrial} verifies observable input-output invariants and numerical behaviour, not whether a mathematical model is empirically true of the physical world. Second, \texttt{--isolation local} protects host files and enforces double replay on Windows without Docker, but does not provide kernel network isolation and records \texttt{network\_isolated: false} explicitly. Third, a pipeline that is non-deterministic under a fixed seed produces \texttt{INCONCLUSIVE} rather than \texttt{CONVICT} until seeding is fixed. Fourth, passing all probes reduces defect risk sharply but does not constitute a formal proof of total absence of bugs outside the tested invariants.
 
 \section{Worked Example: From Unaudited Repository to Certified Patch}
 
-The following six commands take any research repository from initial discovery through catching a silent numerical bug and certifying the fix:
+The following seven commands take any research repository from initial discovery through catching a silent numerical bug and certifying the fix:
 
 \begin{verbatim}
 # 1. Install BlindTrial (pure Python 3.12+ standard library, zero deps)
@@ -228,16 +230,19 @@ blindtrial init ./my-paper --github-action
 # 3. Verify isolation backend, contract lint, and 2x baseline determinism
 blindtrial doctor ./my-paper
 
-# 4. Run zero-token deterministic probes (Linux bwrap, macOS seatbelt, or Docker)
+# 4. Run zero-token static detectors (18 Gold-Tier rules, zero container needed)
+blindtrial scan ./my-paper --tier gold --fail-on-findings
+
+# 5. Run zero-token deterministic probes (Linux bwrap, macOS seatbelt, or Docker)
 blindtrial audit ./my-paper \
   --out blindtrial-certificate.json \
   --html-out blindtrial-report.html \
   --save-witness failing_witness.py
 
-# 5. Audit a standalone numerical function directly (JAX, PyTorch, or NumPy)
+# 6. Audit a standalone numerical function directly (JAX, PyTorch, or NumPy)
 blindtrial audit-module ./my-library my_pkg.losses:smooth_hinge --framework jax
 
-# 6. After patching the bug, certify N/N -> 0/N clearance across commits
+# 7. After patching the bug, certify N/N -> 0/N clearance across commits
 blindtrial verify-cure ./my-paper-before ./my-paper-after ./failing_witness.py \
   --out cure-certificate.json
 \end{verbatim}

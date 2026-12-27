@@ -52,16 +52,19 @@ blindtrial init /path/to/your-paper
 # 3. Verify isolation backend, contract lint, and 2x baseline determinism
 blindtrial doctor /path/to/your-paper
 
-# 4. Run zero-token deterministic probes (0 API cost, 0/69 clean false positives)
+# 4. Run 18 zero-token static Python bug detectors (or add to .pre-commit-config.yaml)
+blindtrial scan /path/to/your-paper --tier gold --fail-on-findings
+
+# 5. Run zero-token deterministic probes (0 API cost, 0/69 clean false positives)
 blindtrial audit /path/to/your-paper \
   --out blindtrial-certificate.json \
   --html-out blindtrial-report.html \
   --save-witness failing_witness.py
 
-# 5. Audit any JAX, PyTorch, or NumPy function directly without writing a wrapper
+# 6. Audit any JAX, PyTorch, or NumPy function directly without writing a wrapper
 blindtrial audit-module /path/to/your-library my_pkg.losses:smooth_hinge --framework jax
 
-# 6. Certify a patch once fixed (proves N/N CONVICT before -> 0/N PASS after)
+# 7. Certify a patch once fixed (proves N/N CONVICT before -> 0/N PASS after)
 blindtrial verify-cure ./repo-before ./repo-after ./failing_witness.py --out cure-certificate.json
 ```
 

@@ -1,0 +1,15 @@
+- id: blindtrial-scan
+  name: BlindTrial zero-token static scan (Gold-18 tier)
+  description: Run 18 high-precision pure-stdlib scientific Python static bug detectors at zero model cost.
+  entry: blindtrial scan --tier gold --fail-on-findings .
+  language: python
+  types: [python]
+  pass_filenames: false
+
+- id: blindtrial-scan-clean
+  name: BlindTrial zero-token static scan (Clean-80 tier)
+  description: Run all 80 pure-stdlib scientific Python static bug detectors at zero model cost.
+  entry: blindtrial scan --tier clean --fail-on-findings .
+  language: python
+  types: [python]
+  pass_filenames: false

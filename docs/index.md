@@ -38,6 +38,9 @@ blindtrial audit /path/to/your-paper \
   --html-out blindtrial-report.html \
   --save-witness failing_witness.py
 
+# Run 18 high-precision zero-token static Python bug detectors (no container or API key needed)
+blindtrial scan /path/to/your-paper --tier gold --fail-on-findings
+
 # Audit any JAX, PyTorch, or NumPy function directly without writing a wrapper
 blindtrial audit-module /path/to/your-library my_pkg.losses:smooth_hinge --framework jax
 ```
