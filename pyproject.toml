@@ -64,6 +64,7 @@ select = ["E", "F", "I", "W", "UP", "B"]
 "tools/build_real12_r6.py" = ["E501"]
 "tools/run_real12_r6.py" = ["E501"]
 "tools/analyze_v10.py" = ["E501"]
+"src/blindtrial/static_detectors/rules/*.py" = ["E501", "B023"]
 
 [tool.mypy]
 python_version = "3.12"
