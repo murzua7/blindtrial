@@ -25,7 +25,9 @@ from blindtrial.benchmark.starter import BenchmarkPair, materialize_starter_benc
 from blindtrial.sandbox import (
     CONVICT_EXIT_CODE,
     DEFAULT_DOCKER_IMAGE,
+    ISOLATION_CHOICES,
     IsolationMode,
+    parse_isolation_option,
     verify_witness,
 )
 from blindtrial.semantic_faults import calibrate_auditor
@@ -157,8 +159,9 @@ def _audit_repo_with_pair(
 
 
 def _cmd_demo(args: argparse.Namespace) -> int:
-    preferred = IsolationMode.SUBPROCESS_CLEAN if args.allow_subprocess_clean else None
-    strict = not args.allow_subprocess_clean
+    preferred, strict = parse_isolation_option(
+        args.isolation, allow_subprocess_clean=args.allow_subprocess_clean
+    )
 
     with tempfile.TemporaryDirectory(prefix="blindtrial_demo_") as td:
         pairs = materialize_starter_benchmark(Path(td), calibrated_null_guard=True)
@@ -184,8 +187,9 @@ def _cmd_demo(args: argparse.Namespace) -> int:
 
 
 def _cmd_verify_witness(args: argparse.Namespace) -> int:
-    preferred = IsolationMode.SUBPROCESS_CLEAN if args.allow_subprocess_clean else None
-    strict = not args.allow_subprocess_clean
+    preferred, strict = parse_isolation_option(
+        args.isolation, allow_subprocess_clean=args.allow_subprocess_clean
+    )
     repo_path = Path(args.repo)
     witness_path = Path(args.witness)
     if not repo_path.is_dir():
@@ -220,8 +224,9 @@ def _cmd_verify_witness(args: argparse.Namespace) -> int:
 
 
 def _cmd_compare(args: argparse.Namespace) -> int:
-    preferred = IsolationMode.SUBPROCESS_CLEAN if args.allow_subprocess_clean else None
-    strict = not args.allow_subprocess_clean
+    preferred, strict = parse_isolation_option(
+        args.isolation, allow_subprocess_clean=args.allow_subprocess_clean
+    )
     arms = tuple(a.strip() for a in str(args.arms).split(",") if a.strip())
     if not arms:
         raise SystemExit("--arms must specify at least one auditor arm")
@@ -330,6 +335,7 @@ def _cmd_init(args: argparse.Namespace) -> int:
             domain=args.domain,
             env=env_pairs,
             allow_subprocess_clean=args.allow_subprocess_clean,
+            isolation=args.isolation,
             docker_image=args.docker_image,
             write_github_action=args.github_action,
             overwrite=args.overwrite,
@@ -372,6 +378,7 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
         rep = diagnose_repository(
             Path(args.repo),
             allow_subprocess_clean=args.allow_subprocess_clean,
+            isolation=args.isolation,
             docker_image=args.docker_image,
         )
     except FileNotFoundError as exc:
@@ -386,7 +393,9 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     print(f"  Config: {rep.config_path}")
     print(
         f"  Isolation: backend={rep.selected_backend} ({rep.backend_version}), "
-        f"strict={rep.strict_isolation}, bwrap={rep.bwrap_available}, docker={rep.docker_available}"
+        f"strict={rep.strict_isolation}, bwrap={rep.bwrap_available}, "
+        f"seatbelt={rep.seatbelt_available}, docker={rep.docker_available}, "
+        f"podman={rep.podman_available}"
     )
     if rep.baseline_ok:
         preview = ", ".join(f"{k}={v:.6g}" for k, v in sorted(rep.baseline_metrics.items())[:6])
@@ -414,6 +423,7 @@ def _cmd_audit(args: argparse.Namespace) -> int:
             docker_image=args.docker_image,
             require_digest_pin=args.require_digest_pin,
             allow_subprocess_clean=args.allow_subprocess_clean,
+            isolation=args.isolation,
             save_witness_path=save_w,
         )
     except (FileNotFoundError, ValueError, RuntimeError) as exc:
@@ -523,6 +533,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     init_p.add_argument("--overwrite", action="store_true", help="Overwrite existing config.")
     init_p.add_argument("--docker-image", default=DEFAULT_DOCKER_IMAGE)
+    init_p.add_argument(
+        "--isolation",
+        default="auto",
+        choices=ISOLATION_CHOICES,
+        help="Isolation backend: auto (bwrap/seatbelt/docker/podman) or explicit backend/local.",
+    )
     init_p.add_argument("--allow-subprocess-clean", action="store_true")
     init_p.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
     init_p.set_defaults(func=_cmd_init)
@@ -533,6 +549,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     doc_p.add_argument("repo", nargs="?", default=".", help="Repo directory or blindtrial.toml.")
     doc_p.add_argument("--docker-image", default=DEFAULT_DOCKER_IMAGE)
+    doc_p.add_argument(
+        "--isolation",
+        default="auto",
+        choices=ISOLATION_CHOICES,
+        help="Isolation backend: auto (bwrap/seatbelt/docker/podman) or explicit backend/local.",
+    )
     doc_p.add_argument("--allow-subprocess-clean", action="store_true")
     doc_p.add_argument("--json", action="store_true", help="Emit machine-readable JSON.")
     doc_p.set_defaults(func=_cmd_doctor)
@@ -566,11 +588,23 @@ def build_parser() -> argparse.ArgumentParser:
     )
     aud_p.add_argument("--docker-image", default=DEFAULT_DOCKER_IMAGE)
     aud_p.add_argument("--require-digest-pin", action="store_true")
+    aud_p.add_argument(
+        "--isolation",
+        default="auto",
+        choices=ISOLATION_CHOICES,
+        help="Isolation backend: auto (bwrap/seatbelt/docker/podman) or explicit backend/local.",
+    )
     aud_p.add_argument("--allow-subprocess-clean", action="store_true")
     aud_p.add_argument("--json", action="store_true", help="Emit JSON report to stdout.")
     aud_p.set_defaults(func=_cmd_audit)
 
     demo = sub.add_parser("demo", help="Run the 6-pipeline cross-domain building benchmark.")
+    demo.add_argument(
+        "--isolation",
+        default="auto",
+        choices=ISOLATION_CHOICES,
+        help="Isolation backend: auto (bwrap/seatbelt/docker/podman) or explicit backend/local.",
+    )
     demo.add_argument(
         "--allow-subprocess-clean",
         action="store_true",
@@ -593,6 +627,12 @@ def build_parser() -> argparse.ArgumentParser:
     vw.add_argument("--parallel-double-replay", action="store_true")
     vw.add_argument("--docker-image", default=DEFAULT_DOCKER_IMAGE)
     vw.add_argument("--require-digest-pin", action="store_true")
+    vw.add_argument(
+        "--isolation",
+        default="auto",
+        choices=ISOLATION_CHOICES,
+        help="Isolation backend: auto (bwrap/seatbelt/docker/podman) or explicit backend/local.",
+    )
     vw.add_argument("--allow-subprocess-clean", action="store_true")
     vw.set_defaults(func=_cmd_verify_witness)
 
@@ -650,6 +690,12 @@ def build_parser() -> argparse.ArgumentParser:
     cmp_p.add_argument("--look-id", default="")
     cmp_p.add_argument("--tag", default="blind", choices=("blind", "sighted"))
     cmp_p.add_argument("--out", default=None, help="Optional path to save JSON comparison report.")
+    cmp_p.add_argument(
+        "--isolation",
+        default="auto",
+        choices=ISOLATION_CHOICES,
+        help="Isolation backend: auto (bwrap/seatbelt/docker/podman) or explicit backend/local.",
+    )
     cmp_p.add_argument("--allow-subprocess-clean", action="store_true")
     cmp_p.set_defaults(func=_cmd_compare)
     return parser

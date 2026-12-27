@@ -67,8 +67,102 @@ _PERTURBATION_CLASSES: frozenset[FailureClass] = frozenset(
 
 class IsolationMode(StrEnum):
     DOCKER = "docker"
+    PODMAN = "podman"
     BWRAP = "bwrap"
+    SEATBELT = "seatbelt"
     SUBPROCESS_CLEAN = "subprocess_clean"
+
+
+ISOLATION_CHOICES: tuple[str, ...] = ("auto", "bwrap", "seatbelt", "docker", "podman", "local")
+_STRICT_NETWORK_MODES: frozenset[IsolationMode] = frozenset(
+    {
+        IsolationMode.DOCKER,
+        IsolationMode.PODMAN,
+        IsolationMode.BWRAP,
+        IsolationMode.SEATBELT,
+    }
+)
+_OCI_MODES: frozenset[IsolationMode] = frozenset({IsolationMode.DOCKER, IsolationMode.PODMAN})
+
+
+def parse_isolation_option(
+    isolation: str = "auto",
+    *,
+    allow_subprocess_clean: bool = False,
+) -> tuple[IsolationMode | None, bool]:
+    """Map CLI/API isolation string + legacy flag to ``(preferred_backend, strict_isolation)``."""
+    key = isolation.strip().lower()
+    if key not in ISOLATION_CHOICES:
+        raise ValueError(
+            f"Unknown isolation mode {isolation!r}; expected one of {list(ISOLATION_CHOICES)}"
+        )
+    if key == "local" or (key == "auto" and allow_subprocess_clean):
+        return IsolationMode.SUBPROCESS_CLEAN, False
+    if key == "auto":
+        return None, True
+    return IsolationMode(key), True
+
+
+def _oci_binary(mode: IsolationMode) -> str:
+    return "podman" if mode == IsolationMode.PODMAN else "docker"
+
+
+_WINDOWS_ESSENTIAL_ENV_KEYS: tuple[str, ...] = (
+    "PATH",
+    "SYSTEMROOT",
+    "COMSPEC",
+    "WINDIR",
+    "TEMP",
+    "TMP",
+    "PATHEXT",
+    "USERPROFILE",
+    "LOCALAPPDATA",
+)
+
+
+def _clean_local_env(extra: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Build a minimal deterministic environment safe on Linux, macOS, and Windows."""
+    base: dict[str, str] = {
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONHASHSEED": "0",
+        "OMP_NUM_THREADS": "1",
+        "OPENBLAS_NUM_THREADS": "1",
+        "MKL_NUM_THREADS": "1",
+    }
+    if os.name == "nt":
+        for key in _WINDOWS_ESSENTIAL_ENV_KEYS:
+            val = os.environ.get(key)
+            if val is not None:
+                base[key] = val
+    else:
+        base["PATH"] = os.environ.get("PATH", "/usr/bin:/bin")
+    return _merge_extra_env(base, extra)
+
+
+def _escape_sbpl_path(path: Path) -> str:
+    """Escape a resolved filesystem path for safe embedding inside a macOS Seatbelt profile."""
+    raw = str(path.resolve())
+    if any(ch in raw for ch in ("\n", "\r", "\x00")):
+        raise ValueError(f"Unsafe control character in Seatbelt path: {raw!r}")
+    return raw.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def _build_seatbelt_profile(writable_dirs: Sequence[Path]) -> str:
+    """Build a macOS Seatbelt (`sandbox-exec`) profile denying network and host writes."""
+    lines = [
+        "(version 1)",
+        "(allow default)",
+        "(deny network*)",
+        "(deny file-write*)",
+        '(allow file-write* (literal "/dev/null"))',
+    ]
+    seen: set[str] = set()
+    for d in writable_dirs:
+        esc = _escape_sbpl_path(d)
+        if esc not in seen:
+            seen.add(esc)
+            lines.append(f'(allow file-write* (subpath "{esc}"))')
+    return "\n".join(lines) + "\n"
 
 
 @dataclass(frozen=True)
@@ -206,7 +300,12 @@ def _is_safe_rw_cache_dir(cand: Path) -> bool:
 
 
 _PROTECTED_ENV_KEYS: frozenset[str] = frozenset(
-    {"BLINDTRIAL_TARGET_DIR", "BLINDTRIAL_BROKER_SOCK", "PYTHONHASHSEED"}
+    {
+        "BLINDTRIAL_TARGET_DIR",
+        "BLINDTRIAL_BROKER_SOCK",
+        "BLINDTRIAL_BROKER_DIR",
+        "PYTHONHASHSEED",
+    }
 )
 
 
@@ -363,12 +462,49 @@ def _probe_backend_uncached(mode: IsolationMode, python_bin: str) -> bool:
         except (subprocess.TimeoutExpired, OSError):
             return False
         return proc.returncode == 0 and proc.stdout.strip() == "ok"
+    if mode == IsolationMode.SEATBELT:
+        if sys.platform != "darwin" or shutil.which("sandbox-exec") is None:
+            return False
+        profile = "(version 1)\n(allow default)\n(deny network*)\n"
+        check_code = (
+            "import socket\n"
+            "s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)\n"
+            "s.settimeout(1.0)\n"
+            "try:\n"
+            "    s.connect(('1.1.1.1', 80))\n"
+            "except OSError:\n"
+            "    print('ok')\n"
+            "else:\n"
+            "    raise SystemExit(99)\n"
+            "finally:\n"
+            "    s.close()\n"
+        )
+        cmd = ["sandbox-exec", "-p", profile, python_bin, "-I", "-c", check_code]
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=10, check=False)
+        except (subprocess.TimeoutExpired, OSError):
+            return False
+        return proc.returncode == 0 and proc.stdout.strip() == "ok"
     if mode == IsolationMode.DOCKER:
         if shutil.which("docker") is None:
             return False
         try:
             proc = subprocess.run(
                 ["docker", "info", "--format", "{{.ServerVersion}}"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+            )
+        except (subprocess.TimeoutExpired, OSError):
+            return False
+        return proc.returncode == 0
+    if mode == IsolationMode.PODMAN:
+        if shutil.which("podman") is None:
+            return False
+        try:
+            proc = subprocess.run(
+                ["podman", "info", "--format", "{{.Version.Version}}"],
                 capture_output=True,
                 text=True,
                 timeout=10,
@@ -394,6 +530,8 @@ def get_backend_version(mode: IsolationMode) -> str:
             ver = p.stdout.strip() or "bwrap"
         except (subprocess.TimeoutExpired, OSError):
             ver = "bwrap"
+    elif mode == IsolationMode.SEATBELT:
+        ver = f"macOS sandbox-exec (Seatbelt, python {sys.version.split()[0]})"
     elif mode == IsolationMode.DOCKER:
         try:
             p = subprocess.run(
@@ -406,8 +544,20 @@ def get_backend_version(mode: IsolationMode) -> str:
             ver = p.stdout.strip() or "docker"
         except (subprocess.TimeoutExpired, OSError):
             ver = "docker"
+    elif mode == IsolationMode.PODMAN:
+        try:
+            p = subprocess.run(
+                ["podman", "info", "--format", "podman {{.Version.Version}}"],
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
+            ver = p.stdout.strip() or "podman"
+        except (subprocess.TimeoutExpired, OSError):
+            ver = "podman"
     else:
-        ver = f"subprocess_clean (python {sys.version.split()[0]})"
+        ver = f"subprocess_clean ({sys.platform}, python {sys.version.split()[0]})"
     with _PROBE_CACHE_LOCK:
         _BACKEND_VERSION_CACHE[mode] = ver
     return ver
@@ -423,20 +573,27 @@ def select_backend(
     if preferred is not None:
         if not probe_backend(preferred, python_bin=python_bin):
             raise IsolationUnavailableError(f"Requested backend {preferred.value!r} is unavailable")
-        net_iso = preferred in (IsolationMode.DOCKER, IsolationMode.BWRAP)
+        net_iso = preferred in _STRICT_NETWORK_MODES
         if strict_isolation and not net_iso:
             raise IsolationUnavailableError(
                 "strict_isolation=True forbids subprocess_clean (no network namespace isolation)"
             )
         return preferred, net_iso
 
-    for candidate in (IsolationMode.BWRAP, IsolationMode.DOCKER):
+    for candidate in (
+        IsolationMode.BWRAP,
+        IsolationMode.SEATBELT,
+        IsolationMode.DOCKER,
+        IsolationMode.PODMAN,
+    ):
         if probe_backend(candidate, python_bin=python_bin):
             return candidate, True
     if strict_isolation:
         raise IsolationUnavailableError(
-            "Neither bwrap (--unshare-net) nor docker (--network=none) is usable on this host; "
-            "pass strict_isolation=False only for explicit nested-sandbox local tests"
+            "No strict network-isolated backend (Linux bwrap, macOS sandbox-exec, Docker, or "
+            "Podman) is usable on this host; install Docker/Podman Desktop, run on GitHub "
+            "Actions, or pass --isolation local (strict_isolation=False) for local non-isolated "
+            "execution on Windows/macOS"
         )
     return IsolationMode.SUBPROCESS_CLEAN, False
 
@@ -523,11 +680,11 @@ def _validate_broker_extra_args(extra_args: Sequence[str]) -> str | None:
 
 
 def _install_opaque_proxy_stub(opaque_repo: Path, target_script_relpath: str) -> None:
-    """Write a zero-source-code socket-proxy stub at target_script_relpath."""
+    """Write a zero-source-code IPC proxy stub (directory or Unix socket) at target relpath."""
     entry = opaque_repo / target_script_relpath
     entry.parent.mkdir(parents=True, exist_ok=True)
     stub = """\
-import base64, json, os, socket, struct, sys
+import base64, json, os, secrets, socket, struct, sys, time
 from pathlib import Path
 
 def _recv_exact(sock, n):
@@ -538,6 +695,23 @@ def _recv_exact(sock, n):
             raise RuntimeError("Opaque broker closed connection unexpectedly")
         buf.extend(chunk)
     return bytes(buf)
+
+def _call_broker_dir(broker_dir, payload):
+    bdir = Path(broker_dir)
+    req_id = f"{os.getpid()}_{time.monotonic_ns()}_{secrets.token_hex(4)}"
+    req_tmp = bdir / f"req_{req_id}.tmp"
+    req_file = bdir / f"req_{req_id}.json"
+    resp_file = bdir / f"resp_{req_id}.json"
+    req_tmp.write_text(json.dumps(payload), encoding="utf-8")
+    os.replace(req_tmp, req_file)
+    while not resp_file.is_file():
+        time.sleep(0.005)
+    raw = resp_file.read_text(encoding="utf-8")
+    try:
+        resp_file.unlink()
+    except OSError:
+        pass
+    return json.loads(raw)
 
 def main():
     args = sys.argv[1:]
@@ -596,14 +770,18 @@ def main():
         "config_b64": config_b64,
         "extra": extra,
     }
-    req = json.dumps(payload).encode("utf-8")
-    sock_path = os.environ["BLINDTRIAL_BROKER_SOCK"]
-    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
-        s.connect(sock_path)
-        s.sendall(struct.pack(">I", len(req)) + req)
-        hdr = _recv_exact(s, 4)
-        (resp_len,) = struct.unpack(">I", hdr)
-        resp = json.loads(_recv_exact(s, resp_len).decode("utf-8"))
+    broker_dir = os.environ.get("BLINDTRIAL_BROKER_DIR", "")
+    if broker_dir:
+        resp = _call_broker_dir(broker_dir, payload)
+    else:
+        req = json.dumps(payload).encode("utf-8")
+        sock_path = os.environ["BLINDTRIAL_BROKER_SOCK"]
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.connect(sock_path)
+            s.sendall(struct.pack(">I", len(req)) + req)
+            hdr = _recv_exact(s, 4)
+            (resp_len,) = struct.unpack(">I", hdr)
+            resp = json.loads(_recv_exact(s, resp_len).decode("utf-8"))
     if resp.get("out_b64") is not None and out_path is not None:
         out_p = Path(out_path)
         out_p.parent.mkdir(parents=True, exist_ok=True)
@@ -648,7 +826,7 @@ def _send_framed_json(conn: socket.socket, payload: dict[str, Any]) -> None:
 
 
 class _OpaqueTargetBroker:
-    """Host-side Unix-socket broker executing the real target in a separate isolated container."""
+    """Host-side IPC broker executing the real target in a separate isolated container/sandbox."""
 
     def __init__(
         self,
@@ -660,6 +838,7 @@ class _OpaqueTargetBroker:
         docker_image: str,
         sock_path: Path,
         deadline: float,
+        transport: str = "auto",
     ) -> None:
         self.staged_repo = staged_repo
         self.target_script_relpath = target_script_relpath
@@ -667,7 +846,13 @@ class _OpaqueTargetBroker:
         self.python_bin = python_bin
         self.docker_image = docker_image
         self.sock_path = sock_path
+        self.broker_dir = sock_path.parent
         self.deadline = deadline
+        if transport == "auto":
+            has_af_unix = hasattr(socket, "AF_UNIX")
+            self.transport = "unix" if (mode == IsolationMode.BWRAP and has_af_unix) else "dir"
+        else:
+            self.transport = transport
         self.invocations = 0
         self.input_hashes: set[str] = set()
         self._lock = threading.Lock()
@@ -676,15 +861,18 @@ class _OpaqueTargetBroker:
         self._thread: threading.Thread | None = None
 
     def start(self) -> None:
-        self.sock_path.parent.mkdir(parents=True, exist_ok=True)
-        if self.sock_path.exists():
-            self.sock_path.unlink()
-        srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-        srv.bind(str(self.sock_path))
-        srv.listen(16)
-        srv.settimeout(0.1)
-        self._sock = srv
-        self._thread = threading.Thread(target=self._serve, daemon=True)
+        self.broker_dir.mkdir(parents=True, exist_ok=True)
+        if self.transport == "unix":
+            if self.sock_path.exists():
+                self.sock_path.unlink()
+            srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            srv.bind(str(self.sock_path))
+            srv.listen(16)
+            srv.settimeout(0.1)
+            self._sock = srv
+            self._thread = threading.Thread(target=self._serve, daemon=True)
+        else:
+            self._thread = threading.Thread(target=self._serve_dir, daemon=True)
         self._thread.start()
 
     def stop(self) -> tuple[int, int]:
@@ -751,15 +939,46 @@ class _OpaqueTargetBroker:
                     *sim_args,
                     *extra_args,
                 ]
-                env: dict[str, str] | None = {
-                    "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-                    "PYTHONDONTWRITEBYTECODE": "1",
-                    "PYTHONHASHSEED": "0",
-                    "OMP_NUM_THREADS": "1",
-                    "OPENBLAS_NUM_THREADS": "1",
-                    "MKL_NUM_THREADS": "1",
-                }
+                env: dict[str, str] | None = _clean_local_env()
                 cwd: str | None = str(self.staged_repo)
+            elif self.mode == IsolationMode.SEATBELT:
+                sb_tmp = call_dir / "tmp"
+                sb_tmp.mkdir(parents=True, exist_ok=True)
+                profile = _build_seatbelt_profile([call_dir, sb_tmp])
+                target_root = str(self.staged_repo.resolve())
+                target_entry = str((self.staged_repo / self.target_script_relpath).resolve())
+                bootstrap_sb = (
+                    "import runpy, sys; "
+                    f"sys.path.insert(0, {target_root!r}); "
+                    f"sys.argv = [{target_entry!r}, *sys.argv[1:]]; "
+                    f"runpy.run_path({target_entry!r}, run_name='__main__')"
+                )
+                sim_args_sb: list[str] = []
+                if mode_val is not None:
+                    sim_args_sb.extend(["--mode", mode_val])
+                if config_bytes is not None:
+                    sim_args_sb.extend(["--config", str(cfg_file.resolve())])
+                cmd = [
+                    "sandbox-exec",
+                    "-p",
+                    profile,
+                    self.python_bin,
+                    "-I",
+                    "-c",
+                    bootstrap_sb,
+                    "--data",
+                    str(in_file.resolve()),
+                    "--out",
+                    str(out_file.resolve()),
+                    "--seed",
+                    seed_val,
+                    *sim_args_sb,
+                    *extra_args,
+                ]
+                env = _clean_local_env(
+                    {"TMPDIR": str(sb_tmp.resolve()), "HOME": str(sb_tmp.resolve())}
+                )
+                cwd = target_root
             elif self.mode == IsolationMode.BWRAP:
                 real_py = _bwrap_python_exec(self.python_bin)
                 container_entry = f"/work/target/{self.target_script_relpath}"
@@ -847,7 +1066,7 @@ class _OpaqueTargetBroker:
                 if config_bytes is not None:
                     sim_args_d.extend(["--config", "/work/io/config.json"])
                 cmd = [
-                    "docker",
+                    _oci_binary(self.mode),
                     "run",
                     "--rm",
                     "--network=none",
@@ -923,50 +1142,78 @@ class _OpaqueTargetBroker:
                 "out_b64": out_b64,
             }
 
+    def _process_request(self, req: dict[str, Any]) -> dict[str, Any]:
+        data_b64 = req.get("data_b64")
+        data_bytes = base64.b64decode(data_b64) if isinstance(data_b64, str) else None
+        seed_val = str(req.get("seed", "0"))
+        raw_mode = req.get("mode")
+        mode_val = str(raw_mode) if isinstance(raw_mode, str) and raw_mode else None
+        cfg_b64 = req.get("config_b64")
+        config_bytes = base64.b64decode(cfg_b64) if isinstance(cfg_b64, str) else None
+        raw_extra = req.get("extra", [])
+        extra_args = [str(x) for x in raw_extra] if isinstance(raw_extra, list) else []
+        arg_err = _validate_broker_extra_args(extra_args)
+        if arg_err is not None:
+            return {"returncode": 2, "stdout": "", "stderr": arg_err, "out_b64": None}
+        resp = self._run_target_once(
+            data_bytes,
+            seed_val,
+            extra_args,
+            mode_val=mode_val,
+            config_bytes=config_bytes,
+        )
+        out_b64 = resp.get("out_b64")
+        has_valid_out = isinstance(out_b64, str) and len(out_b64) > 0
+        if int(resp.get("returncode", 1)) == 0 and has_valid_out:
+            with self._lock:
+                self.invocations += 1
+                if data_bytes is not None:
+                    h = hashlib.sha256(data_bytes).hexdigest()
+                    if mode_val or config_bytes is not None:
+                        cfg_h = (
+                            hashlib.sha256(config_bytes).hexdigest()
+                            if config_bytes is not None
+                            else ""
+                        )
+                        self.input_hashes.add(f"{h}:{seed_val}:{mode_val or ''}:{cfg_h}")
+                    else:
+                        self.input_hashes.add(f"{h}:{seed_val}")
+        return resp
+
     def _handle_conn(self, conn: socket.socket) -> None:
         with conn:
             conn.settimeout(5.0)
             req = _recv_framed_json(conn)
-            data_b64 = req.get("data_b64")
-            data_bytes = base64.b64decode(data_b64) if isinstance(data_b64, str) else None
-            seed_val = str(req.get("seed", "0"))
-            raw_mode = req.get("mode")
-            mode_val = str(raw_mode) if isinstance(raw_mode, str) and raw_mode else None
-            cfg_b64 = req.get("config_b64")
-            config_bytes = base64.b64decode(cfg_b64) if isinstance(cfg_b64, str) else None
-            raw_extra = req.get("extra", [])
-            extra_args = [str(x) for x in raw_extra] if isinstance(raw_extra, list) else []
-            arg_err = _validate_broker_extra_args(extra_args)
-            if arg_err is not None:
-                _send_framed_json(
-                    conn,
-                    {"returncode": 2, "stdout": "", "stderr": arg_err, "out_b64": None},
-                )
-                return
-            resp = self._run_target_once(
-                data_bytes,
-                seed_val,
-                extra_args,
-                mode_val=mode_val,
-                config_bytes=config_bytes,
-            )
-            out_b64 = resp.get("out_b64")
-            has_valid_out = isinstance(out_b64, str) and len(out_b64) > 0
-            if int(resp.get("returncode", 1)) == 0 and has_valid_out:
-                with self._lock:
-                    self.invocations += 1
-                    if data_bytes is not None:
-                        h = hashlib.sha256(data_bytes).hexdigest()
-                        if mode_val or config_bytes is not None:
-                            cfg_h = (
-                                hashlib.sha256(config_bytes).hexdigest()
-                                if config_bytes is not None
-                                else ""
-                            )
-                            self.input_hashes.add(f"{h}:{seed_val}:{mode_val or ''}:{cfg_h}")
-                        else:
-                            self.input_hashes.add(f"{h}:{seed_val}")
+            resp = self._process_request(req)
             _send_framed_json(conn, resp)
+
+    def _serve_dir(self) -> None:
+        while not self._stop.is_set():
+            try:
+                req_files = sorted(self.broker_dir.glob("req_*.json"))
+            except OSError:
+                break
+            if not req_files:
+                time.sleep(0.005)
+                continue
+            for rf in req_files:
+                req_id = rf.stem[len("req_") :]
+                resp_tmp = self.broker_dir / f"resp_{req_id}.tmp"
+                resp_file = self.broker_dir / f"resp_{req_id}.json"
+                try:
+                    raw = rf.read_text(encoding="utf-8")
+                    rf.unlink(missing_ok=True)
+                    parsed = json.loads(raw)
+                    if not isinstance(parsed, dict):
+                        raise ValueError("Broker payload must be a JSON object")
+                    resp = self._process_request(parsed)
+                except Exception as exc:  # noqa: BLE001 — reply error without crashing broker loop
+                    resp = {"returncode": 1, "stdout": "", "stderr": str(exc), "out_b64": None}
+                try:
+                    resp_tmp.write_text(json.dumps(resp), encoding="utf-8")
+                    os.replace(resp_tmp, resp_file)
+                except OSError:
+                    pass
 
     def _serve(self) -> None:
         assert self._sock is not None
@@ -1200,22 +1447,46 @@ def _execute_once(
                         str(receipts_host_file),
                         str(real_host_dir / "entry_script.py"),
                     )
-                env = _merge_extra_env(
-                    {
-                        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-                        "PYTHONDONTWRITEBYTECODE": "1",
-                        "PYTHONHASHSEED": "0",
-                        "OMP_NUM_THREADS": "1",
-                        "OPENBLAS_NUM_THREADS": "1",
-                        "MKL_NUM_THREADS": "1",
-                        "BLINDTRIAL_TARGET_DIR": str(witness_target_dir),
-                    },
-                    extra_env,
-                )
-                if use_broker:
-                    env["BLINDTRIAL_BROKER_SOCK"] = str(sock_host_path)
+                env = _clean_local_env(extra_env)
+                env["BLINDTRIAL_TARGET_DIR"] = str(witness_target_dir)
+                if use_broker and broker is not None:
+                    if broker.transport == "dir":
+                        env["BLINDTRIAL_BROKER_DIR"] = str(sock_dir)
+                    else:
+                        env["BLINDTRIAL_BROKER_SOCK"] = str(sock_host_path)
                 cmd = [python_bin, "-I", str(witness_file)]
                 cwd: str | None = str(witness_target_dir)
+            elif mode == IsolationMode.SEATBELT:
+                sb_tmp = tmp / f"sbtmp_{receipt_nonce}"
+                sb_tmp.mkdir(parents=True, exist_ok=True)
+                writable_dirs: list[Path] = [sb_tmp]
+                if use_broker:
+                    writable_dirs.append(sock_dir)
+                elif require_target_execution:
+                    receipts_host_dir.mkdir(parents=True, exist_ok=True)
+                    wrapped = _install_receipt_wrapper(
+                        staged_repo,
+                        real_host_dir,
+                        target_script_relpath,
+                        str(receipts_host_file.resolve()),
+                        str((real_host_dir / "entry_script.py").resolve()),
+                    )
+                    if wrapped:
+                        writable_dirs.append(receipts_host_dir)
+                for p_rw, _dst_rw in extra_rw_binds:
+                    res_rw = p_rw.resolve()
+                    if not _is_safe_rw_cache_dir(res_rw):
+                        raise ValueError(f"Unsafe or missing extra_rw_bind directory: {p_rw}")
+                    writable_dirs.append(res_rw)
+                profile = _build_seatbelt_profile(writable_dirs)
+                env = _clean_local_env(extra_env)
+                env["BLINDTRIAL_TARGET_DIR"] = str(witness_target_dir.resolve())
+                env["TMPDIR"] = str(sb_tmp.resolve())
+                env["HOME"] = str(sb_tmp.resolve())
+                if use_broker:
+                    env["BLINDTRIAL_BROKER_DIR"] = str(sock_dir.resolve())
+                cmd = ["sandbox-exec", "-p", profile, python_bin, "-I", str(witness_file.resolve())]
+                cwd = str(witness_target_dir.resolve())
             elif mode == IsolationMode.BWRAP:
                 real_py = _bwrap_python_exec(python_bin)
                 container_target = "/work/target"
@@ -1311,14 +1582,24 @@ def _execute_once(
                 container_sock_dir = f"/work/.bt_s_{receipt_nonce}"
                 docker_extra: list[str] = []
                 if use_broker:
-                    docker_extra.extend(
-                        [
-                            "-v",
-                            f"{sock_dir}:{container_sock_dir}:rw",
-                            "-e",
-                            f"BLINDTRIAL_BROKER_SOCK={container_sock_dir}/b.sock",
-                        ]
-                    )
+                    if broker is not None and broker.transport == "dir":
+                        docker_extra.extend(
+                            [
+                                "-v",
+                                f"{sock_dir}:{container_sock_dir}:rw",
+                                "-e",
+                                f"BLINDTRIAL_BROKER_DIR={container_sock_dir}",
+                            ]
+                        )
+                    else:
+                        docker_extra.extend(
+                            [
+                                "-v",
+                                f"{sock_dir}:{container_sock_dir}:rw",
+                                "-e",
+                                f"BLINDTRIAL_BROKER_SOCK={container_sock_dir}/b.sock",
+                            ]
+                        )
                 elif require_target_execution:
                     receipts_host_dir.mkdir(parents=True, exist_ok=True)
                     wrapped = _install_receipt_wrapper(
@@ -1355,7 +1636,7 @@ def _execute_once(
                         docker_extra.extend(["-e", f"{ek}={ev}"])
                 env = {}
                 cmd = [
-                    "docker",
+                    _oci_binary(mode),
                     "run",
                     "--rm",
                     "--network=none",
@@ -1396,7 +1677,7 @@ def _execute_once(
                 proc = subprocess.run(
                     cmd,
                     cwd=cwd,
-                    env=env if mode != IsolationMode.DOCKER else None,
+                    env=env if mode not in _OCI_MODES else None,
                     capture_output=True,
                     text=True,
                     timeout=timeout_seconds,
@@ -1479,14 +1760,14 @@ def run_target_script_isolated(
 ) -> dict[str, float]:
     """Execute a target pipeline script inside clean isolation and return finite JSON metrics."""
     timeout_val = _validate_timeout_seconds(timeout_seconds)
-    if require_digest_pin and preferred_backend == IsolationMode.DOCKER:
+    if require_digest_pin and preferred_backend in _OCI_MODES:
         validate_docker_digest_pin(docker_image)
     mode, _net_iso = select_backend(
         preferred_backend,
         strict_isolation=strict_isolation,
         python_bin=python_bin,
     )
-    if require_digest_pin and mode == IsolationMode.DOCKER:
+    if require_digest_pin and mode in _OCI_MODES:
         validate_docker_digest_pin(docker_image)
     data_src = repo_dir / data_relpath
     if not data_src.is_file():
@@ -1565,7 +1846,36 @@ def run_target_script_isolated(
                 "MKL_NUM_THREADS": "1",
             }
             cwd: str | None = None
-        elif mode == IsolationMode.DOCKER:
+        elif mode == IsolationMode.SEATBELT:
+            sb_tmp = td_path / "tmp"
+            sb_tmp.mkdir(parents=True, exist_ok=True)
+            profile = _build_seatbelt_profile([io_dir, sb_tmp])
+            target_root = str(staged.resolve())
+            target_entry = str((staged / script_relpath).resolve())
+            bootstrap = (
+                "import runpy, sys; "
+                f"sys.path.insert(0, {target_root!r}); "
+                f"sys.argv = [{target_entry!r}, *sys.argv[1:]]; "
+                f"runpy.run_path({target_entry!r}, run_name='__main__')"
+            )
+            cmd = [
+                "sandbox-exec",
+                "-p",
+                profile,
+                python_bin,
+                "-I",
+                "-c",
+                bootstrap,
+                "--data",
+                str((staged / data_relpath).resolve()),
+                "--out",
+                str(out_file.resolve()),
+                "--seed",
+                str(seed),
+            ]
+            env = _clean_local_env({"TMPDIR": str(sb_tmp.resolve()), "HOME": str(sb_tmp.resolve())})
+            cwd = target_root
+        elif mode in _OCI_MODES:
             container_entry = f"/work/target/{script_relpath}"
             bootstrap = (
                 "import runpy, sys; "
@@ -1574,7 +1884,7 @@ def run_target_script_isolated(
                 f"runpy.run_path({container_entry!r}, run_name='__main__')"
             )
             cmd = [
-                "docker",
+                _oci_binary(mode),
                 "run",
                 "--rm",
                 "--network=none",
@@ -1635,14 +1945,7 @@ def run_target_script_isolated(
                 "--seed",
                 str(seed),
             ]
-            env = {
-                "PATH": "/usr/bin:/bin",
-                "PYTHONDONTWRITEBYTECODE": "1",
-                "PYTHONHASHSEED": "0",
-                "OMP_NUM_THREADS": "1",
-                "OPENBLAS_NUM_THREADS": "1",
-                "MKL_NUM_THREADS": "1",
-            }
+            env = _clean_local_env()
             cwd = str(staged)
         proc = subprocess.run(
             cmd,
@@ -1699,14 +2002,14 @@ def run_isolated_python_task(
         raise FileNotFoundError(f"Task io_dir does not exist: {io_dir}")
     if isinstance(memory_mb, bool) or not isinstance(memory_mb, int) or memory_mb < 128:
         raise ValueError(f"memory_mb must be an integer >= 128, got {memory_mb!r}")
-    if require_digest_pin and preferred_backend == IsolationMode.DOCKER:
+    if require_digest_pin and preferred_backend in _OCI_MODES:
         validate_docker_digest_pin(docker_image)
     mode, _net_iso = select_backend(
         preferred_backend,
         strict_isolation=strict_isolation,
         python_bin=python_bin,
     )
-    if require_digest_pin and mode == IsolationMode.DOCKER:
+    if require_digest_pin and mode in _OCI_MODES:
         validate_docker_digest_pin(docker_image)
 
     raw_mounts = {} if ro_mounts is None else dict(ro_mounts)
@@ -1719,16 +2022,18 @@ def run_isolated_python_task(
 
     validated_bwrap_binds = _build_extra_bwrap_mounts(extra_ro_binds, extra_rw_binds)
 
-    base_env = {
-        "PATH": "/usr/bin:/bin"
-        if mode != IsolationMode.SUBPROCESS_CLEAN
-        else os.environ.get("PATH", "/usr/bin:/bin"),
-        "PYTHONDONTWRITEBYTECODE": "1",
-        "PYTHONHASHSEED": "0",
-        "OMP_NUM_THREADS": "1",
-        "OPENBLAS_NUM_THREADS": "1",
-        "MKL_NUM_THREADS": "1",
-    }
+    base_env = (
+        {
+            "PATH": "/usr/bin:/bin",
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "PYTHONHASHSEED": "0",
+            "OMP_NUM_THREADS": "1",
+            "OPENBLAS_NUM_THREADS": "1",
+            "MKL_NUM_THREADS": "1",
+        }
+        if mode in (IsolationMode.BWRAP, IsolationMode.DOCKER, IsolationMode.PODMAN)
+        else _clean_local_env()
+    )
     env_map: dict[str, str] = _merge_extra_env(base_env, extra_env)
     run_env: dict[str, str] | None = env_map
 
@@ -1781,7 +2086,25 @@ def run_isolated_python_task(
             *[str(a) for a in args],
         ]
         cwd: str | None = None
-    elif mode == IsolationMode.DOCKER:
+    elif mode == IsolationMode.SEATBELT:
+        writable_sb: list[Path] = [io_dir.resolve()]
+        for p_rw, _dst_rw in extra_rw_binds:
+            res_rw = p_rw.resolve()
+            if not _is_safe_rw_cache_dir(res_rw):
+                raise ValueError(f"Unsafe or missing extra_rw_bind directory: {p_rw}")
+            writable_sb.append(res_rw)
+        profile = _build_seatbelt_profile(writable_sb)
+        cmd = [
+            "sandbox-exec",
+            "-p",
+            profile,
+            python_bin,
+            "-I",
+            str(script_path.resolve()),
+            *[str(a) for a in args],
+        ]
+        cwd = str(io_dir.resolve())
+    elif mode in _OCI_MODES:
         docker_extra: list[str] = []
         for dst_mount, src_path in sorted(mounts.items()):
             docker_extra.extend(["-v", f"{src_path.resolve()}:{dst_mount}:ro"])
@@ -1799,7 +2122,7 @@ def run_isolated_python_task(
         for ek, ev in sorted(env_map.items()):
             docker_extra.extend(["-e", f"{ek}={ev}"])
         cmd = [
-            "docker",
+            _oci_binary(mode),
             "run",
             "--rm",
             "--network=none",
@@ -1882,14 +2205,14 @@ def verify_witness(
 ) -> ReplayVerdict:
     """Execute a witness in clean isolation and require deterministic replay to convict."""
     timeout_val = _validate_timeout_seconds(timeout_seconds)
-    if require_digest_pin and preferred_backend == IsolationMode.DOCKER:
+    if require_digest_pin and preferred_backend in _OCI_MODES:
         validate_docker_digest_pin(docker_image)
     mode, net_isolated = select_backend(
         preferred_backend,
         strict_isolation=strict_isolation,
         python_bin=python_bin,
     )
-    if require_digest_pin and mode == IsolationMode.DOCKER:
+    if require_digest_pin and mode in _OCI_MODES:
         validate_docker_digest_pin(docker_image)
     repo_hash = hash_directory(repo_dir)
     witness_hash = witness.content_hash()

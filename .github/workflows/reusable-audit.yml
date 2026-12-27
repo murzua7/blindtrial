@@ -116,10 +116,7 @@ jobs:
           BT_ISOLATION: ${{ inputs.isolation }}
         run: |
           set -euo pipefail
-          DOC_ARGS=(doctor "$BT_REPO_PATH")
-          if [ "$BT_ISOLATION" = "local" ]; then
-            DOC_ARGS+=(--allow-subprocess-clean)
-          fi
+          DOC_ARGS=(doctor "$BT_REPO_PATH" --isolation "$BT_ISOLATION")
           blindtrial "${DOC_ARGS[@]}"
 
       - name: Run blindtrial audit inside isolated container
@@ -139,6 +136,7 @@ jobs:
           ARGS=(
             audit "$BT_REPO_PATH"
             --mode "$BT_MODE"
+            --isolation "$BT_ISOLATION"
             --out blindtrial-certificate.json
             --html-out blindtrial-report.html
             --save-witness blindtrial-failing-witness.py
@@ -148,9 +146,6 @@ jobs:
           fi
           if [ -n "$BT_MODEL" ]; then
             ARGS+=(--model "$BT_MODEL")
-          fi
-          if [ "$BT_ISOLATION" = "local" ]; then
-            ARGS+=(--allow-subprocess-clean)
           fi
           set +e
           blindtrial "${ARGS[@]}"

@@ -39,6 +39,7 @@ from blindtrial.sandbox import (
     DEFAULT_DOCKER_IMAGE,
     IsolationMode,
     get_backend_version,
+    parse_isolation_option,
     probe_backend,
     run_target_script_isolated,
     select_backend,
@@ -202,6 +203,8 @@ class DoctorReport:
     baseline_error: str = ""
     lint_findings: tuple[LintFinding, ...] = ()
     guidance: tuple[str, ...] = ()
+    seatbelt_available: bool = False
+    podman_available: bool = False
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), indent=2, sort_keys=True, allow_nan=False) + "\n"
@@ -441,27 +444,43 @@ def suggest_safe_metric_bounds(
 def _select_backend_for_user(
     *,
     allow_subprocess_clean: bool,
+    isolation: str = "auto",
 ) -> tuple[IsolationMode | None, bool, str]:
-    bwrap_ok = probe_backend(IsolationMode.BWRAP)
-    docker_ok = probe_backend(IsolationMode.DOCKER)
-    if bwrap_ok:
-        return IsolationMode.BWRAP, True, ""
-    if docker_ok:
-        return IsolationMode.DOCKER, True, ""
-    if allow_subprocess_clean:
+    preferred, strict_iso = parse_isolation_option(
+        isolation, allow_subprocess_clean=allow_subprocess_clean
+    )
+    if preferred is not None:
+        if preferred == IsolationMode.SUBPROCESS_CLEAN:
+            return (
+                IsolationMode.SUBPROCESS_CLEAN,
+                False,
+                "Running in local mode (--isolation local / --allow-subprocess-clean; no kernel "
+                "network isolation). Use Linux bwrap, macOS sandbox-exec (Seatbelt), Docker, "
+                "Podman, or GitHub Actions for strict OS/container network isolation.",
+            )
+        if probe_backend(preferred):
+            return preferred, True, ""
         return (
-            IsolationMode.SUBPROCESS_CLEAN,
-            False,
-            "Running with --allow-subprocess-clean (no network isolation). "
-            "Use Linux bubblewrap, Docker, or GitHub Actions for strict container isolation.",
+            None,
+            True,
+            f"Requested isolation backend {preferred.value!r} is unavailable on this machine.",
         )
+
+    for cand in (
+        IsolationMode.BWRAP,
+        IsolationMode.SEATBELT,
+        IsolationMode.DOCKER,
+        IsolationMode.PODMAN,
+    ):
+        if probe_backend(cand):
+            return cand, True, ""
     return (
         None,
         True,
-        "No strict container backend (bubblewrap or Docker) is active on this machine. "
-        "On macOS/Windows, install Docker Desktop or run `blindtrial init --github-action` to "
-        "audit inside Linux bubblewrap on GitHub Actions. For quick local testing only, pass "
-        "--allow-subprocess-clean.",
+        "No strict OS or container isolation backend (Linux bwrap, macOS sandbox-exec, Docker, or "
+        "Podman) is active on this machine. On macOS, native sandbox-exec works out of the box; "
+        "on Windows, install Docker/Podman Desktop, run `blindtrial init --github-action` for "
+        "GitHub Actions Linux auditing, or pass `--isolation local` for zero-container local runs.",
     )
 
 
@@ -475,6 +494,7 @@ def scaffold_repository(
     domain: str | None = None,
     env: tuple[tuple[str, str], ...] = (),
     allow_subprocess_clean: bool = False,
+    isolation: str = "auto",
     docker_image: str = DEFAULT_DOCKER_IMAGE,
     write_github_action: bool = False,
     overwrite: bool = False,
@@ -531,7 +551,8 @@ def scaffold_repository(
     baseline_err = ""
     backend_used = "not_run"
     mode, strict_iso, iso_note = _select_backend_for_user(
-        allow_subprocess_clean=allow_subprocess_clean
+        allow_subprocess_clean=allow_subprocess_clean,
+        isolation=isolation,
     )
     if iso_note:
         notes.append(iso_note)
@@ -616,16 +637,20 @@ def diagnose_repository(
     repo_or_toml: Path,
     *,
     allow_subprocess_clean: bool = False,
+    isolation: str = "auto",
     docker_image: str = DEFAULT_DOCKER_IMAGE,
 ) -> DoctorReport:
     """Verify isolation backend, `blindtrial.toml` validity, and 2-run baseline determinism."""
     repo_dir, cfg_path = resolve_config_path(repo_or_toml)
     bwrap_ok = probe_backend(IsolationMode.BWRAP)
+    seatbelt_ok = probe_backend(IsolationMode.SEATBELT)
     docker_ok = probe_backend(IsolationMode.DOCKER)
+    podman_ok = probe_backend(IsolationMode.PODMAN)
     guidance: list[str] = []
 
     mode, strict_iso, iso_note = _select_backend_for_user(
-        allow_subprocess_clean=allow_subprocess_clean
+        allow_subprocess_clean=allow_subprocess_clean,
+        isolation=isolation,
     )
     if iso_note:
         guidance.append(iso_note)
@@ -641,6 +666,8 @@ def diagnose_repository(
             healthy=False,
             bwrap_available=bwrap_ok,
             docker_available=docker_ok,
+            seatbelt_available=seatbelt_ok,
+            podman_available=podman_ok,
             selected_backend=backend_str,
             backend_version=backend_ver,
             strict_isolation=strict_iso,
@@ -768,6 +795,8 @@ def diagnose_repository(
         healthy=healthy,
         bwrap_available=bwrap_ok,
         docker_available=docker_ok,
+        seatbelt_available=seatbelt_ok,
+        podman_available=podman_ok,
         selected_backend=backend_str,
         backend_version=backend_ver,
         strict_isolation=strict_iso,
@@ -908,6 +937,7 @@ def audit_repository(
     docker_image: str = DEFAULT_DOCKER_IMAGE,
     require_digest_pin: bool = False,
     allow_subprocess_clean: bool = False,
+    isolation: str = "auto",
     save_witness_path: Path | None = None,
 ) -> SingleRepoAuditReport:
     """Audit a single research repository using `blindtrial.toml`.
@@ -929,8 +959,9 @@ def audit_repository(
         msgs = "; ".join(f.message for f in blocking)
         raise ValueError(f"Repository failed pre-audit checks: {msgs}")
 
-    preferred = IsolationMode.SUBPROCESS_CLEAN if allow_subprocess_clean else None
-    strict_iso = not allow_subprocess_clean
+    preferred, strict_iso = parse_isolation_option(
+        isolation, allow_subprocess_clean=allow_subprocess_clean
+    )
     chosen_backend, net_iso = select_backend(preferred=preferred, strict_isolation=strict_iso)
     backend_ver = get_backend_version(chosen_backend)
     real_repo_hash = hash_directory(repo_dir)

@@ -125,19 +125,21 @@ prefix_cutoff_row = 56
 
 If one entrypoint tests several mechanisms and returns multiple metrics, name each secondary output metric key explicitly in `metric_bounds` or `disambiguated_rules`. Contracts with two or more rules automatically require at least two blind probes before stopping, and every passing probe is recorded in both the JSON certificate and HTML report.
 
-## 4. macOS and Windows Users (Docker and GitHub Actions)
+## 4. macOS and Windows Users (Zero Linux Required)
 
-Strict Linux namespace isolation (`bwrap --unshare-net`) runs natively on Linux workstations and GitHub Actions `ubuntu-latest` runners. On macOS or Windows, you have two zero-friction options:
+BlindTrial runs natively across Linux, macOS, and Windows with pure Python 3.12 standard library code:
 
-1. **Automatic GitHub Actions continuous integration (CI) (recommended):** run `blindtrial init . --github-action` to create `.github/workflows/blindtrial.yml`. Every pull request runs inside real Linux `bwrap` isolation and uploads the certificate, HTML report, and any failing witness script as artifacts.
-2. **Local Docker container:** build the bundled image once and audit any local folder with `--network=none`:
+1. **macOS native isolation (zero Docker, zero Linux):** Every Mac ships with Apple's built-in `sandbox-exec` (Seatbelt) kernel sandbox. `blindtrial audit .` automatically selects `seatbelt`, enforcing kernel `(deny network*)`, read-only target directories, and directory-based opaque target isolation with no extra software to install.
+2. **Windows and macOS container isolation (Docker or Podman Desktop):** If Docker Desktop or Podman Desktop is running, `blindtrial audit .` automatically selects `--network=none --read-only` containers and uses directory-based inter-process communication (avoiding Unix-socket mount failures across virtual machine boundaries).
+3. **Windows zero-container local mode (pure Python 3.12, zero Docker or Windows Subsystem for Linux):** Pass `--isolation local` to run clean temporary-directory double-replayed verification natively on Windows:
 
 ```bash
-docker build -t blindtrial -f docker/Dockerfile .
-docker run --rm --network=none -v "$PWD:/work:ro" blindtrial audit /work --allow-subprocess-clean
+blindtrial doctor . --isolation local
+blindtrial audit . --isolation local --out blindtrial-certificate.json --html-out blindtrial-report.html
 ```
 
-For quick local iteration on macOS or Windows without Docker, pass `--allow-subprocess-clean` (explicitly disables network isolation and records `network_isolated=false` in the certificate).
+Local mode still verifies host directory Secure Hash Algorithm 256 immutability and bitwise-identical double replay, while honestly recording `network_isolated: false` in the audit certificate.
+4. **Automatic GitHub Actions continuous integration (CI):** Run `blindtrial init . --github-action` to drop `uses: murzua7/blindtrial@v1` into `.github/workflows/blindtrial.yml`. Every pull request audits inside kernel network isolation, posts a verdict table to the GitHub Step Summary, and uploads the certificate, HTML report, and failing witness script.
 
 ## 5. Replaying a Saved Failing Witness
 
