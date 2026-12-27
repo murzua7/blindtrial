@@ -28,6 +28,21 @@ on:
         required: false
         type: string
         default: "3.12"
+      blindtrial_ref:
+        description: "Git ref or tag of murzua7/blindtrial to install"
+        required: false
+        type: string
+        default: "v1.0.0"
+      runner:
+        description: "GitHub Actions runner OS (ubuntu-latest, macos-latest, or windows-latest)"
+        required: false
+        type: string
+        default: "ubuntu-latest"
+      isolation:
+        description: "Isolation mode: auto (bwrap/seatbelt/docker), bwrap, seatbelt, docker, podman, or local"
+        required: false
+        type: string
+        default: "auto"
       extra_pip_packages:
         description: "Optional space-separated pip packages required by the caller repository"
         required: false
@@ -38,6 +53,11 @@ on:
         required: false
         type: string
         default: ""
+      fail_on_convict:
+        description: "Fail the job with exit code 42 when a bug is convicted"
+        required: false
+        type: boolean
+        default: true
     secrets:
       GEMINI_API_KEY:
         required: false
@@ -49,7 +69,7 @@ on:
 jobs:
   blindtrial-audit:
     name: BlindTrial Container Audit (${{ inputs.mode }})
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner }}
     steps:
       - name: Checkout caller repository
         uses: actions/checkout@v4
@@ -59,39 +79,66 @@ jobs:
         with:
           python-version: ${{ inputs.python_version }}
 
-      - name: Install Linux bubblewrap and BlindTrial
+      - name: Install isolation backend and BlindTrial
+        shell: bash
+        env:
+          BT_REF: ${{ inputs.blindtrial_ref }}
+          BT_ISOLATION: ${{ inputs.isolation }}
+          RUNNER_OS_NAME: ${{ runner.os }}
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq bubblewrap
+          set -euo pipefail
+          if [ "$RUNNER_OS_NAME" = "Linux" ] && [ "$BT_ISOLATION" != "local" ] && ! command -v bwrap >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq bubblewrap
+          fi
           python -m pip install --upgrade pip
-          python -m pip install "git+https://github.com/murzua7/blindtrial.git@v0.9.0"
+          python -m pip install "git+https://github.com/murzua7/blindtrial.git@${BT_REF}"
 
       - name: Install optional caller repository dependencies
+        shell: bash
         env:
           REQ_FILE: ${{ inputs.requirements_file }}
           EXTRA_PKGS: ${{ inputs.extra_pip_packages }}
         run: |
+          set -euo pipefail
           if [ -n "$REQ_FILE" ] && [ -f "$REQ_FILE" ]; then
             python -m pip install -r "$REQ_FILE"
           fi
           if [ -n "$EXTRA_PKGS" ]; then
+            # shellcheck disable=SC2086
             python -m pip install $EXTRA_PKGS
           fi
 
       - name: Run blindtrial doctor (isolation, config lint, 2x baseline determinism)
-        run: blindtrial doctor "${{ inputs.repo_path }}"
+        shell: bash
+        env:
+          BT_REPO_PATH: ${{ inputs.repo_path }}
+          BT_ISOLATION: ${{ inputs.isolation }}
+        run: |
+          set -euo pipefail
+          DOC_ARGS=(doctor "$BT_REPO_PATH")
+          if [ "$BT_ISOLATION" = "local" ]; then
+            DOC_ARGS+=(--allow-subprocess-clean)
+          fi
+          blindtrial "${DOC_ARGS[@]}"
 
-      - name: Run blindtrial audit inside network-isolated bubblewrap container
+      - name: Run blindtrial audit inside isolated container
+        shell: bash
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          BT_REPO_PATH: ${{ inputs.repo_path }}
+          BT_MODE: ${{ inputs.mode }}
           BT_PROVIDER: ${{ inputs.provider }}
           BT_MODEL: ${{ inputs.model }}
+          BT_ISOLATION: ${{ inputs.isolation }}
+          BT_FAIL_ON_CONVICT: ${{ inputs.fail_on_convict }}
         run: |
+          set -uo pipefail
           ARGS=(
-            audit "${{ inputs.repo_path }}"
-            --mode "${{ inputs.mode }}"
+            audit "$BT_REPO_PATH"
+            --mode "$BT_MODE"
             --out blindtrial-certificate.json
             --html-out blindtrial-report.html
             --save-witness blindtrial-failing-witness.py
@@ -102,7 +149,22 @@ jobs:
           if [ -n "$BT_MODEL" ]; then
             ARGS+=(--model "$BT_MODEL")
           fi
+          if [ "$BT_ISOLATION" = "local" ]; then
+            ARGS+=(--allow-subprocess-clean)
+          fi
+          set +e
           blindtrial "${ARGS[@]}"
+          RC=$?
+          set -e
+
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -f "blindtrial-certificate.json" ]; then
+            python -c "import json; from pathlib import Path; from blindtrial.audit import render_github_step_summary; p = Path('blindtrial-certificate.json'); print(render_github_step_summary(json.loads(p.read_text(encoding='utf-8'))))" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          if [ "$RC" -eq 42 ] && [ "$BT_FAIL_ON_CONVICT" != "true" ]; then
+            exit 0
+          fi
+          exit "$RC"
 
       - name: Upload BlindTrial audit certificate, HTML report, and failing witness
         if: always()

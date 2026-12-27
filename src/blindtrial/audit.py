@@ -161,38 +161,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+      - name: Run BlindTrial container-isolated audit
+        uses: murzua7/blindtrial@v1
         with:
+          repo-path: "."
+          mode: "fast"
           python-version: "3.12"
-
-      - name: Install Linux bubblewrap container and BlindTrial
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq bubblewrap
-          python -m pip install --upgrade pip
-          python -m pip install "blindtrial"
-
-      - name: Check repository setup and baseline determinism
-        run: blindtrial doctor .
-
-      - name: Run zero-token BlindTrial probes inside isolated container
-        run: |
-          blindtrial audit . --mode fast \\
-            --out blindtrial-certificate.json \\
-            --html-out blindtrial-report.html \\
-            --save-witness blindtrial-failing-witness.py
-
-      - name: Upload BlindTrial audit report and certificate
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: blindtrial-audit-artifacts
-          path: |
-            blindtrial-certificate.json
-            blindtrial-report.html
-            blindtrial-failing-witness.py
-          if-no-files-found: ignore
 """
 
 
@@ -1308,3 +1282,70 @@ def render_audit_report_html(report: SingleRepoAuditReport) -> str:
         "</body>\n"
         "</html>\n"
     )
+
+
+def render_github_step_summary(report: SingleRepoAuditReport | dict[str, object]) -> str:
+    """Render a compact Markdown summary table for GitHub Actions `$GITHUB_STEP_SUMMARY`."""
+    data = asdict(report) if isinstance(report, SingleRepoAuditReport) else dict(report)
+    raw_status = str(data.get("overall_status", "error")).strip().upper()
+    cert = data.get("certificate")
+    cert_map = cert if isinstance(cert, dict) else {}
+    contract_name = str(cert_map.get("contract_name", "repository"))
+    repo_hash = str(cert_map.get("repo_hash", ""))
+    backend = str(data.get("backend", "unknown"))
+    backend_ver = str(data.get("backend_version", ""))
+    net_iso = bool(data.get("network_isolated", False))
+    mode = str(data.get("mode", "fast"))
+    raw_wall = data.get("wall_seconds", 0.0)
+    wall_s = float(raw_wall) if isinstance(raw_wall, (int, float)) else 0.0
+    summary = str(data.get("summary", ""))
+    verdicts_raw = cert_map.get("verdicts", [])
+    verdicts = verdicts_raw if isinstance(verdicts_raw, list) else []
+
+    if raw_status == "PASS":
+        badge = "PASS"
+    elif raw_status == "CONVICT":
+        badge = "CONVICT (EXIT 42)"
+    else:
+        badge = raw_status
+    hash_cell = f"`{repo_hash[:16]}`" if repo_hash else "`n/a`"
+    lines = [
+        f"## BlindTrial Scientific Audit: `{badge}` (`{contract_name}`)",
+        "",
+        summary,
+        "",
+        "| Field | Value |",
+        "| :--- | :--- |",
+        f"| Mode | `{mode}` |",
+        f"| Isolation backend | `{backend}` (`{backend_ver}`, network_isolated=`{net_iso}`) |",
+        f"| Repository SHA-256 | {hash_cell} |",
+        f"| Wall time | `{wall_s:.2f}s` |",
+        f"| Executed witnesses | `{len(verdicts)}` |",
+        "",
+    ]
+    if verdicts:
+        lines.extend(
+            [
+                "| Witness | Failure Class | Verdict | Double Replay | Wall |",
+                "| :--- | :--- | :--- | :---: | ---: |",
+            ]
+        )
+        for v in verdicts:
+            if not isinstance(v, dict):
+                continue
+            wname = str(v.get("witness_name", ""))
+            fcls = str(v.get("failure_class", ""))
+            vst = str(v.get("status", "")).upper()
+            dbl = str(bool(v.get("reproducible_double_replay", False)))
+            raw_vw = v.get("wall_seconds", 0.0)
+            vw = float(raw_vw) if isinstance(raw_vw, (int, float)) else 0.0
+            lines.append(f"| `{wname}` | `{fcls}` | **{vst}** | `{dbl}` | `{vw:.2f}s` |")
+        lines.append("")
+    saved_w = str(data.get("saved_witness_path", ""))
+    if raw_status == "CONVICT" and saved_w:
+        lines.append(
+            f"Replay locally: `blindtrial verify-witness . {saved_w} "
+            "--opaque-target --require-target-execution`"
+        )
+        lines.append("")
+    return "\n".join(lines)

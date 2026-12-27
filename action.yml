@@ -1,0 +1,204 @@
+name: "BlindTrial Scientific Audit"
+description: "Run deterministic, container-isolated scientific code auditing with replayable witness proofs and GitHub Step Summary reporting."
+author: "Matias Urzua"
+
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  repo-path:
+    description: "Path inside the caller repository containing blindtrial.toml"
+    required: false
+    default: "."
+  mode:
+    description: "Audit depth: fast (0-token H03 probes), standard (H03 + H08_confirm_H10), or deep (+ H02)"
+    required: false
+    default: "fast"
+  provider:
+    description: "Optional LLM provider for standard/deep mode (e.g. gemini, openai, anthropic)"
+    required: false
+    default: ""
+  model:
+    description: "Optional model name override for standard/deep mode"
+    required: false
+    default: ""
+  python-version:
+    description: "Python version used to run the repository and BlindTrial"
+    required: false
+    default: "3.12"
+  blindtrial-ref:
+    description: "Optional pip spec or git ref override (defaults to the checked-out action source)"
+    required: false
+    default: ""
+  extra-pip-packages:
+    description: "Optional space-separated pip packages required by the caller repository"
+    required: false
+    default: ""
+  requirements-file:
+    description: "Optional requirements.txt path inside the caller repository"
+    required: false
+    default: ""
+  isolation:
+    description: "Isolation mode: auto (bwrap/seatbelt/docker), bwrap, seatbelt, docker, podman, or local"
+    required: false
+    default: "auto"
+  run-doctor:
+    description: "Run blindtrial doctor before auditing (true/false)"
+    required: false
+    default: "true"
+  upload-artifacts:
+    description: "Upload certificate JSON, HTML report, and failing witness as workflow artifacts (true/false)"
+    required: false
+    default: "true"
+  artifact-name:
+    description: "Name prefix for uploaded GitHub Actions artifacts"
+    required: false
+    default: "blindtrial-audit"
+  fail-on-convict:
+    description: "Fail the workflow step with exit code 42 when a bug is convicted (true/false)"
+    required: false
+    default: "true"
+
+outputs:
+  status:
+    description: "Overall BlindTrial verdict status (pass, convict, inconclusive, error)"
+    value: ${{ steps.run-audit.outputs.status }}
+  exit-code:
+    description: "Raw BlindTrial CLI exit code (0 pass, 42 convict, 1 error)"
+    value: ${{ steps.run-audit.outputs.exit_code }}
+  certificate-path:
+    description: "Path to the generated JSON AuditCertificate report"
+    value: "blindtrial-certificate.json"
+  html-report-path:
+    description: "Path to the generated self-contained HTML certificate report"
+    value: "blindtrial-report.html"
+  witness-path:
+    description: "Path to the exported standalone failing witness script if convicted"
+    value: ${{ steps.run-audit.outputs.witness_path }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install OS isolation backend and BlindTrial
+      shell: bash
+      env:
+        BT_ACTION_PATH: ${{ github.action_path }}
+        BT_REF: ${{ inputs.blindtrial-ref }}
+        BT_ISOLATION: ${{ inputs.isolation }}
+        RUNNER_OS_NAME: ${{ runner.os }}
+      run: |
+        set -euo pipefail
+        if [ "$RUNNER_OS_NAME" = "Linux" ] && [ "$BT_ISOLATION" != "local" ] && ! command -v bwrap >/dev/null 2>&1; then
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap
+        fi
+        python -m pip install --upgrade pip
+        if [ -n "$BT_REF" ]; then
+          python -m pip install "$BT_REF"
+        else
+          python -m pip install "$BT_ACTION_PATH"
+        fi
+
+    - name: Install optional caller repository dependencies
+      shell: bash
+      env:
+        REQ_FILE: ${{ inputs.requirements-file }}
+        EXTRA_PKGS: ${{ inputs.extra-pip-packages }}
+      run: |
+        set -euo pipefail
+        if [ -n "$REQ_FILE" ] && [ -f "$REQ_FILE" ]; then
+          python -m pip install -r "$REQ_FILE"
+        fi
+        if [ -n "$EXTRA_PKGS" ]; then
+          # shellcheck disable=SC2086
+          python -m pip install $EXTRA_PKGS
+        fi
+
+    - name: Run blindtrial doctor
+      if: inputs.run-doctor == 'true'
+      shell: bash
+      env:
+        BT_REPO_PATH: ${{ inputs.repo-path }}
+        BT_ISOLATION: ${{ inputs.isolation }}
+      run: |
+        set -euo pipefail
+        DOC_ARGS=(doctor "$BT_REPO_PATH")
+        if [ "$BT_ISOLATION" = "local" ]; then
+          DOC_ARGS+=(--allow-subprocess-clean)
+        fi
+        blindtrial "${DOC_ARGS[@]}"
+
+    - name: Run BlindTrial isolated audit
+      id: run-audit
+      shell: bash
+      env:
+        BT_REPO_PATH: ${{ inputs.repo-path }}
+        BT_MODE: ${{ inputs.mode }}
+        BT_PROVIDER: ${{ inputs.provider }}
+        BT_MODEL: ${{ inputs.model }}
+        BT_ISOLATION: ${{ inputs.isolation }}
+        BT_FAIL_ON_CONVICT: ${{ inputs.fail-on-convict }}
+      run: |
+        set -uo pipefail
+        AUDIT_ARGS=(
+          audit "$BT_REPO_PATH"
+          --mode "$BT_MODE"
+          --out blindtrial-certificate.json
+          --html-out blindtrial-report.html
+          --save-witness blindtrial-failing-witness.py
+        )
+        if [ -n "$BT_PROVIDER" ]; then
+          AUDIT_ARGS+=(--provider "$BT_PROVIDER")
+        fi
+        if [ -n "$BT_MODEL" ]; then
+          AUDIT_ARGS+=(--model "$BT_MODEL")
+        fi
+        if [ "$BT_ISOLATION" = "local" ]; then
+          AUDIT_ARGS+=(--allow-subprocess-clean)
+        fi
+        set +e
+        blindtrial "${AUDIT_ARGS[@]}"
+        RC=$?
+        set -e
+
+        STATUS="error"
+        if [ "$RC" -eq 0 ]; then
+          STATUS="pass"
+        elif [ "$RC" -eq 42 ]; then
+          STATUS="convict"
+        fi
+        WITNESS_OUT=""
+        if [ -f "blindtrial-failing-witness.py" ]; then
+          WITNESS_OUT="blindtrial-failing-witness.py"
+        fi
+
+        echo "exit_code=${RC}" >> "$GITHUB_OUTPUT"
+        echo "status=${STATUS}" >> "$GITHUB_OUTPUT"
+        echo "witness_path=${WITNESS_OUT}" >> "$GITHUB_OUTPUT"
+
+        if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -f "blindtrial-certificate.json" ]; then
+          python -c "import json; from pathlib import Path; from blindtrial.audit import render_github_step_summary; p = Path('blindtrial-certificate.json'); print(render_github_step_summary(json.loads(p.read_text(encoding='utf-8'))))" >> "$GITHUB_STEP_SUMMARY"
+        fi
+
+        if [ "$RC" -eq 42 ] && [ "$BT_FAIL_ON_CONVICT" != "true" ]; then
+          echo "BlindTrial convicted a defect (exit 42), continuing because fail-on-convict=false."
+          exit 0
+        fi
+        exit "$RC"
+
+    - name: Upload BlindTrial audit certificate, HTML report, and failing witness
+      if: always() && inputs.upload-artifacts == 'true'
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact-name }}-${{ inputs.mode }}
+        path: |
+          blindtrial-certificate.json
+          blindtrial-report.html
+          blindtrial-failing-witness.py
+        if-no-files-found: ignore
