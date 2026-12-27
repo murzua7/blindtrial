@@ -17,6 +17,13 @@ from blindtrial.config import (
     lint_project_config,
     load_project_config,
 )
+from blindtrial.courtroom import (
+    CureCertificate,
+    CurePairResult,
+    WitnessSuiteReport,
+    replay_witness_suite,
+    verify_cure,
+)
 from blindtrial.judge_calibration_guards import (
     AdversarialPoolAuditResult,
     CalibratedJudgePanel,
@@ -125,6 +132,8 @@ __all__ = [
     "ComplianceAuditResult",
     "ConstantTargetCollapseError",
     "ControllerSummary",
+    "CureCertificate",
+    "CurePairResult",
     "DoctorReport",
     "DomainKind",
     "EmptySetGamingError",
@@ -160,6 +169,7 @@ __all__ = [
     "VerdictRecord",
     "VerdictStatus",
     "WitnessScript",
+    "WitnessSuiteReport",
     "__version__",
     "assert_independent_grader",
     "audit_lean_specification",
@@ -189,7 +199,9 @@ __all__ = [
     "proposition1_max_cert_prob",
     "proposition1_min_tasks",
     "run_abc_compliance_audit",
+    "replay_witness_suite",
     "run_isolated_python_task",
+    "verify_cure",
     "scalar_gm_boundary",
     "scalar_gm_e_value",
     "scaffold_repository",

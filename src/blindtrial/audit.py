@@ -701,6 +701,7 @@ def diagnose_repository(
                     strict_isolation=strict_iso,
                     timeout_seconds=config.contract.timeout_seconds,
                     docker_image=docker_image,
+                    forbidden_globs=config.target.forbidden_globs,
                 )
                 m2 = run_target_script_isolated(
                     eff_repo,
@@ -711,6 +712,7 @@ def diagnose_repository(
                     strict_isolation=strict_iso,
                     timeout_seconds=config.contract.timeout_seconds,
                     docker_image=docker_image,
+                    forbidden_globs=config.target.forbidden_globs,
                 )
             baseline_metrics = m1
             baseline_ok = True
@@ -913,6 +915,7 @@ def _run_h03_stage(
             target_script_relpath=eff_script,
             docker_image=docker_image,
             require_digest_pin=require_digest_pin,
+            forbidden_globs=config.target.forbidden_globs,
         )
         verdicts.append(verdict)
         if verdict.status == VerdictStatus.CONVICT:

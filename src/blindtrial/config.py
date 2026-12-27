@@ -38,7 +38,16 @@ _ALLOWED_PROJECT_KEYS: frozenset[str] = frozenset(
     }
 )
 _ALLOWED_TARGET_KEYS: frozenset[str] = frozenset(
-    {"script", "command", "entrypoint", "data", "env", "csv_scale_cols", "seed"}
+    {
+        "script",
+        "command",
+        "entrypoint",
+        "data",
+        "env",
+        "csv_scale_cols",
+        "seed",
+        "forbidden_globs",
+    }
 )
 _ALLOWED_INVARIANT_KEYS: frozenset[str] = frozenset(
     {
@@ -77,6 +86,7 @@ class TargetSpec:
     env: tuple[tuple[str, str], ...] = ()
     csv_scale_cols: tuple[str, ...] = ()
     seed: int = 0
+    forbidden_globs: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         modes_set = sum(
@@ -111,6 +121,9 @@ class TargetSpec:
                 raise ValueError("target.csv_scale_cols entries must be non-empty")
         if isinstance(self.seed, bool) or not isinstance(self.seed, int):
             raise ValueError(f"target.seed must be an integer, got {self.seed!r}")
+        for pat in self.forbidden_globs:
+            if not pat.strip():
+                raise ValueError("target.forbidden_globs entries must be non-empty")
 
     @property
     def needs_adapter(self) -> bool:
@@ -341,6 +354,7 @@ def load_project_config(repo_or_toml: Path) -> ProjectConfig:
         env=tuple(env_pairs),
         csv_scale_cols=_expect_str_tuple(tgt, "csv_scale_cols", section="target"),
         seed=raw_seed,
+        forbidden_globs=_expect_str_tuple(tgt, "forbidden_globs", section="target"),
     )
     return ProjectConfig(contract=contract, target=target, source_path=cfg_path)
 
@@ -408,6 +422,8 @@ def render_project_config_toml(
     lines.append(f"seed = {t.seed}")
     if t.csv_scale_cols:
         lines.append(f"csv_scale_cols = {_toml_str_list(t.csv_scale_cols)}")
+    if t.forbidden_globs:
+        lines.append(f"forbidden_globs = {_toml_str_list(t.forbidden_globs)}")
     if t.env:
         env_items = ", ".join(f"{k} = {_toml_str(v)}" for k, v in t.env)
         lines.append(f"env = {{ {env_items} }}")

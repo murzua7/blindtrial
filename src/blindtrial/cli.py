@@ -22,6 +22,7 @@ from blindtrial.auditors.client import ModelClient, build_model_client
 from blindtrial.auditors.runner import ALL_ARMS, DEFAULT_ROUND0_ARMS, compare_auditors
 from blindtrial.benchmark.checking import materialize_checking_18
 from blindtrial.benchmark.starter import BenchmarkPair, materialize_starter_benchmark
+from blindtrial.courtroom import replay_witness_suite, verify_cure
 from blindtrial.sandbox import (
     CONVICT_EXIT_CODE,
     DEFAULT_DOCKER_IMAGE,
@@ -214,6 +215,7 @@ def _cmd_verify_witness(args: argparse.Namespace) -> int:
         target_script_relpath=args.target_script,
         docker_image=args.docker_image,
         require_digest_pin=args.require_digest_pin,
+        forbidden_globs=tuple(args.forbidden_glob or ()),
     )
     print(json.dumps(asdict(verdict), indent=2, sort_keys=True, allow_nan=False))
     if verdict.status == VerdictStatus.PASS:
@@ -221,6 +223,72 @@ def _cmd_verify_witness(args: argparse.Namespace) -> int:
     if verdict.status == VerdictStatus.CONVICT:
         return CONVICT_EXIT_CODE
     return 1
+
+
+def _cmd_replay_suite(args: argparse.Namespace) -> int:
+    preferred, strict = parse_isolation_option(
+        args.isolation, allow_subprocess_clean=args.allow_subprocess_clean
+    )
+    try:
+        report = replay_witness_suite(
+            Path(args.repo),
+            [Path(p) for p in args.witnesses],
+            failure_class=FailureClass(args.failure_class),
+            preferred_backend=preferred,
+            strict_isolation=strict,
+            timeout_seconds=args.timeout,
+            max_workers=args.workers,
+            docker_image=args.docker_image,
+            require_digest_pin=args.require_digest_pin,
+            forbidden_globs=tuple(args.forbidden_glob or ()),
+        )
+    except (FileNotFoundError, ValueError, RuntimeError) as exc:
+        raise SystemExit(f"blindtrial replay-suite failed: {exc}") from exc
+
+    payload = report.to_json()
+    if args.out:
+        out_p = Path(args.out)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(payload, encoding="utf-8")
+    print(payload, end="")
+    if report.counts.get(VerdictStatus.CONVICT.value, 0) > 0:
+        return CONVICT_EXIT_CODE
+    if (
+        report.counts.get(VerdictStatus.ERROR.value, 0) > 0
+        or report.counts.get(VerdictStatus.INCONCLUSIVE.value, 0) > 0
+    ):
+        return 1
+    return 0
+
+
+def _cmd_verify_cure(args: argparse.Namespace) -> int:
+    preferred, strict = parse_isolation_option(
+        args.isolation, allow_subprocess_clean=args.allow_subprocess_clean
+    )
+    try:
+        cert = verify_cure(
+            Path(args.before_repo),
+            Path(args.after_repo),
+            [Path(p) for p in args.witnesses],
+            failure_class=FailureClass(args.failure_class),
+            preferred_backend=preferred,
+            strict_isolation=strict,
+            timeout_seconds=args.timeout,
+            max_workers=args.workers,
+            docker_image=args.docker_image,
+            require_digest_pin=args.require_digest_pin,
+            forbidden_globs=tuple(args.forbidden_glob or ()),
+        )
+    except (FileNotFoundError, ValueError, RuntimeError) as exc:
+        raise SystemExit(f"blindtrial verify-cure failed: {exc}") from exc
+
+    payload = cert.to_json()
+    if args.out:
+        out_p = Path(args.out)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(payload, encoding="utf-8")
+    print(payload, end="")
+    return 0 if cert.cured else 1
 
 
 def _cmd_compare(args: argparse.Namespace) -> int:
@@ -633,8 +701,77 @@ def build_parser() -> argparse.ArgumentParser:
         choices=ISOLATION_CHOICES,
         help="Isolation backend: auto (bwrap/seatbelt/docker/podman) or explicit backend/local.",
     )
+    vw.add_argument(
+        "--forbidden-glob",
+        action="append",
+        default=None,
+        help="Repeatable glob excluded before staging (e.g. 'holdout_sealed/**').",
+    )
     vw.add_argument("--allow-subprocess-clean", action="store_true")
     vw.set_defaults(func=_cmd_verify_witness)
+
+    rs = sub.add_parser(
+        "replay-suite",
+        help="Replay a directory or list of witness scripts in parallel with 2x clean replay.",
+    )
+    rs.add_argument("repo", help="Path to target repository directory.")
+    rs.add_argument("witnesses", nargs="+", help="One or more witness files or directories.")
+    rs.add_argument(
+        "--failure-class",
+        default=FailureClass.FORMULA_OR_LAG.value,
+        choices=[fc.value for fc in FailureClass],
+    )
+    rs.add_argument("--workers", type=_positive_int, default=4)
+    rs.add_argument("--timeout", type=_positive_finite_float, default=45.0)
+    rs.add_argument("--docker-image", default=DEFAULT_DOCKER_IMAGE)
+    rs.add_argument("--require-digest-pin", action="store_true")
+    rs.add_argument(
+        "--isolation",
+        default="auto",
+        choices=ISOLATION_CHOICES,
+        help="Isolation backend: auto (bwrap/seatbelt/docker/podman) or explicit backend/local.",
+    )
+    rs.add_argument(
+        "--forbidden-glob",
+        action="append",
+        default=None,
+        help="Repeatable glob excluded before staging (e.g. 'holdout_sealed/**').",
+    )
+    rs.add_argument("--out", default=None, help="Optional JSON output path.")
+    rs.add_argument("--allow-subprocess-clean", action="store_true")
+    rs.set_defaults(func=_cmd_replay_suite)
+
+    vc = sub.add_parser(
+        "verify-cure",
+        help="Certify N/N witness convictions on before_repo become N/N passes on after_repo.",
+    )
+    vc.add_argument("before_repo", help="Path to buggy (pre-patch) repository directory.")
+    vc.add_argument("after_repo", help="Path to fixed (post-patch) repository directory.")
+    vc.add_argument("witnesses", nargs="+", help="One or more witness files or directories.")
+    vc.add_argument(
+        "--failure-class",
+        default=FailureClass.FORMULA_OR_LAG.value,
+        choices=[fc.value for fc in FailureClass],
+    )
+    vc.add_argument("--workers", type=_positive_int, default=4)
+    vc.add_argument("--timeout", type=_positive_finite_float, default=45.0)
+    vc.add_argument("--docker-image", default=DEFAULT_DOCKER_IMAGE)
+    vc.add_argument("--require-digest-pin", action="store_true")
+    vc.add_argument(
+        "--isolation",
+        default="auto",
+        choices=ISOLATION_CHOICES,
+        help="Isolation backend: auto (bwrap/seatbelt/docker/podman) or explicit backend/local.",
+    )
+    vc.add_argument(
+        "--forbidden-glob",
+        action="append",
+        default=None,
+        help="Repeatable glob excluded before staging (e.g. 'holdout_sealed/**').",
+    )
+    vc.add_argument("--out", default=None, help="Optional JSON CureCertificate output path.")
+    vc.add_argument("--allow-subprocess-clean", action="store_true")
+    vc.set_defaults(func=_cmd_verify_cure)
 
     cmp_p = sub.add_parser(
         "compare",

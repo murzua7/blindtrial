@@ -19,6 +19,7 @@ Enforces five non-negotiable guarantees:
 from __future__ import annotations
 
 import base64
+import fnmatch
 import hashlib
 import json
 import math
@@ -38,7 +39,7 @@ from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from enum import StrEnum
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from blindtrial.spec import (
@@ -598,11 +599,106 @@ def select_backend(
     return IsolationMode.SUBPROCESS_CLEAN, False
 
 
-def _copy_repo_clean(src: Path, dst: Path) -> None:
-    ignore = shutil.ignore_patterns(
-        "__pycache__", "*.pyc", ".git", ".pytest_cache", ".mypy_cache", ".ruff_cache"
-    )
-    shutil.copytree(src, dst, ignore=ignore)
+_DEFAULT_IGNORE_DIRS: frozenset[str] = frozenset(
+    {"__pycache__", ".git", ".pytest_cache", ".mypy_cache", ".ruff_cache"}
+)
+
+
+def _matches_forbidden_glob(rel_posix: str, globs: Sequence[str]) -> bool:
+    """Return True if relative POSIX path matches any declared forbidden custody glob."""
+    norm = rel_posix.strip("/")
+    if not norm:
+        return False
+    pure = PurePosixPath(norm)
+    parts = pure.parts
+    for raw_pat in globs:
+        pat = raw_pat.strip().strip("/")
+        if not pat:
+            continue
+        if fnmatch.fnmatch(norm, pat) or pure.match(pat):
+            return True
+        if pat.endswith("/**"):
+            prefix = pat[:-3].rstrip("/")
+            if prefix and (norm == prefix or norm.startswith(prefix + "/")):
+                return True
+        if "/" not in pat and any(fnmatch.fnmatch(part, pat) for part in parts):
+            return True
+    return False
+
+
+def _copy_repo_clean(
+    src: Path,
+    dst: Path,
+    *,
+    forbidden_globs: Sequence[str] = (),
+) -> None:
+    if not forbidden_globs:
+        ignore = shutil.ignore_patterns(
+            "__pycache__", "*.pyc", ".git", ".pytest_cache", ".mypy_cache", ".ruff_cache"
+        )
+        shutil.copytree(src, dst, ignore=ignore)
+        return
+
+    src_root = src.resolve()
+    dst.mkdir(parents=True, exist_ok=True)
+    for dirpath, dirnames, filenames in os.walk(src_root, followlinks=False):
+        cur = Path(dirpath)
+        rel_dir = cur.relative_to(src_root)
+        kept_dirs: list[str] = []
+        for dname in sorted(dirnames):
+            if dname in _DEFAULT_IGNORE_DIRS:
+                continue
+            cand = cur / dname
+            rel_posix = (rel_dir / dname).as_posix() if rel_dir != Path(".") else dname
+            if _matches_forbidden_glob(rel_posix, forbidden_globs):
+                continue
+            if cand.is_symlink():
+                target_res = cand.resolve()
+                if not target_res.is_relative_to(src_root):
+                    raise ValueError(
+                        f"Custody violation: symlink {rel_posix!r} points outside repository"
+                    )
+                target_rel = target_res.relative_to(src_root).as_posix()
+                if _matches_forbidden_glob(target_rel, forbidden_globs):
+                    raise ValueError(
+                        f"Custody violation: symlink {rel_posix!r} targets forbidden path "
+                        f"{target_rel!r}"
+                    )
+                continue
+            kept_dirs.append(dname)
+            (dst / rel_posix).mkdir(parents=True, exist_ok=True)
+        dirnames[:] = kept_dirs
+
+        for fname in sorted(filenames):
+            if fname.endswith(".pyc"):
+                continue
+            cand = cur / fname
+            rel_posix = (rel_dir / fname).as_posix() if rel_dir != Path(".") else fname
+            if _matches_forbidden_glob(rel_posix, forbidden_globs):
+                continue
+            if cand.is_symlink():
+                target_res = cand.resolve()
+                if not target_res.is_relative_to(src_root):
+                    raise ValueError(
+                        f"Custody violation: symlink {rel_posix!r} points outside repository"
+                    )
+                target_rel = target_res.relative_to(src_root).as_posix()
+                if _matches_forbidden_glob(target_rel, forbidden_globs):
+                    raise ValueError(
+                        f"Custody violation: symlink {rel_posix!r} targets forbidden path "
+                        f"{target_rel!r}"
+                    )
+            out_file = dst / rel_posix
+            out_file.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(cand, out_file)
+
+    # Post-staging custody verification
+    for staged_item in dst.rglob("*"):
+        staged_rel = staged_item.relative_to(dst).as_posix()
+        if _matches_forbidden_glob(staged_rel, forbidden_globs):
+            raise RuntimeError(
+                f"Custody invariant violated: forbidden path {staged_rel!r} entered staged copy"
+            )
 
 
 _OPAQUE_SOURCE_SUFFIXES: frozenset[str] = frozenset(
@@ -1399,11 +1495,12 @@ def _execute_once(
     extra_rw_binds: Sequence[tuple[Path, str]] = (),
     extra_env: Mapping[str, str] | None = None,
     memory_mb: int = 512,
+    forbidden_globs: Sequence[str] = (),
 ) -> SingleRunResult:
     with tempfile.TemporaryDirectory(prefix="bt_") as tmp_str:
         tmp = Path(tmp_str)
         staged_repo = tmp / "target"
-        _copy_repo_clean(repo_dir, staged_repo)
+        _copy_repo_clean(repo_dir, staged_repo, forbidden_globs=forbidden_globs)
         witness_file = tmp / "witness.py"
         witness_file.write_text(witness.code, encoding="utf-8")
 
@@ -1757,6 +1854,7 @@ def run_target_script_isolated(
     docker_image: str = DEFAULT_DOCKER_IMAGE,
     require_digest_pin: bool = False,
     python_bin: str = sys.executable,
+    forbidden_globs: Sequence[str] = (),
 ) -> dict[str, float]:
     """Execute a target pipeline script inside clean isolation and return finite JSON metrics."""
     timeout_val = _validate_timeout_seconds(timeout_seconds)
@@ -1776,7 +1874,7 @@ def run_target_script_isolated(
     with tempfile.TemporaryDirectory(prefix="bt_iso_run_") as td:
         td_path = Path(td)
         staged = td_path / "target"
-        _copy_repo_clean(repo_dir, staged)
+        _copy_repo_clean(repo_dir, staged, forbidden_globs=forbidden_globs)
         io_dir = td_path / "io"
         io_dir.mkdir()
         out_file = io_dir / "out.json"
@@ -2202,6 +2300,7 @@ def verify_witness(
     extra_rw_binds: Sequence[tuple[Path, str]] = (),
     extra_env: Mapping[str, str] | None = None,
     memory_mb: int = 512,
+    forbidden_globs: Sequence[str] = (),
 ) -> ReplayVerdict:
     """Execute a witness in clean isolation and require deterministic replay to convict."""
     timeout_val = _validate_timeout_seconds(timeout_seconds)
@@ -2232,6 +2331,7 @@ def verify_witness(
             extra_rw_binds=extra_rw_binds,
             extra_env=extra_env,
             memory_mb=memory_mb,
+            forbidden_globs=forbidden_globs,
         )
 
     t_all = time.monotonic()
