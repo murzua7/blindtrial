@@ -9,13 +9,14 @@ TITLE = "PyTorch Manual LayerNorm Uses Default Bessel-Corrected std/var (ddof=1)
 FAILURE_CLASS = "formula_or_lag"
 
 _NORM_NAME_RE = re.compile(
-    r"(^ln$|layer_?norm|group_?norm|instance_?norm|ada_?ln|revin|feature_?norm)",
+    r"(^ln$|layer_?norm|group_?norm|ada_?ln|revin|feature_?norm)",
     re.I,
 )
 
 _NON_LAYERNORM_RE = re.compile(
     r"(reward|adv|advantage|return|grpo|ppo|gae|audio|wav|waveform|signal|speech|z_?score|"
-    r"sample|batch|metric|corr|snr|psnr|t_?test|welch|anova|conf_?int|monte_?carlo|bootstrap|ensemble)",
+    r"sample|batch|metric|corr|snr|psnr|t_?test|welch|anova|conf_?int|monte_?carlo|bootstrap|"
+    r"ensemble|instance_?norm|demucs|randomize|adain|style)",
     re.I,
 )
 
@@ -188,6 +189,43 @@ def _call_flows_to_divisor(
     return False
 
 
+def _uses_scale_non_reciprocal(node: ast.AST, scale_vars: set[str]) -> bool:
+    if isinstance(node, ast.Name):
+        return node.id in scale_vars
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+        if node.func.attr in ("rsqrt", "rsqrt_", "reciprocal"):
+            return False
+    return any(_uses_scale_non_reciprocal(ch, scale_vars) for ch in ast.iter_child_nodes(node))
+
+
+def _scale_also_multiplied_back(
+    fn: ast.FunctionDef | ast.AsyncFunctionDef,
+    call: ast.Call,
+) -> bool:
+    scale_vars: set[str] = set()
+    for n in _walk_same_scope(fn):
+        if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name):
+            if any(sub is call for sub in ast.walk(n.value)):
+                scale_vars.add(n.targets[0].id)
+        elif (
+            isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name) and n.value is not None
+        ):
+            if any(sub is call for sub in ast.walk(n.value)):
+                scale_vars.add(n.target.id)
+    if not scale_vars:
+        return False
+    for n in _walk_same_scope(fn):
+        if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Mult):
+            if _uses_scale_non_reciprocal(n.left, scale_vars) or _uses_scale_non_reciprocal(
+                n.right, scale_vars
+            ):
+                return True
+        elif isinstance(n, ast.AugAssign) and isinstance(n.op, ast.Mult):
+            if _uses_scale_non_reciprocal(n.value, scale_vars):
+                return True
+    return False
+
+
 def _scan_function(
     fn: ast.FunctionDef | ast.AsyncFunctionDef,
     enclosing_class: str | None,
@@ -218,6 +256,8 @@ def _scan_function(
         if not is_sv:
             continue
         if not _call_flows_to_divisor(fn, n, div_names, div_node_ids):
+            continue
+        if _scale_also_multiplied_back(fn, n):
             continue
         if (is_named_norm and has_pt_sig) or (not is_non_ln and has_mean_last and is_last_keepdim):
             key = (n.lineno, n.col_offset)

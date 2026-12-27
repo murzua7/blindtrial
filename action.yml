@@ -59,6 +59,18 @@ inputs:
     description: "Fail the workflow step with exit code 42 when a bug is convicted (true/false)"
     required: false
     default: "true"
+  run-static-scan:
+    description: "Run zero-token pure-stdlib blindtrial scan before isolated dynamic audit (true/false)"
+    required: false
+    default: "false"
+  static-scan-tier:
+    description: "Static detector tier when run-static-scan=true: gold (18 rules) or clean (80 rules)"
+    required: false
+    default: "gold"
+  static-scan-fail:
+    description: "Fail the workflow step with exit code 42 when static scan emits findings (true/false)"
+    required: false
+    default: "false"
 
 outputs:
   status:
@@ -76,6 +88,9 @@ outputs:
   witness-path:
     description: "Path to the exported standalone failing witness script if convicted"
     value: ${{ steps.run-audit.outputs.witness_path }}
+  static-findings-count:
+    description: "Number of alerts emitted by blindtrial scan when run-static-scan=true"
+    value: ${{ steps.run-static-scan.outputs.finding_count }}
 
 runs:
   using: "composite"
@@ -119,6 +134,28 @@ runs:
           # shellcheck disable=SC2086
           python -m pip install $EXTRA_PKGS
         fi
+
+    - name: Run zero-token static detector scan
+      if: inputs.run-static-scan == 'true'
+      id: run-static-scan
+      shell: bash
+      env:
+        BT_REPO_PATH: ${{ inputs.repo-path }}
+        BT_STATIC_TIER: ${{ inputs.static-scan-tier }}
+        BT_STATIC_FAIL: ${{ inputs.static-scan-fail }}
+      run: |
+        set -uo pipefail
+        SCAN_ARGS=(scan "$BT_REPO_PATH" --tier "$BT_STATIC_TIER" --out blindtrial-static-scan.json)
+        if [ "$BT_STATIC_FAIL" = "true" ]; then
+          SCAN_ARGS+=(--fail-on-findings)
+        fi
+        set +e
+        blindtrial "${SCAN_ARGS[@]}"
+        SCAN_RC=$?
+        set -e
+        COUNT=$(python -c "import json; from pathlib import Path; p = Path('blindtrial-static-scan.json'); print(json.loads(p.read_text(encoding='utf-8')).get('finding_count', 0) if p.is_file() else 0)")
+        echo "finding_count=${COUNT}" >> "$GITHUB_OUTPUT"
+        exit "$SCAN_RC"
 
     - name: Run blindtrial doctor
       if: inputs.run-doctor == 'true'
@@ -196,4 +233,5 @@ runs:
           blindtrial-certificate.json
           blindtrial-report.html
           blindtrial-failing-witness.py
+          blindtrial-static-scan.json
         if-no-files-found: ignore

@@ -362,6 +362,25 @@ def _is_optimizer_kernel_func(
     return False
 
 
+def _recomputes_fresh_grad(func: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    clears_grad = False
+    runs_closure_or_backward = False
+    for node in ast.walk(func):
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant) and node.value.value is None:
+            for tgt in node.targets:
+                if isinstance(tgt, ast.Attribute) and tgt.attr == "grad":
+                    clears_grad = True
+        elif isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Name) and node.func.id == "closure":
+                runs_closure_or_backward = True
+            elif isinstance(node.func, ast.Attribute) and node.func.attr in ("backward", "zero_grad"):
+                if node.func.attr == "zero_grad":
+                    clears_grad = True
+                else:
+                    runs_closure_or_backward = True
+    return clears_grad and runs_closure_or_backward
+
+
 def _analyze_function(
     func: ast.FunctionDef | ast.AsyncFunctionDef,
     symbol: str,
@@ -374,6 +393,8 @@ def _analyze_function(
     if _EXEMPT_FUNC_RE.search(func.name):
         return
     if not _is_optimizer_kernel_func(func, in_optimizer_class):
+        return
+    if _recomputes_fresh_grad(func):
         return
     initial_aliases: set[str] = set()
     arg_names = [a.arg for a in func.args.posonlyargs + func.args.args + func.args.kwonlyargs]

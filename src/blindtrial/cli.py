@@ -34,6 +34,12 @@ from blindtrial.sandbox import (
 )
 from blindtrial.semantic_faults import calibrate_auditor
 from blindtrial.spec import FailureClass, VerdictStatus, WitnessScript
+from blindtrial.static_detectors import (
+    StaticFinding,
+    list_detectors,
+    scan_repository,
+    scan_source,
+)
 
 MAX_CHECKING_LOOKS_PER_ROUND = 2
 MAX_CHECKING_LOOKS_TOTAL = 8
@@ -516,6 +522,54 @@ def _cmd_doctor(args: argparse.Namespace) -> int:
     return 0 if rep.healthy else 1
 
 
+def _cmd_scan(args: argparse.Namespace) -> int:
+    target = Path(args.target)
+    if not target.exists():
+        raise SystemExit(f"blindtrial scan failed: target path does not exist: {target}")
+    if target.is_file():
+        src = target.read_text(encoding="utf-8", errors="replace")
+        findings: list[StaticFinding] = scan_source(src, target.name, tier=args.tier)
+    elif target.is_dir():
+        findings = scan_repository(
+            target,
+            tier=args.tier,
+            include_tests=bool(args.include_tests),
+            max_file_bytes=int(args.max_file_bytes),
+        )
+    else:
+        raise SystemExit(f"blindtrial scan failed: unsupported target path: {target}")
+
+    payload = {
+        "target": str(target.resolve()),
+        "tier": args.tier,
+        "detectors_run": len(list_detectors(args.tier)),
+        "include_tests": bool(args.include_tests),
+        "finding_count": len(findings),
+        "findings": [f.to_dict() for f in findings],
+    }
+    encoded = json.dumps(payload, indent=2) + "\n"
+    if args.out:
+        out_p = Path(args.out)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(encoded, encoding="utf-8")
+
+    if args.json:
+        print(encoded, end="")
+    else:
+        print(
+            f"BlindTrial Static Scan [tier={args.tier}, detectors={payload['detectors_run']}]: "
+            f"{len(findings)} finding(s)"
+        )
+        for item in findings:
+            print(
+                f"  [{item.tier.upper()}] {item.rel_path}:{item.line} "
+                f"({item.detector_id}, {item.symbol}): {item.message}"
+            )
+    if findings and args.fail_on_findings:
+        return CONVICT_EXIT_CODE
+    return 0
+
+
 def _cmd_audit(args: argparse.Namespace) -> int:
     save_w = Path(args.save_witness) if args.save_witness else None
     try:
@@ -845,6 +899,37 @@ def build_parser() -> argparse.ArgumentParser:
     am.add_argument("--out", default=None, help="Optional JSON output path.")
     am.add_argument("--allow-subprocess-clean", action="store_true")
     am.set_defaults(func=_cmd_audit_module)
+
+    sc = sub.add_parser(
+        "scan",
+        help="Run zero-token pure-Python-stdlib static scientific bug detectors on a repo or file.",
+    )
+    sc.add_argument("target", help="Path to target repository directory or single Python file.")
+    sc.add_argument(
+        "--tier",
+        default="gold",
+        choices=("gold", "clean"),
+        help="Detector tier: gold (18 default high-precision rules) or clean (80 zero-FP rules).",
+    )
+    sc.add_argument(
+        "--include-tests",
+        action="store_true",
+        help="Include tests, examples, benchmarks, and docs directories during repository scan.",
+    )
+    sc.add_argument(
+        "--max-file-bytes",
+        type=_positive_int,
+        default=512_000,
+        help="Skip individual Python files larger than this byte limit (default: 512000).",
+    )
+    sc.add_argument("--json", action="store_true", help="Emit JSON output to stdout.")
+    sc.add_argument("--out", default=None, help="Optional JSON output file path.")
+    sc.add_argument(
+        "--fail-on-findings",
+        action="store_true",
+        help="Exit with code 42 when one or more static findings are reported.",
+    )
+    sc.set_defaults(func=_cmd_scan)
 
     cmp_p = sub.add_parser(
         "compare",

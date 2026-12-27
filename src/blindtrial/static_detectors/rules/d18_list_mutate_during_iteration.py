@@ -72,7 +72,33 @@ def _is_target_rebound(stmts: list[ast.stmt], target_key: str) -> bool:
     return False
 
 
-def _mutation_in_stmt(stmt: ast.stmt, target_key: str) -> tuple[str, ast.AST] | None:
+def _collect_target_names(node: ast.AST) -> set[str]:
+    names: set[str] = set()
+    for sub in ast.walk(node):
+        if isinstance(sub, ast.Name):
+            names.add(sub.id)
+    return names
+
+
+def _has_bpy_import(tree: ast.AST) -> bool:
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            if any(a.name == "bpy" or a.name.startswith("bpy.") for a in node.names):
+                return True
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            if node.module == "bpy" or node.module.startswith("bpy."):
+                return True
+    return False
+
+
+_BLENDER_RNA_ATTRS = frozenset({"nodes", "objects", "materials", "meshes", "images", "links"})
+
+
+def _mutation_in_stmt(
+    stmt: ast.stmt,
+    target_key: str,
+    loop_var_names: set[str],
+) -> tuple[str, ast.AST] | None:
     if isinstance(stmt, ast.Delete):
         for t in stmt.targets:
             if isinstance(t, ast.Subscript) and _expr_key(t.value) == target_key:
@@ -81,6 +107,10 @@ def _mutation_in_stmt(stmt: ast.stmt, target_key: str) -> tuple[str, ast.AST] | 
         call = stmt.value
         if isinstance(call.func, ast.Attribute) and call.func.attr in ("remove", "pop", "clear"):
             if _expr_key(call.func.value) == target_key:
+                if call.func.attr == "remove" and call.args and loop_var_names:
+                    arg_names = _collect_target_names(call.args[0])
+                    if not (arg_names & loop_var_names):
+                        return None
                 return (call.func.attr, call)
     if isinstance(stmt, (ast.Assign, ast.AnnAssign)) and isinstance(stmt.value, ast.Call):
         call = stmt.value
@@ -94,6 +124,7 @@ def _scan_stmts(
     stmts: list[ast.stmt],
     target_key: str,
     target_src: str,
+    loop_var_names: set[str],
     loop_depth: int,
     parent_exits: bool,
     findings: list[dict[str, Any]],
@@ -104,7 +135,7 @@ def _scan_stmts(
         return
     for idx, stmt in enumerate(stmts):
         exits_here = parent_exits or _block_exits_after(stmts, idx, loop_depth)
-        mut = _mutation_in_stmt(stmt, target_key)
+        mut = _mutation_in_stmt(stmt, target_key, loop_var_names)
         if mut is not None and not exits_here:
             op, node = mut
             line = getattr(node, "lineno", 1)
@@ -129,31 +160,32 @@ def _scan_stmts(
             continue
         if isinstance(stmt, ast.If):
             _scan_stmts(
-                stmt.body, target_key, target_src, loop_depth, exits_here, findings, seen, symbol
+                stmt.body, target_key, target_src, loop_var_names, loop_depth, exits_here, findings, seen, symbol
             )
             _scan_stmts(
-                stmt.orelse, target_key, target_src, loop_depth, exits_here, findings, seen, symbol
+                stmt.orelse, target_key, target_src, loop_var_names, loop_depth, exits_here, findings, seen, symbol
             )
         elif isinstance(stmt, (ast.For, ast.AsyncFor, ast.While)):
             _scan_stmts(
-                stmt.body, target_key, target_src, loop_depth + 1, False, findings, seen, symbol
+                stmt.body, target_key, target_src, loop_var_names, loop_depth + 1, False, findings, seen, symbol
             )
             _scan_stmts(
-                stmt.orelse, target_key, target_src, loop_depth, exits_here, findings, seen, symbol
+                stmt.orelse, target_key, target_src, loop_var_names, loop_depth, exits_here, findings, seen, symbol
             )
         elif isinstance(stmt, (ast.With, ast.AsyncWith)):
             _scan_stmts(
-                stmt.body, target_key, target_src, loop_depth, exits_here, findings, seen, symbol
+                stmt.body, target_key, target_src, loop_var_names, loop_depth, exits_here, findings, seen, symbol
             )
         elif isinstance(stmt, _TRY_NODES):
             _scan_stmts(
-                stmt.body, target_key, target_src, loop_depth, exits_here, findings, seen, symbol
+                stmt.body, target_key, target_src, loop_var_names, loop_depth, exits_here, findings, seen, symbol
             )
             for handler in stmt.handlers:
                 _scan_stmts(
                     handler.body,
                     target_key,
                     target_src,
+                    loop_var_names,
                     loop_depth,
                     exits_here,
                     findings,
@@ -161,12 +193,13 @@ def _scan_stmts(
                     symbol,
                 )
             _scan_stmts(
-                stmt.orelse, target_key, target_src, loop_depth, exits_here, findings, seen, symbol
+                stmt.orelse, target_key, target_src, loop_var_names, loop_depth, exits_here, findings, seen, symbol
             )
             _scan_stmts(
                 stmt.finalbody,
                 target_key,
                 target_src,
+                loop_var_names,
                 loop_depth,
                 exits_here,
                 findings,
@@ -179,6 +212,7 @@ def _scan_stmts(
                     case.body,
                     target_key,
                     target_src,
+                    loop_var_names,
                     loop_depth,
                     exits_here,
                     findings,
@@ -195,6 +229,7 @@ def detect(source: str, rel_path: str = "") -> list[dict[str, Any]]:
 
     findings: list[dict[str, Any]] = []
     seen: set[tuple[int, int, str]] = set()
+    uses_bpy = _has_bpy_import(tree)
 
     class _Visitor(ast.NodeVisitor):
         def __init__(self) -> None:
@@ -211,8 +246,8 @@ def detect(source: str, rel_path: str = "") -> list[dict[str, Any]]:
             self.scope.pop()
 
         def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
-
             self.visit_FunctionDef(node)  # type: ignore[arg-type]
+
         def visit_For(self, node: ast.For) -> None:
             tkey = _iter_target_key(node.iter)
             if tkey is not None:
@@ -221,9 +256,18 @@ def detect(source: str, rel_path: str = "") -> list[dict[str, Any]]:
                     if isinstance(node.iter, ast.Call) and node.iter.args
                     else node.iter
                 )
-                target_src = ast.unparse(iter_expr)
-                sym = ".".join(self.scope) if self.scope else "<module>"
-                _scan_stmts(node.body, tkey, target_src, 0, False, findings, seen, sym)
+                is_blender_rna = (
+                    uses_bpy
+                    and isinstance(iter_expr, ast.Attribute)
+                    and iter_expr.attr in _BLENDER_RNA_ATTRS
+                )
+                if not is_blender_rna:
+                    target_src = ast.unparse(iter_expr)
+                    loop_vars = _collect_target_names(node.target)
+                    sym = ".".join(self.scope) if self.scope else "<module>"
+                    _scan_stmts(
+                        node.body, tkey, target_src, loop_vars, 0, False, findings, seen, sym
+                    )
             self.generic_visit(node)
 
     _Visitor().visit(tree)

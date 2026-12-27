@@ -30,6 +30,29 @@ _NONNEG_CALLS = {
     "clamp_min",
     "maximum",
 }
+_NONNEG_PASSTHROUGH_METHODS = {
+    "astype",
+    "to",
+    "float",
+    "double",
+    "half",
+    "type",
+    "copy",
+    "clone",
+    "detach",
+    "contiguous",
+    "cpu",
+    "cuda",
+    "numpy",
+    "reshape",
+    "view",
+    "squeeze",
+    "unsqueeze",
+    "transpose",
+    "permute",
+    "ravel",
+    "flatten",
+}
 _LOG_CALLS = {"log", "log2", "log10", "log1p"}
 _SUM_MODULES = {
     "np",
@@ -162,6 +185,8 @@ def _is_nonneg_expr(node: ast.AST, nonneg_vars: set[str]) -> bool:
                         return True
                 return False
             return True
+        if isinstance(fn, ast.Attribute) and fname in _NONNEG_PASSTHROUGH_METHODS:
+            return _is_nonneg_expr(fn.value, nonneg_vars)
     if isinstance(node, ast.BinOp):
         if isinstance(node.op, ast.Pow):
             exp_v = _const_num(node.right)

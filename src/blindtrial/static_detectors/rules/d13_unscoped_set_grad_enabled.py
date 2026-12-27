@@ -61,6 +61,21 @@ def _extract_single_guarded_call(st: ast.If) -> tuple[str, bool, ast.Call] | Non
     return None
 
 
+def _has_main_guard(tree: ast.Module) -> bool:
+    for st in tree.body:
+        if isinstance(st, ast.If) and isinstance(st.test, ast.Compare):
+            left = st.test.left
+            if (
+                isinstance(left, ast.Name)
+                and left.id == "__name__"
+                and len(st.test.comparators) == 1
+                and isinstance(st.test.comparators[0], ast.Constant)
+                and st.test.comparators[0].value == "__main__"
+            ):
+                return True
+    return False
+
+
 def detect(source: str, rel_path: str = "") -> list[dict[str, Any]]:
     try:
         tree = ast.parse(source)
@@ -69,9 +84,17 @@ def detect(source: str, rel_path: str = "") -> list[dict[str, Any]]:
 
     findings: list[dict[str, Any]] = []
     seen: set[tuple[int, int]] = set()
+    has_main_guard = _has_main_guard(tree)
+    top_level_mains = {
+        id(st)
+        for st in tree.body
+        if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef)) and st.name == "main"
+    }
 
     for fn in ast.walk(tree):
         if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        if has_main_guard and id(fn) in top_level_mains:
             continue
         if _has_is_grad_enabled_call(fn):
             continue
