@@ -2,6 +2,18 @@
 
 __version__ = "1.0.0"
 
+from blindtrial.archive_seal import (
+    EXCULPATED_BENIGN,
+    SEAL_DIGEST_CORRUPT,
+    SEAL_OK,
+    SPLIT_BRAIN_CONFLICT,
+    canonical_zip_digest,
+    check_crashed_log_table_gate,
+    compare_zip_archives,
+    scan_qedcheck_seams,
+    seal_manifest,
+    verify_manifest_seal,
+)
 from blindtrial.audit import (
     DoctorReport,
     InitResult,
@@ -10,7 +22,21 @@ from blindtrial.audit import (
     diagnose_repository,
     scaffold_repository,
 )
+from blindtrial.audit_starvation import (
+    StarvationReport,
+    WorkerMismatchError,
+    apply_random_reserve_floor,
+    compute_starvation_report,
+    estimate_horvitz_thompson_recall,
+)
 from blindtrial.autodiff_probes import build_autodiff_probes
+from blindtrial.common_filtration_e import (
+    KappaExactCertificate,
+    certify_kappa_exact_integer,
+    check_unit_aligned_filtration,
+    common_filtration_simes_test,
+    exact_small_k_kappa,
+)
 from blindtrial.config import (
     LintFinding,
     ProjectConfig,
@@ -46,6 +72,21 @@ from blindtrial.judge_calibration_guards import (
     fit_anti_expert_panel,
     multi_budget_multiplier_bootstrap,
 )
+from blindtrial.judge_sdp import (
+    SDPReport,
+    compute_sdp_from_correlations,
+    eq3_contaminated_rater_bounds,
+    tetrachoric_correlation_stdlib,
+)
+from blindtrial.lean_trust_audit import (
+    NATIVE_EVAL_AXIOMS,
+    STANDARD_LEAN_AXIOMS,
+    LeanTrustAuditReport,
+    audit_lean_project_static,
+    classify_trust_class,
+    decide_release_policy,
+    run_replay_adapter_self_test,
+)
 from blindtrial.sandbox import run_isolated_python_task
 from blindtrial.simulator_probes import (
     build_simulator_causal_tail_witness,
@@ -62,6 +103,7 @@ from blindtrial.spec import (
     FailureClass,
     ReplayVerdict,
     SimulatorTargetSpec,
+    TypedProofReceipt,
     VerdictStatus,
     WitnessScript,
     hash_directory,
@@ -127,9 +169,41 @@ from blindtrial.taskboot import (
 )
 
 __all__ = [
+    "EXCULPATED_BENIGN",
+    "NATIVE_EVAL_AXIOMS",
+    "SEAL_DIGEST_CORRUPT",
+    "SEAL_OK",
+    "SPLIT_BRAIN_CONFLICT",
+    "STANDARD_LEAN_AXIOMS",
     "AdversarialPoolAuditResult",
     "AntiVacuityResult",
     "AuditCertificate",
+    "KappaExactCertificate",
+    "LeanTrustAuditReport",
+    "SDPReport",
+    "StarvationReport",
+    "TypedProofReceipt",
+    "WorkerMismatchError",
+    "apply_random_reserve_floor",
+    "audit_lean_project_static",
+    "canonical_zip_digest",
+    "certify_kappa_exact_integer",
+    "check_crashed_log_table_gate",
+    "check_unit_aligned_filtration",
+    "classify_trust_class",
+    "common_filtration_simes_test",
+    "compare_zip_archives",
+    "compute_sdp_from_correlations",
+    "compute_starvation_report",
+    "decide_release_policy",
+    "eq3_contaminated_rater_bounds",
+    "estimate_horvitz_thompson_recall",
+    "exact_small_k_kappa",
+    "run_replay_adapter_self_test",
+    "scan_qedcheck_seams",
+    "seal_manifest",
+    "tetrachoric_correlation_stdlib",
+    "verify_manifest_seal",
     "BarrierConformalController",
     "BarrierStepResult",
     "BettingResult",

@@ -319,6 +319,15 @@ class SimulatorTargetSpec:
 
 
 @dataclass(frozen=True)
+class TypedProofReceipt:
+    """Three-part receipt separating proved, assumed, and out-of-scope claims (P0-23/P0-25)."""
+
+    proved: tuple[str, ...] = ()
+    assumed: tuple[str, ...] = ()
+    out_of_scope: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class AuditCertificate:
     """Machine-readable audit record binding contract, repo hash, verdicts, and known limits."""
 
@@ -334,6 +343,8 @@ class AuditCertificate:
         "Does not prove scientific correctness of formulas approved in the contract.",
         "Does not guarantee absence of finite statistical drift at untested production scales.",
     )
+    proof_receipt: TypedProofReceipt | None = None
+    canonical_archive_sha256: str | None = None
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), indent=2, sort_keys=True, allow_nan=False) + "\n"
