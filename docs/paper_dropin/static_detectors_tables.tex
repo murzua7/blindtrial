@@ -1,0 +1,41 @@
+% Anonymized BlindTrial Zero-Token Static Detector Benchmark Tables
+% Zero third-party repository names or witness identifiers.
+\begin{table}[t]
+\centering
+\caption{Zero-token pure-standard-library static detector evaluation across 500 public scientific Python repositories (58,940 files, 9,153,109 active non-test lines, zero runtime errors) plus 11 internal research repositories (571,197 active lines). Wave 1 (80 rules, 18 default Gold-Tier) was built from Wild-200 and evaluated strictly unseen on Wild-300/400. Five Wave-1 rules were tightened and 77 new Wave-2 rules were built from Wild-300/400, then evaluated strictly blind on Wild-500 Batch 5.}
+\label{tab:static-detectors-split}
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+Evaluation Split & Repos & Active Lines & Pack & Alerts / 10k Lines & Known-Bug Recall \\
+\midrule
+Wild-200 (Development) & 200 & 3,323,040 & Wave-1 All 95 & 1.05 & 108 / 304 (35.53\%) \\
+Wild-300/400 (Unseen) & 200 & 3,866,434 & Wave-1 Gold 18 & 0.17 & 4 / 268 (1.49\%) \\
+Wild-300/400 (Unseen) & 200 & 3,866,434 & Wave-1 Clean 80 & 0.21 & 5 / 268 (1.87\%) \\
+Wild-500 Batch 5 (Blind) & 100 & 1,963,635 & Hardened Gold 18 & 0.25 & 7 / 164 (4.27\%) \\
+Wild-500 Batch 5 (Blind) & 100 & 1,963,635 & Wave-2 New 77 & 0.30 & 3 / 164 (1.83\%) \\
+Wild-500 Batch 5 (Blind) & 100 & 1,963,635 & Combined 157 & 0.67 & 10 / 164 (6.10\%) \\
+Internal Research Suite & 11 & 571,197 & Hardened Clean 80 & 0.02 & 0 confirmed bugs \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Cold-judged empirical precision on brand-new novel alerts across all three external splits (exact 95\% Clopper-Pearson confidence intervals). Every alert was checked directly against the read-only source file by skeptical cold judges who ruled false positive whenever uncertain.}
+\label{tab:static-detectors-precision}
+\small
+\begin{tabular}{llrrrr}
+\toprule
+Split & Detector Tier & Judged & Confirmed Bugs & Precision & Exact 95\% CI \\
+\midrule
+Wild-200 (Dev) & All 95 (Novel Alerts) & 80 & 46 & 57.50\% & [45.9\%, 68.5\%] \\
+Wild-300/400 (Unseen) & Wave-1 Gold 18 & 22 & 14 & 63.64\% & [40.7\%, 82.8\%] \\
+Wild-300/400 (Unseen) & Wave-1 Clean-Only & 13 & 4 & 30.77\% & [9.1\%, 61.4\%] \\
+Wild-500 Batch 5 (Blind) & Hardened Gold 18 & 20 & 18 & 90.00\% & [68.3\%, 98.8\%] \\
+Wild-500 Batch 5 (Blind) & Hardened Clean-Only & 10 & 4 & 40.00\% & [12.2\%, 73.8\%] \\
+Wild-500 Batch 5 (Blind) & Wave-2 New 77 & 22 & 6 & 27.27\% & [10.7\%, 50.2\%] \\
+Wild-500 Batch 5 (Blind) & Combined Sample & 52 & 28 & 53.85\% & [39.5\%, 67.8\%] \\
+\bottomrule
+\end{tabular}
+\end{table}

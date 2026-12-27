@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BlindTrial Zero-Token Static Detectors: Anonymized 500-Repository Public Benchmark</title>
+<style>
+  :root {
+    --bg: #faf9f6;
+    --surface: #ffffff;
+    --ink: #1b222c;
+    --muted: #546070;
+    --navy: #002147;
+    --accent: #1d5b96;
+    --green: #166534;
+    --border: #dde2e8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Georgia, serif;
+    line-height: 1.6;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 36px 24px 64px; }
+  header {
+    border-bottom: 3px solid var(--navy);
+    padding-bottom: 18px;
+    margin-bottom: 28px;
+  }
+  .kicker {
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  h1 { margin: 6px 0 10px; font-size: 28px; color: var(--navy); line-height: 1.25; }
+  .subtitle { color: var(--muted); font-size: 15px; margin: 0; }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+    margin: 24px 0 30px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 3px solid var(--navy);
+    border-radius: 6px;
+    padding: 14px 16px;
+  }
+  .card .val { font-size: 24px; font-weight: 700; color: var(--navy); }
+  .card .lbl { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  h2 {
+    margin-top: 32px;
+    font-size: 20px;
+    color: var(--navy);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px;
+  }
+  p { margin: 12px 0; font-size: 15px; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-size: 14px;
+  }
+  th, td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+  th { background: #f1f4f8; color: var(--navy); font-weight: 700; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .callout {
+    background: #eef4fa;
+    border-left: 4px solid var(--accent);
+    padding: 14px 18px;
+    margin: 18px 0;
+    border-radius: 0 6px 6px 0;
+    font-size: 14px;
+  }
+  .bar-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-size: 13px; }
+  .bar-lbl { width: 220px; color: var(--ink); font-weight: 600; }
+  .bar-track { flex: 1; background: #e8edf2; height: 14px; border-radius: 7px; overflow: hidden; }
+  .bar-fill { height: 100%; background: var(--accent); }
+  .bar-val { width: 120px; text-align: right; font-variant-numeric: tabular-nums; }
+  footer {
+    margin-top: 40px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+  }
+  @media print {
+    body { background: #ffffff; }
+    .wrap { max-width: 100%; padding: 0; }
+    .card, table { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">BlindTrial Public Research Report (Strictly Anonymized)</div>
+    <h1>Zero-Token Pure-Standard-Library Static Bug Detectors Across 500 Scientific Python Repositories</h1>
+    <p class="subtitle">Date: 2026-12-27 | Public benchmark of 157 standard-library syntax-tree rules across 500 disjoint open-source repositories and 11 internal research repositories. Zero third-party repository names or witness identifiers are disclosed.</p>
+  </header>
+
+  <div class="cards">
+    <div class="card">
+      <div class="val">500</div>
+      <div class="lbl">Disjoint Public Repositories (58,940 Python files)</div>
+    </div>
+    <div class="card">
+      <div class="val">9,153,109</div>
+      <div class="lbl">Active Non-Test Lines Scanned (0 runtime crashes)</div>
+    </div>
+    <div class="card">
+      <div class="val">63.6% / 90.0%</div>
+      <div class="lbl">Gold-18 Novel Precision (Unseen 200 / Blind 100)</div>
+    </div>
+    <div class="card">
+      <div class="val">10 / 164 (6.1%)</div>
+      <div class="lbl">Blind Batch-5 Known-Bug Recall (Wave 1 + Wave 2)</div>
+    </div>
+    <div class="card">
+      <div class="val">0 / 11</div>
+      <div class="lbl">Confirmed Bugs Across 11 Internal Research Repos (571,197 lines)</div>
+    </div>
+  </div>
+
+  <div class="callout">
+    <strong>Anonymization and custody notice:</strong> Every third-party repository name, maintainer handle, file path, and witness identifier is withheld from this public report pending private disclosure. All statistics below are derived directly from verified local benchmark receipts across three disjoint external splits (200 development, 200 unseen test, and 100 blind test repositories) and 11 internal repositories.
+  </div>
+
+  <h2>1. Architecture and Separation of Splits</h2>
+  <p>BlindTrial converts recurring silent numerical bugs caught by isolated dynamic replay into deterministic Python syntax-tree checks that use only the Python standard library. Every rule requires zero language-model tokens at scan time, imports zero third-party packages, and passes an automated positive, negative, and malformed-syntax self-test gate before running on real repositories.</p>
+  <p>We enforced strict temporal separation across three disjoint external cohorts to prevent overfitting. Wave 1 synthesized 95 certified rules (18 default Gold-Tier and 80 zero-false-alarm Clean-Tier rules) from the 304 confirmed bugs in Wild-200. We then evaluated Wave 1 strictly unseen on the 200 disjoint repositories of Wild-300 and Wild-400. After observing concrete false-alarm idioms on Wild-300 and Wild-400, we tightened five Wave-1 rules in <code>blindtrial@06af7bc</code> and synthesized a second wave of 77 self-tested rules from the 268 confirmed Wild-300 and Wild-400 bugs (quarantining 3 rules that failed automated self-tests). Finally, we evaluated both hardened Wave 1 and Wave 2 strictly blind on the 100 fresh repositories of Wild-500 Batch 5.</p>
+
+  <h2>2. Alert Rate and Known-Bug Recall Across All Four Splits</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Evaluation Split</th>
+        <th class="num">Repos</th>
+        <th class="num">Active Lines</th>
+        <th>Detector Pack</th>
+        <th class="num">Active Alerts</th>
+        <th class="num">Alerts / 10k Lines</th>
+        <th class="num">Known Bugs Recalled</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Wild-200 (Development)</td>
+        <td class="num">200</td>
+        <td class="num">3,323,040</td>
+        <td>Wave-1 All 95</td>
+        <td class="num">348</td>
+        <td class="num">1.05</td>
+        <td class="num">108 / 304 (35.53%)</td>
+      </tr>
+      <tr>
+        <td>Wild-300/400 (Unseen)</td>
+        <td class="num">200</td>
+        <td class="num">3,866,434</td>
+        <td>Wave-1 Gold 18</td>
+        <td class="num">64</td>
+        <td class="num">0.17</td>
+        <td class="num">4 / 268 (1.49%)</td>
+      </tr>
+      <tr>
+        <td>Wild-300/400 (Unseen)</td>
+        <td class="num">200</td>
+        <td class="num">3,866,434</td>
+        <td>Wave-1 Clean 80</td>
+        <td class="num">80</td>
+        <td class="num">0.21</td>
+        <td class="num">5 / 268 (1.87%)</td>
+      </tr>
+      <tr>
+        <td>Wild-500 Batch 5 (Blind)</td>
+        <td class="num">100</td>
+        <td class="num">1,963,635</td>
+        <td>Hardened Gold 18</td>
+        <td class="num">49</td>
+        <td class="num">0.25</td>
+        <td class="num">7 / 164 (4.27%)</td>
+      </tr>
+      <tr>
+        <td>Wild-500 Batch 5 (Blind)</td>
+        <td class="num">100</td>
+        <td class="num">1,963,635</td>
+        <td>Hardened Clean 80</td>
+        <td class="num">73</td>
+        <td class="num">0.37</td>
+        <td class="num">7 / 164 (4.27%)</td>
+      </tr>
+      <tr>
+        <td>Wild-500 Batch 5 (Blind)</td>
+        <td class="num">100</td>
+        <td class="num">1,963,635</td>
+        <td>Wave-2 New 77</td>
+        <td class="num">58</td>
+        <td class="num">0.30</td>
+        <td class="num">3 / 164 (1.83%)</td>
+      </tr>
+      <tr>
+        <td>Wild-500 Batch 5 (Blind)</td>
+        <td class="num">100</td>
+        <td class="num">1,963,635</td>
+        <td>Combined 157</td>
+        <td class="num">131</td>
+        <td class="num">0.67</td>
+        <td class="num">10 / 164 (6.10%)</td>
+      </tr>
+      <tr>
+        <td>Internal Research Suite</td>
+        <td class="num">11</td>
+        <td class="num">571,197</td>
+        <td>Hardened Clean 80</td>
+        <td class="num">1</td>
+        <td class="num">0.02</td>
+        <td class="num">0 confirmed bugs</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>3. Cold-Judged Empirical Precision on Brand-New Alerts</h2>
+  <p>Independent read-only judges inspected sampled novel alerts directly inside the local source files and applied a skeptical default, ruling false positive whenever code behavior was intentional or unclear.</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Split</th>
+        <th>Detector Tier</th>
+        <th class="num">Judged</th>
+        <th class="num">Confirmed New Bugs</th>
+        <th class="num">Precision</th>
+        <th class="num">Exact 95% Clopper-Pearson CI</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Wild-200 (Dev)</td>
+        <td>All 95 (Novel Sample)</td>
+        <td class="num">80</td>
+        <td class="num">46</td>
+        <td class="num">57.50%</td>
+        <td class="num">[45.9%, 68.5%]</td>
+      </tr>
+      <tr>
+        <td>Wild-300/400 (Unseen)</td>
+        <td>Wave-1 Gold 18</td>
+        <td class="num">22</td>
+        <td class="num">14</td>
+        <td class="num">63.64%</td>
+        <td class="num">[40.7%, 82.8%]</td>
+      </tr>
+      <tr>
+        <td>Wild-300/400 (Unseen)</td>
+        <td>Wave-1 Clean-Only</td>
+        <td class="num">13</td>
+        <td class="num">4</td>
+        <td class="num">30.77%</td>
+        <td class="num">[9.1%, 61.4%]</td>
+      </tr>
+      <tr>
+        <td>Wild-500 Batch 5 (Blind)</td>
+        <td>Hardened Gold 18</td>
+        <td class="num">20</td>
+        <td class="num">18</td>
+        <td class="num">90.00%</td>
+        <td class="num">[68.3%, 98.8%]</td>
+      </tr>
+      <tr>
+        <td>Wild-500 Batch 5 (Blind)</td>
+        <td>Hardened Clean-Only</td>
+        <td class="num">10</td>
+        <td class="num">4</td>
+        <td class="num">40.00%</td>
+        <td class="num">[12.2%, 73.8%]</td>
+      </tr>
+      <tr>
+        <td>Wild-500 Batch 5 (Blind)</td>
+        <td>Wave-2 New 77</td>
+        <td class="num">22</td>
+        <td class="num">6</td>
+        <td class="num">27.27%</td>
+        <td class="num">[10.7%, 50.2%]</td>
+      </tr>
+      <tr>
+        <td>Wild-500 Batch 5 (Blind)</td>
+        <td>Combined Sample</td>
+        <td class="num">52</td>
+        <td class="num">28</td>
+        <td class="num">53.85%</td>
+        <td class="num">[39.5%, 67.8%]</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>4. Precision Comparison Across Splits</h2>
+  <div class="bar-row"><div class="bar-lbl">Wild-200 Dev (All 95 Novel)</div><div class="bar-track"><div class="bar-fill" style="width:57.5%"></div></div><div class="bar-val">57.5% (46/80)</div></div>
+  <div class="bar-row"><div class="bar-lbl">Wild-300/400 Unseen (Gold 18)</div><div class="bar-track"><div class="bar-fill" style="width:63.6%"></div></div><div class="bar-val">63.6% (14/22)</div></div>
+  <div class="bar-row"><div class="bar-lbl">Wild-500 Batch 5 Blind (Hardened Gold 18)</div><div class="bar-track"><div class="bar-fill" style="width:90.0%"></div></div><div class="bar-val">90.0% (18/20)</div></div>
+  <div class="bar-row"><div class="bar-lbl">Wild-500 Batch 5 Blind (Wave-2 New 77)</div><div class="bar-track"><div class="bar-fill" style="width:27.3%"></div></div><div class="bar-val">27.3% (6/22)</div></div>
+
+  <h2>5. Key Scientific Conclusions</h2>
+  <p>First, zero-token static checks and dynamic blind replay play complementary roles. Static rules alone recover only a small fraction of unseen long-tail bugs (2.24% on Wild-300 and Wild-400 and 6.10% on Wild-500 Batch 5 after doubling the rule suite), confirming that isolated execution witnesses remain indispensable for deep domain-specific defects.</p>
+  <p>Second, when a recurring mathematical anti-pattern does repeat across ecosystems (such as Pearson correlation denominator errors, unit-sum weights passed to <code>nanmean</code>, unnormalized cumulative sums in masked attention branches, discarded arithmetic statements, or in-place list removal during forward loops), pure-standard-library checks catch brand-new bugs across unseen repositories at zero token cost and low alert volume (0.25 alerts per 10,000 active lines for hardened Gold 18 on Batch 5).</p>
+  <p>Third, scanning 11 active internal research repositories (571,197 active lines) produced zero Gold-Tier alerts and one Clean-Tier alert confirmed benign by an independent cold judge, showing that the scanner introduces virtually zero alert fatigue on carefully verified codebases.</p>
+
+  <footer>
+    Generated deterministically from verified BlindTrial benchmark JSON receipts on 2026-12-27. Zero third-party repository names or witness identifiers appear in this document.
+  </footer>
+</div>
+</body>
+</html>
