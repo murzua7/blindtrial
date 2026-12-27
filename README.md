@@ -4,7 +4,9 @@
 
 <p align="center">
   <a href="https://github.com/murzua7/blindtrial/actions/workflows/ci.yml"><img alt="Continuous integration" src="https://github.com/murzua7/blindtrial/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="CHANGELOG.md"><img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-0284c7"></a>
+  <a href="https://github.com/murzua7/mads-jax/actions/workflows/blindtrial.yml"><img alt="Live demo on mads-jax" src="https://github.com/murzua7/mads-jax/actions/workflows/blindtrial.yml/badge.svg?branch=main"></a>
+  <a href="https://murzua7.github.io/blindtrial/"><img alt="Docs site" src="https://img.shields.io/badge/docs-GitHub%20Pages-0ea5e9"></a>
+  <a href="https://github.com/murzua7/blindtrial/releases/tag/v1.0.0"><img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-0284c7"></a>
   <img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-3776ab?logo=python&logoColor=white">
   <img alt="Zero runtime dependencies" src="https://img.shields.io/badge/runtime%20deps-0%20(stdlib)-10b981">
   <img alt="Linux, macOS, Windows" src="https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-6366f1">
@@ -12,11 +14,11 @@
 </p>
 
 <p align="center">
+  <a href="https://murzua7.github.io/blindtrial/"><b>Docs Site</b></a> ·
   <a href="docs/handbook.md"><b>Handbook (PDF)</b></a> ·
   <a href="#sixty-second-quickstart"><b>Quickstart</b></a> ·
   <a href="docs/benchmarks.md"><b>Benchmarks (54 Repos + Wild-400)</b></a> ·
-  <a href="#github-action"><b>GitHub Action</b></a> ·
-  <a href="docs/adoption-guide.md"><b>Adoption Guide</b></a> ·
+  <a href="https://github.com/murzua7/mads-jax/actions/workflows/blindtrial.yml"><b>Live Demo</b></a> ·
   <a href="docs/reports/2026-12-27-blindtrial-wild400-public-report.html"><b>Wild-400 Report</b></a>
 </p>
 
@@ -33,7 +35,7 @@ Scientific software rarely fails by crashing. When a data scaler fits across a h
 
 - **Zero runtime dependencies, pure Python 3.12 standard library.** Install cleanly into any research environment without dependency conflicts. Works with Python scripts, Python callables (`module:function`), multi-target `[[targets]]` suites, R (`Rscript`), Julia, or custom commands without rewriting your pipeline.
 - **Native cross-platform isolation (Linux, macOS, and Windows).** Runs with `bwrap --unshare-net` on Linux, built-in Apple Seatbelt (`sandbox-exec`, zero extra install) on macOS, rootless Podman or Docker containers on any desktop, and honest zero-container `--isolation local` mode on Windows.
-- **Zero-token deterministic and automatic-differentiation probes.** Catches temporal look-ahead leakage, row-order sensitivity, metric-bound violations, conservation failures, and five differentiable-programming defects (dead-branch `NaN` gradient leaks, broken custom backward passes, eager vs compiled/batched parity, silent `float64 -> float32` downgrades) directly on JAX (Google's array computing and automatic-differentiation library), PyTorch, and NumPy functions via `blindtrial audit-module`.
+- **Zero-token deterministic, static, and automatic-differentiation checks.** Catches temporal look-ahead leakage, row-order sensitivity, metric-bound violations, conservation failures, five differentiable-programming defects directly on JAX (Google's array computing and automatic-differentiation library), PyTorch, and NumPy functions via `blindtrial audit-module`, plus `18` Gold-Tier (`80` Clean-Tier) pure-stdlib static abstract-syntax-tree (AST) detectors in `blindtrial.static_detectors`.
 - **Two-stage code-blind auditing with tamper-proof execution receipts.** Optional language-model auditing hides your source code behind an opaque broker during Stage 1, requires two identical container failures with verified execution receipts, and runs a cold Stage-2 source review to overturn false alarms before certifying a defect.
 - **Declarative custody guards (`forbidden_globs`).** Exclude sealed holdout splits or licensed micro-data before staging, reject symlink escapes, and verify that zero forbidden files entered the audit sandbox.
 - **Batch courtrooms and signed patch proofs.** Replay whole directories of witnesses in parallel with `blindtrial replay-suite`, and prove that a bug fix clears `N/N` convictions to `0/N` cleanly with `blindtrial verify-cure`.
@@ -140,6 +142,8 @@ Wild-400 individual repository names remain anonymized while private maintainer 
 
 ## Handbook and Documentation
 
+- [**Live Documentation Site**](https://murzua7.github.io/blindtrial/): searchable MkDocs Material website automatically published from `docs/`.
+- [**Live GitHub Actions Demo (`mads-jax`)**](https://github.com/murzua7/mads-jax/actions/workflows/blindtrial.yml): real public workflow running `uses: murzua7/blindtrial@v1` and JAX `audit-module` on a conserving multi-agent simulator.
 - [**The BlindTrial Handbook (PDF)**](docs/handbook/blindtrial-handbook.pdf) ([overview & LaTeX source](docs/handbook.md)): standalone technical guide covering architecture, contracts, Linux/macOS/Windows isolation, deterministic and autodiff probes, batch courtrooms, cure certificates, and empirical validation.
 - [**Adoption Guide**](docs/adoption-guide.md): onboarding examples for Python, R, Julia, micro-slice environment variables, Docker, and continuous integration.
 - [**Validated Benchmarks & Audited Corpus**](docs/benchmarks.md): full 54-repository public benchmark catalog, Wild-400 summary, and responsible-disclosure policy.

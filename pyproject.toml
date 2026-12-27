@@ -31,17 +31,31 @@ dependencies = []
 Homepage = "https://github.com/murzua7/blindtrial"
 Repository = "https://github.com/murzua7/blindtrial"
 Issues = "https://github.com/murzua7/blindtrial/issues"
-Documentation = "https://github.com/murzua7/blindtrial/blob/main/docs/adoption-guide.md"
+Documentation = "https://murzua7.github.io/blindtrial/"
 
 [project.optional-dependencies]
 benchmark = ["numpy>=1.26"]
 dev = ["pytest>=8.0", "ruff>=0.6", "mypy>=1.11", "numpy>=1.26", "hypothesis>=6.100"]
+docs = ["mkdocs-material>=9.5"]
 
 [project.scripts]
 blindtrial = "blindtrial.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/blindtrial"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src/blindtrial",
+    "/tests",
+    "/README.md",
+    "/LICENSE",
+    "/pyproject.toml",
+    "/CITATION.cff",
+    "/CHANGELOG.md",
+    "/SECURITY.md",
+    "/CONTRIBUTING.md",
+]
 
 [tool.ruff]
 line-length = 100

@@ -3,7 +3,7 @@
 
 `blindtrial` is validated on two complementary empirical corpora:
 
-1. **Controlled 76-Paper Academic Benchmark (`54` open-licensed repositories, publicly named):** Every benchmark uses pinned, verbatim upstream source snapshots preserved under its original open-source license (see [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)) and is reproducible locally.
+1. **Controlled 76-Paper Academic Benchmark (`54` open-licensed repositories, publicly named):** Every benchmark uses pinned, verbatim upstream source snapshots preserved under its original open-source license (see [`THIRD_PARTY_NOTICES.md`](https://github.com/murzua7/blindtrial/blob/main/THIRD_PARTY_NOTICES.md)) and is reproducible locally.
 2. **Wild-400 Open-Source Scientific Python Audit (`400` repositories, anonymized during responsible disclosure):** Four hundred disjoint Open Source Initiative (OSI)-licensed scientific Python repositories totaling `1,813,248` GitHub stars. Aggregate counts are public today, while individual repository identities remain withheld during private maintainer patches and coordinated disclosures.
 
 ---
@@ -12,9 +12,9 @@
 
 | Study | Corpus Scope | Key Measured Outcome | Artifact |
 |---|---|---|---|
-| **Zero-token deterministic probes** | 76 academic papers (`69` clean) | **`0 / 69` (`0.0%`, exact 95% CI `0.0%` to `5.2%`)** clean false positives; `27 / 76` (`35.5%`) discriminating catches at zero model cost | [`results/v10/`](../results/v10/) |
-| **Unseen two-stage code-blind audit** | 36 strictly unseen papers (`35` clean) | **`35 / 36` (`97.2%`)** cross-vendor discriminating catches (`36 / 36` raw); **`0 / 34` (`0.0%`)** clean false positives on Google Gemini 4 and **`1 / 35` (`2.9%`)** on OpenAI Codex | [`results/v10/`](../results/v10/) |
-| **Static language-model review baseline** | Same 35 unseen clean papers | **`13 / 35` (`37.1%`)** clean false positives on OpenAI Codex (`6 / 12 = 50.0%` on the zero-tell holdout); static Google Gemini 4 missed a single-sign flip in DeepMind's 49-column AlphaTensor factorization | [`results/v10/`](../results/v10/) |
+| **Zero-token deterministic probes** | 76 academic papers (`69` clean) | **`0 / 69` (`0.0%`, exact 95% CI `0.0%` to `5.2%`)** clean false positives; `27 / 76` (`35.5%`) discriminating catches at zero model cost | [`results/v10/`](https://github.com/murzua7/blindtrial/tree/main/results/v10) |
+| **Unseen two-stage code-blind audit** | 36 strictly unseen papers (`35` clean) | **`35 / 36` (`97.2%`)** cross-vendor discriminating catches (`36 / 36` raw); **`0 / 34` (`0.0%`)** clean false positives on Google Gemini 4 and **`1 / 35` (`2.9%`)** on OpenAI Codex | [`results/v10/`](https://github.com/murzua7/blindtrial/tree/main/results/v10) |
+| **Static language-model review baseline** | Same 35 unseen clean papers | **`13 / 35` (`37.1%`)** clean false positives on OpenAI Codex (`6 / 12 = 50.0%` on the zero-tell holdout); static Google Gemini 4 missed a single-sign flip in DeepMind's 49-column AlphaTensor factorization | [`results/v10/`](https://github.com/murzua7/blindtrial/tree/main/results/v10) |
 | **Wild-400 public Python audit** | 400 disjoint repos (`1,813,248` stars) | **`572` confirmed silent bugs** (`211` severe, `317` moderate, `44` boundary) across **`301 / 400` repos (`75.25%`)**, **`95.65%`** cold confirmation precision (`572 / 598`) | [Wild-400 HTML](reports/2026-12-27-blindtrial-wild400-public-report.html) · [PDF](reports/2026-12-27-blindtrial-wild400-public-report.pdf) |
 | **Wild-400 flagship subset (`>10,000` stars)** | 45 flagship scientific repos | **`37 / 45` (`82.2%`)** repositories with confirmed silent bugs | [Wild-400 HTML](reports/2026-12-27-blindtrial-wild400-public-report.html) |
 
@@ -22,7 +22,7 @@
 
 ## 2. Publicly Named Controlled Benchmark Repositories (`54` Repos / `76` Papers)
 
-All `54` open-licensed upstream repositories below are pinned by commit hash inside [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) and form four disjoint evaluation banks (`benchmarks_real40/`, `benchmarks_real12_blind/`, `benchmarks_real12_r5/`, and `benchmarks_real12_r6/`).
+All `54` open-licensed upstream repositories below are pinned by commit hash inside [`THIRD_PARTY_NOTICES.md`](https://github.com/murzua7/blindtrial/blob/main/THIRD_PARTY_NOTICES.md) and form four disjoint evaluation banks (`benchmarks_real40/`, `benchmarks_real12_blind/`, `benchmarks_real12_r5/`, and `benchmarks_real12_r6/`).
 
 ### Machine Learning, Deep Learning, and Evaluation (`20` repositories)
 

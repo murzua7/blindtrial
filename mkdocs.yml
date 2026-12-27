@@ -1,0 +1,70 @@
+site_name: blindtrial
+site_description: Catch silent scientific bugs inside isolated containers, with replayable failing proofs instead of subjective code reviews.
+site_author: Matias Urzúa
+site_url: https://murzua7.github.io/blindtrial/
+repo_url: https://github.com/murzua7/blindtrial
+repo_name: murzua7/blindtrial
+edit_uri: edit/main/docs/
+
+use_directory_urls: false
+copyright: Copyright © 2026 Matias Urzúa. Licensed under the MIT License.
+
+exclude_docs: |
+  progress/
+  scorecard/
+  paper_dropin/
+  blindtrial-rounds-playbook.md
+  reports/2026-12-14-*.html
+  reports/2026-12-15-*.html
+
+theme:
+  name: material
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
+  font: false
+  icon:
+    repo: fontawesome/brands/github
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.highlight
+    - search.suggest
+    - content.code.copy
+    - toc.follow
+
+extra_css:
+  - stylesheets/extra.css
+
+markdown_extensions:
+  - tables
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+
+nav:
+  - Home: index.md
+  - Adoption Guide: adoption-guide.md
+  - Handbook: handbook.md
+  - Benchmarks: benchmarks.md
