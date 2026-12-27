@@ -62,18 +62,21 @@ def test_clean_local_env_preserves_windows_system_vars(monkeypatch: pytest.Monke
 
 
 def test_seatbelt_profile_denies_network_and_host_writes_and_rejects_injection(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    io_dir = tmp_path / 'io "quoted"'
+    io_dir = tmp_path / "io_dir"
     io_dir.mkdir()
     profile = _build_seatbelt_profile([io_dir, io_dir])
     assert "(version 1)" in profile
     assert "(deny network*)" in profile
     assert "(deny file-write*)" in profile
     assert '(allow file-write* (literal "/dev/null"))' in profile
-    # Deduplicated and quote-escaped
     escaped = _escape_sbpl_path(io_dir)
     assert profile.count(f'(allow file-write* (subpath "{escaped}"))') == 1
+
+    # Verify quote escaping without creating Windows-forbidden quote characters on disk
+    monkeypatch.setattr(Path, "resolve", lambda self: self)
+    assert '\\"quoted\\"' in _escape_sbpl_path(Path('/tmp/io "quoted"'))
 
     with pytest.raises(ValueError, match="control character"):
         _escape_sbpl_path(Path("/tmp/bad\nline"))
