@@ -10,6 +10,7 @@ from blindtrial.audit import (
     diagnose_repository,
     scaffold_repository,
 )
+from blindtrial.autodiff_probes import build_autodiff_probes
 from blindtrial.config import (
     LintFinding,
     ProjectConfig,
@@ -21,6 +22,7 @@ from blindtrial.courtroom import (
     CureCertificate,
     CurePairResult,
     WitnessSuiteReport,
+    audit_module,
     replay_witness_suite,
     verify_cure,
 )
@@ -173,7 +175,9 @@ __all__ = [
     "__version__",
     "assert_independent_grader",
     "audit_lean_specification",
+    "audit_module",
     "audit_repository",
+    "build_autodiff_probes",
     "build_simulator_causal_tail_witness",
     "build_simulator_conservation_witness",
     "build_simulator_dt_and_restoration_witness",

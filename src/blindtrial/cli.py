@@ -20,9 +20,10 @@ from blindtrial.audit import (
 )
 from blindtrial.auditors.client import ModelClient, build_model_client
 from blindtrial.auditors.runner import ALL_ARMS, DEFAULT_ROUND0_ARMS, compare_auditors
+from blindtrial.autodiff_probes import AUTODIFF_FRAMEWORKS
 from blindtrial.benchmark.checking import materialize_checking_18
 from blindtrial.benchmark.starter import BenchmarkPair, materialize_starter_benchmark
-from blindtrial.courtroom import replay_witness_suite, verify_cure
+from blindtrial.courtroom import audit_module, replay_witness_suite, verify_cure
 from blindtrial.sandbox import (
     CONVICT_EXIT_CODE,
     DEFAULT_DOCKER_IMAGE,
@@ -289,6 +290,44 @@ def _cmd_verify_cure(args: argparse.Namespace) -> int:
         out_p.write_text(payload, encoding="utf-8")
     print(payload, end="")
     return 0 if cert.cured else 1
+
+
+def _cmd_audit_module(args: argparse.Namespace) -> int:
+    preferred, strict = parse_isolation_option(
+        args.isolation, allow_subprocess_clean=args.allow_subprocess_clean
+    )
+    try:
+        report = audit_module(
+            Path(args.repo),
+            args.symbol,
+            framework=args.framework,
+            input_dim=args.input_dim,
+            check_fp64=not args.no_fp64_check,
+            preferred_backend=preferred,
+            strict_isolation=strict,
+            timeout_seconds=args.timeout,
+            max_workers=args.workers,
+            docker_image=args.docker_image,
+            require_digest_pin=args.require_digest_pin,
+            forbidden_globs=tuple(args.forbidden_glob or ()),
+        )
+    except (FileNotFoundError, ValueError, RuntimeError) as exc:
+        raise SystemExit(f"blindtrial audit-module failed: {exc}") from exc
+
+    payload = report.to_json()
+    if args.out:
+        out_p = Path(args.out)
+        out_p.parent.mkdir(parents=True, exist_ok=True)
+        out_p.write_text(payload, encoding="utf-8")
+    print(payload, end="")
+    if report.counts.get(VerdictStatus.CONVICT.value, 0) > 0:
+        return CONVICT_EXIT_CODE
+    if (
+        report.counts.get(VerdictStatus.ERROR.value, 0) > 0
+        or report.counts.get(VerdictStatus.INCONCLUSIVE.value, 0) > 0
+    ):
+        return 1
+    return 0
 
 
 def _cmd_compare(args: argparse.Namespace) -> int:
@@ -772,6 +811,40 @@ def build_parser() -> argparse.ArgumentParser:
     vc.add_argument("--out", default=None, help="Optional JSON CureCertificate output path.")
     vc.add_argument("--allow-subprocess-clean", action="store_true")
     vc.set_defaults(func=_cmd_verify_cure)
+
+    am = sub.add_parser(
+        "audit-module",
+        help="Audit a Python callable (pkg.mod:fn) with zero-token autodiff and numeric probes.",
+    )
+    am.add_argument("repo", help="Path to target repository directory.")
+    am.add_argument("symbol", help="Target callable as 'pkg.mod:fn'.")
+    am.add_argument(
+        "--framework",
+        default="auto",
+        choices=AUTODIFF_FRAMEWORKS,
+        help="Numerical framework to probe (auto, jax, torch, or numpy).",
+    )
+    am.add_argument("--input-dim", type=_positive_int, default=4)
+    am.add_argument("--no-fp64-check", action="store_true")
+    am.add_argument("--workers", type=_positive_int, default=4)
+    am.add_argument("--timeout", type=_positive_finite_float, default=45.0)
+    am.add_argument("--docker-image", default=DEFAULT_DOCKER_IMAGE)
+    am.add_argument("--require-digest-pin", action="store_true")
+    am.add_argument(
+        "--isolation",
+        default="auto",
+        choices=ISOLATION_CHOICES,
+        help="Isolation backend: auto (bwrap/seatbelt/docker/podman) or explicit backend/local.",
+    )
+    am.add_argument(
+        "--forbidden-glob",
+        action="append",
+        default=None,
+        help="Repeatable glob excluded before staging (e.g. 'holdout_sealed/**').",
+    )
+    am.add_argument("--out", default=None, help="Optional JSON output path.")
+    am.add_argument("--allow-subprocess-clean", action="store_true")
+    am.set_defaults(func=_cmd_audit_module)
 
     cmp_p = sub.add_parser(
         "compare",

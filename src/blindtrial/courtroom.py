@@ -14,6 +14,7 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from blindtrial.autodiff_probes import build_autodiff_probes
 from blindtrial.sandbox import (
     DEFAULT_DOCKER_IMAGE,
     IsolationMode,
@@ -305,4 +306,82 @@ def verify_cure(
         wall_seconds=round(time.monotonic() - t0, 3),
         results=tuple(pairs),
         certificate_hash=hash_text(canonical),
+    )
+
+
+def audit_module(
+    repo_dir: Path,
+    symbol: str,
+    *,
+    framework: str = "auto",
+    input_dim: int = 4,
+    check_fp64: bool = True,
+    preferred_backend: IsolationMode | None = None,
+    strict_isolation: bool = True,
+    timeout_seconds: float = 45.0,
+    max_workers: int = 4,
+    docker_image: str = DEFAULT_DOCKER_IMAGE,
+    require_digest_pin: bool = False,
+    python_bin: str = sys.executable,
+    forbidden_globs: Sequence[str] = (),
+) -> WitnessSuiteReport:
+    """Audit one Python callable (`pkg.mod:fn`) directly with zero-token autodiff/numeric probes."""
+    if max_workers < 1:
+        raise ValueError(f"max_workers must be >= 1, got {max_workers!r}")
+    repo_root = repo_dir.resolve()
+    if not repo_root.is_dir():
+        raise FileNotFoundError(f"Repository directory does not exist: {repo_dir}")
+    probes = build_autodiff_probes(
+        symbol,
+        framework=framework,
+        input_dim=input_dim,
+        check_fp64=check_fp64,
+    )
+    mode, net_iso = select_backend(
+        preferred_backend, strict_isolation=strict_isolation, python_bin=python_bin
+    )
+    backend_ver = get_backend_version(mode)
+    repo_hash = hash_directory(repo_root)
+    globs_tuple = tuple(g.strip() for g in forbidden_globs if g.strip())
+
+    t0 = time.monotonic()
+
+    def _run_one(w: WitnessScript) -> ReplayVerdict:
+        return verify_witness(
+            repo_root,
+            w,
+            preferred_backend=mode,
+            strict_isolation=strict_isolation,
+            timeout_seconds=timeout_seconds,
+            double_replay=True,
+            docker_image=docker_image,
+            require_digest_pin=require_digest_pin,
+            python_bin=python_bin,
+            forbidden_globs=globs_tuple,
+        )
+
+    if max_workers == 1 or len(probes) == 1:
+        verdicts = [_run_one(w) for w in probes]
+    else:
+        with ThreadPoolExecutor(max_workers=min(max_workers, len(probes))) as pool:
+            verdicts = list(pool.map(_run_one, probes))
+
+    counts = {st.value: 0 for st in VerdictStatus}
+    for v in verdicts:
+        counts[v.status.value] = counts.get(v.status.value, 0) + 1
+    convicted = tuple(v.witness_name for v in verdicts if v.status == VerdictStatus.CONVICT)
+    return WitnessSuiteReport(
+        timestamp_utc=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        repo_dir=str(repo_root),
+        repo_hash=repo_hash,
+        backend=mode.value,
+        backend_version=backend_ver,
+        network_isolated=net_iso,
+        custody_verified=True,
+        forbidden_globs=globs_tuple,
+        total_witnesses=len(verdicts),
+        counts=counts,
+        convicted_names=convicted,
+        wall_seconds=round(time.monotonic() - t0, 3),
+        verdicts=tuple(verdicts),
     )
