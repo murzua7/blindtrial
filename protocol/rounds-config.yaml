@@ -12,8 +12,8 @@ project:
   version_tag_prefix: "v1.0.0"
 
 compute:
-  primary_host: "g14-linux-bwrap"
-  cpu_ladder: ["g14-linux-bwrap", "bold-nscale", "conway", "arc"]
+  primary_host: "linux-bwrap"
+  cpu_ladder: ["linux-bwrap", "docker-network-none"]
   gpu_ladder: []
   forbidden_local_tests: false
   isolation_requirement: "Strict Linux bubblewrap (`bwrap --unshare-net`) or Docker container on every scored run; `subprocess_clean` permitted ONLY inside nested CI sandboxes and explicitly tagged non-strict."

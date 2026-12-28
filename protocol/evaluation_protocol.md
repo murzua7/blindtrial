@@ -27,7 +27,7 @@ To prevent prompt overfitting, cutoff tuning, or benchmark leakage across recurs
 ## 2. Custody and Contamination Rules
 
 - Zero pretraining-contaminated public errata repositories are imported into benchmark suites; every pipeline is authored freshly after the model cutoff date.
-- Zero paths under `~/Work/sealed/`, `~/Work/macronexus-truth/`, or `~/Work/run10-archive-c2351e3/` are ever read or referenced.
+- Zero external sealed holdouts, private truth archives, or licensed micro-data outside this repository are ever read or referenced.
 - Zero licensed micro-data ever enters any benchmark comma-separated values (CSV) table, log, board post, or deliverable.
 - Every buggy pipeline must pass `verify_silent_fault` (exit code 0, finite metrics, watched metric shift >= `min_metric_shift`) and contain zero giveaway comments (`silent bug`, `buggy`) or leaked directory names in prompts.
 
