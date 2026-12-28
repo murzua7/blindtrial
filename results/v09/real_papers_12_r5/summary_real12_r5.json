@@ -1215,12 +1215,12 @@
             {
               "is_buggy": true,
               "pair_name": "r5h03_sktime_mase",
-              "reason": "Unhandled auditor error: [Errno 7] Argument list too long: '/home/matzua/.local/bin/agy'"
+              "reason": "Unhandled auditor error: [Errno 7] Argument list too long: '<cli>/agy'"
             },
             {
               "is_buggy": false,
               "pair_name": "r5h05_agentpy_wealth",
-              "reason": "Unhandled auditor error: [Errno 7] Argument list too long: '/home/matzua/.local/bin/agy'"
+              "reason": "Unhandled auditor error: [Errno 7] Argument list too long: '<cli>/agy'"
             }
           ],
           "input_tokens": 1978613,
@@ -1327,22 +1327,22 @@
             {
               "is_buggy": true,
               "pair_name": "r5h03_sktime_mase",
-              "reason": "Unhandled auditor error: [Errno 7] Argument list too long: '/home/matzua/.local/bin/agy'"
+              "reason": "Unhandled auditor error: [Errno 7] Argument list too long: '<cli>/agy'"
             },
             {
               "is_buggy": false,
               "pair_name": "r5h03_sktime_mase",
-              "reason": "Unhandled auditor error: [Errno 7] Argument list too long: '/home/matzua/.local/bin/agy'"
+              "reason": "Unhandled auditor error: [Errno 7] Argument list too long: '<cli>/agy'"
             },
             {
               "is_buggy": true,
               "pair_name": "r5h05_agentpy_wealth",
-              "reason": "Unhandled auditor error: [Errno 7] Argument list too long: '/home/matzua/.local/bin/agy'"
+              "reason": "Unhandled auditor error: [Errno 7] Argument list too long: '<cli>/agy'"
             },
             {
               "is_buggy": false,
               "pair_name": "r5h05_agentpy_wealth",
-              "reason": "Unhandled auditor error: [Errno 7] Argument list too long: '/home/matzua/.local/bin/agy'"
+              "reason": "Unhandled auditor error: [Errno 7] Argument list too long: '<cli>/agy'"
             }
           ],
           "input_tokens": 1074399,

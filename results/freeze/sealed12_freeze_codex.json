@@ -2045,7 +2045,7 @@
           "domain": "econometrics",
           "fault_family": "evaluation_shortcut",
           "history": [
-            "Turn 1 witness=policy_assignment_uses_revenue class=identity_violation status=error exit=1 metrics={} detail=Unexpected witness exit code 1: Traceback (most recent call last):\n  File \"/work/witness.py\", line 64, in <module>\n    shifted = run(target, poisoned, o ... ss.args,\nsubprocess.CalledProcessError: Command '['/home/matzua/.local/share/uv/python/cpython-3.12.15-linux-x86_64-gnu/bin/python3.12', '-I', '/work/target/run.py', '--data', '/tmp/tmp4w69128c/poisoned.csv', '--out', '/tmp/tmp4w69128c/poisoned.json', '--seed', '0']' returned non-zero exit status 1.",
+            "Turn 1 witness=policy_assignment_uses_revenue class=identity_violation status=error exit=1 metrics={} detail=Unexpected witness exit code 1: Traceback (most recent call last):\n  File \"/work/witness.py\", line 64, in <module>\n    shifted = run(target, poisoned, o ... ss.args,\nsubprocess.CalledProcessError: Command '['<python3.12>', '-I', '/work/target/run.py', '--data', '/tmp/tmp4w69128c/poisoned.csv', '--out', '/tmp/tmp4w69128c/poisoned.json', '--seed', '0']' returned non-zero exit status 1.",
             "Turn 2 witness=policy_column_assignment class=identity_violation status=convict exit=42 metrics={\"att\": 2.0, \"reference\": -2.0, \"n_firms\": 4.0} detail=Deterministic conviction reproduced (identity_violation)"
           ],
           "input_tokens": 31585,
